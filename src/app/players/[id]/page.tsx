@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PowerChart } from "@/components/charts";
+import { TimeChart } from "@/components/time-chart";
 import { Avatar, ItemIcon } from "@/components/icons";
 import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, StatTile, td, th, trow } from "@/components/ui";
 import { formatDate, formatDateTime, formatDelta, formatPower } from "@/lib/format";
@@ -66,9 +66,9 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
       </div>
 
       <Card title="Évolution de la puissance">
-        <PowerChart
+        <TimeChart
           label={`Puissance de ${p.nickname} dans le temps`}
-          points={withPower.map((s) => ({ t: s.capturedAt, v: Number(s.power) }))}
+          series={[{ name: "Puissance", points: withPower.map((s) => [s.capturedAt.getTime(), Number(s.power)]) }]}
         />
       </Card>
 

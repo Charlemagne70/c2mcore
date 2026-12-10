@@ -47,6 +47,42 @@ export async function getKingdomStrength(
   };
 }
 
+/**
+ * Forces de plusieurs royaumes en 2 requêtes (au lieu de 2 par royaume) :
+ * dernière photo et photo d'au moins 6 jours avant, pour la croissance.
+ */
+export async function getKingdomStrengths(ids: number[], elo?: Map<number, EloRating>): Promise<Map<number, KingdomStrength>> {
+  const out = new Map<number, KingdomStrength>();
+  const unique = [...new Set(ids)].filter((n) => Number.isInteger(n) && n > 0);
+  if (unique.length === 0) return out;
+  const rows = await prisma.$queryRaw<
+    { kingdomId: number; totalPower: bigint; activePower: bigint | null; top100Power: bigint | null; weekPower: bigint | null }[]
+  >`
+    SELECT l."kingdomId", l."totalPower", l."activePower", l."top100Power", w."totalPower" AS "weekPower"
+    FROM (
+      SELECT DISTINCT ON ("kingdomId") "kingdomId", "totalPower", "activePower", "top100Power", "capturedAt"
+      FROM "KingdomSnapshot" WHERE "kingdomId" = ANY(${unique})
+      ORDER BY "kingdomId", "capturedAt" DESC
+    ) l
+    LEFT JOIN LATERAL (
+      SELECT "totalPower" FROM "KingdomSnapshot" w
+      WHERE w."kingdomId" = l."kingdomId" AND w."capturedAt" <= l."capturedAt" - interval '6 days'
+      ORDER BY w."capturedAt" DESC LIMIT 1
+    ) w ON true`;
+  const table = elo ?? (await getEloTable());
+  for (const r of rows) {
+    out.set(r.kingdomId, {
+      kingdomId: r.kingdomId,
+      totalPower: Number(r.totalPower),
+      activePower: r.activePower != null ? Number(r.activePower) : null,
+      top100Power: r.top100Power != null ? Number(r.top100Power) : null,
+      growth7d: r.weekPower && r.weekPower > 0n ? Number(r.totalPower - r.weekPower) / Number(r.weekPower) : null,
+      elo: table.get(r.kingdomId) ?? null,
+    });
+  }
+  return out;
+}
+
 export async function searchPlayers(q: string, take = 30) {
   const term = q.trim();
   if (!term) return [];

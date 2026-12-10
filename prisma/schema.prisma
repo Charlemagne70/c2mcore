@@ -256,6 +256,10 @@ model KvkMatch {
   // a posteriori la précision du modèle.
   predictedProbA  Float?
   predictedAt     DateTime?
+  /// Dernier relevé des scores (synchro ou consultation du match).
+  scoresUpdatedAt DateTime?
+  /// Scores jour par jour de la préparation : [{ day, name, status, a, b }].
+  days            Json?
   createdAt       DateTime  @default(now())
 
   season   KvkSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)

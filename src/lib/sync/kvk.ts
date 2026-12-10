@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { predictKvk } from "@/lib/kvk/predict";
 import { getEloTable, getKingdomStrength } from "@/lib/queries";
-import { MightPulseError, type MightPulseClient } from "@/lib/sources/mightpulse";
+import { MightPulseError, type MightPulseClient, type MpKvkScores } from "@/lib/sources/mightpulse";
 import { SYNC } from "./client";
 
 /**
@@ -37,7 +37,10 @@ export async function runKvk(client: MightPulseClient, opts: { withScores?: bool
   const seen = new Set<string>();
   let lowBudget = false;
   for (const pair of pairs) {
-    const [a, b] = [pair.kingdom, pair.opponent];
+    const a = pair.kingdom;
+    const b = pair.opponent;
+    // Royaume sans adversaire cette saison (opponent null) : pas d'affiche.
+    if (b == null || !Number.isInteger(a) || !Number.isInteger(b) || a <= 0 || b <= 0 || a === b) continue;
     // Chaque affiche apparaît une fois par royaume : on ne la traite qu'une fois.
     const key = a < b ? `${a}-${b}` : `${b}-${a}`;
     if (seen.has(key)) continue;
@@ -69,15 +72,7 @@ export async function runKvk(client: MightPulseClient, opts: { withScores?: bool
       continue;
     }
     try {
-      const { data } = await client.kvkScores(match.kingdomAId);
-      const flipped = data.kingdom !== match.kingdomAId;
-      await prisma.kvkMatch.update({
-        where: { id: match.id },
-        data: {
-          scoreA: BigInt(Math.round(flipped ? data.opponent_score : data.score)),
-          scoreB: BigInt(Math.round(flipped ? data.score : data.opponent_score)),
-        },
-      });
+      await saveScores(match.id, match.kingdomAId, (await client.kvkScores(match.kingdomAId)).data);
       scored++;
     } catch (e) {
       if (!(e instanceof MightPulseError && e.status === 404)) log(`[kvk] scores ${a}-${b} : ${(e as Error).message}`);
@@ -85,4 +80,54 @@ export async function runKvk(client: MightPulseClient, opts: { withScores?: bool
   }
   log(`[kvk] saison ${matchups.season} : ${seen.size} affiches, ${scored} scores`);
   return { matches: seen.size, scored };
+}
+
+/** Enregistre les scores d'un match (totaux et jour par jour), dans le sens A/B du match. */
+export async function saveScores(matchId: string, kingdomAId: number, data: MpKvkScores) {
+  const flipped = data.kingdom !== kingdomAId;
+  const days = (data.days ?? []).map((d) => ({
+    day: d.day,
+    name: d.name,
+    status: d.status,
+    a: Math.round(flipped ? d.opponent_score : d.kingdom_score),
+    b: Math.round(flipped ? d.kingdom_score : d.opponent_score),
+    end: d.end_ts,
+  }));
+  return prisma.kvkMatch.update({
+    where: { id: matchId },
+    data: {
+      scoreA: BigInt(Math.round(flipped ? data.opponent_score : data.score)),
+      scoreB: BigInt(Math.round(flipped ? data.score : data.opponent_score)),
+      days,
+      scoresUpdatedAt: new Date(),
+    },
+  });
+}
+
+const LIVE_MAX_AGE_MS = 10 * 60_000;
+const liveInflight = new Map<string, Promise<unknown>>();
+
+/**
+ * Scores « en direct » : quand quelqu'un consulte un match, on relève ses
+ * scores s'ils ont plus de 10 min (1 requête MightPulse), sans jamais
+ * entamer la réserve du jour au-delà de 50 requêtes.
+ */
+export async function refreshMatchIfStale(match: { id: string; kingdomAId: number; scoresUpdatedAt: Date | null }, client: MightPulseClient | null) {
+  if (!client) return;
+  if (match.scoresUpdatedAt && Date.now() - match.scoresUpdatedAt.getTime() < LIVE_MAX_AGE_MS) return;
+  const remaining = client.lastRate?.remainingDay;
+  if (remaining != null && remaining <= 50) return;
+  if (!liveInflight.has(match.id)) {
+    liveInflight.set(
+      match.id,
+      client
+        .kvkScores(match.kingdomAId)
+        .then(({ data }) => saveScores(match.id, match.kingdomAId, data))
+        .catch((e) => {
+          if (!(e instanceof MightPulseError && (e.status === 404 || e.status === 403))) console.error("[kvk] direct", match.id, e);
+        })
+        .finally(() => liveInflight.delete(match.id)),
+    );
+  }
+  await liveInflight.get(match.id);
 }

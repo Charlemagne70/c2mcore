@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SearchBox } from "@/components/search-box";
 import { UserMenu } from "@/components/user-menu";
 import { SITE } from "@/lib/site";
 import "./globals.css";
@@ -46,14 +47,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 </Link>
               ))}
             </nav>
-            <form action="/search" className="hidden md:block">
-              <input
-                name="q"
-                placeholder="Rechercher…"
-                aria-label="Rechercher un joueur"
-                className="h-9 w-56 rounded-lg border border-line bg-elev px-3 text-sm placeholder:text-dim focus:border-gold focus:outline-none"
-              />
-            </form>
+            <div className="hidden md:block">
+              <SearchBox compact />
+            </div>
             <UserMenu />
           </div>
         </header>

@@ -1,11 +1,20 @@
 import Link from "next/link";
 import { getCurrentUser, isPremium } from "@/lib/auth/session";
 import { notFound } from "next/navigation";
-import { PowerChart } from "@/components/charts";
+import { DataTable, type Column } from "@/components/data-table";
+import { TimeChart } from "@/components/time-chart";
 import { AllianceFlag } from "@/components/icons";
-import { Card, Empty, KingdomBadge, PageTitle, PlayerCell, StatTile, td, th, trow } from "@/components/ui";
+import { Card, Empty, KingdomBadge, PageTitle, StatTile } from "@/components/ui";
 import { prisma } from "@/lib/db";
-import { formatDateTime, formatPower } from "@/lib/format";
+import { formatPower } from "@/lib/format";
+
+const ROSTER_COLUMNS: Column[] = [
+  { key: "player", label: "Joueur", kind: "player" },
+  { key: "castle", label: "Château", kind: "int" },
+  { key: "power", label: "Puissance", kind: "power" },
+  { key: "kills", label: "Kills", kind: "power" },
+  { key: "seen", label: "Vu le", kind: "date", wide: true },
+];
 
 export default async function AlliancePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,6 +27,7 @@ export default async function AlliancePage({ params }: { params: Promise<{ id: s
   });
   if (!a) notFound();
   const premium = isPremium(await getCurrentUser());
+  const official = [...a.snapshots].reverse().find((sn) => sn.source === "JEABSLIST");
   const total = a.members.reduce((s, m) => s + (m.power ?? 0n), 0n);
   const kills = a.members.reduce((s, m) => s + (m.kills ?? 0n), 0n);
 
@@ -31,31 +41,28 @@ export default async function AlliancePage({ params }: { params: Promise<{ id: s
         )}
       </PageTitle>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label="Membres" value={a.members.length} />
-        <StatTile label="Puissance cumulée" value={formatPower(total)} />
+        <StatTile label="Membres" value={official?.memberCount || a.members.length} hint={official?.memberCount ? `${a.members.length} avec fiche` : undefined} />
+        <StatTile label="Puissance" value={formatPower(official?.power ?? total)} hint={official ? "officielle" : "somme des fiches connues"} />
         <StatTile label="Kills cumulés" value={formatPower(kills)} />
         <StatTile label="Moyenne / membre" value={a.members.length ? formatPower(Number(total) / a.members.length) : "—"} />
       </div>
       <Card title="Puissance de l'alliance">
-        <PowerChart label={`Puissance de [${a.tag}]`} points={a.snapshots.map((s) => ({ t: s.capturedAt, v: Number(s.power) }))} />
+        <TimeChart label={`Puissance de [${a.tag}]`} series={[{ name: "Puissance", points: a.snapshots.map((s) => [s.capturedAt.getTime(), Number(s.power)]) }]} />
       </Card>
       <Card title="Roster">
-        {a.members.length === 0 ? <Empty>Aucun membre connu.</Empty> : (
-          <table className="w-full text-sm">
-            <thead><tr><th className={th}>#</th><th className={th}>Joueur</th><th className={th}>Château</th><th className={`${th} text-right`}>Puissance</th><th className={`${th} text-right`}>Kills</th><th className={`${th} hidden text-right md:table-cell`}>Vu le</th></tr></thead>
-            <tbody>
-              {a.members.map((m, i) => (
-                <tr key={m.id} className={trow}>
-                  <td className={`${td} num text-dim`}>{i + 1}</td>
-                  <td className={td}><PlayerCell p={m} /></td>
-                  <td className={`${td} num`}>{m.castleLevel ?? "—"}</td>
-                  <td className={`${td} num text-right`}>{formatPower(m.power)}</td>
-                  <td className={`${td} num text-right`}>{formatPower(m.kills)}</td>
-                  <td className={`${td} hidden text-right text-dim md:table-cell`}>{formatDateTime(m.lastSeenAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {a.members.length === 0 ? <Empty>Aucun membre connu pour l&apos;instant : les fiches arrivent avec les synchros.</Empty> : (
+          <DataTable
+            columns={ROSTER_COLUMNS}
+            rows={a.members.map((m) => ({
+              player: { id: m.id, nickname: m.nickname, avatarUrl: m.avatarUrl },
+              castle: m.castleLevel,
+              power: m.power != null ? Number(m.power) : null,
+              kills: m.kills != null ? Number(m.kills) : null,
+              seen: m.lastSeenAt.toISOString(),
+            }))}
+            initialSort={{ key: "power", desc: true }}
+            placeholder="Pseudo ou ID…"
+          />
         )}
       </Card>
     </div>

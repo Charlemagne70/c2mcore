@@ -1,18 +1,145 @@
-export function SearchBox({ defaultValue = "", big = false }: { defaultValue?: string; big?: boolean }) {
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
+import { Avatar } from "@/components/icons";
+import { formatPower } from "@/lib/format";
+import type { Suggestion } from "@/app/api/ui/suggest/route";
+
+const TYPE_LABEL = { player: "Joueur", alliance: "Alliance", kingdom: "Royaume" } as const;
+
+/**
+ * Recherche instantanée : suggestions pendant la frappe (joueurs, alliances,
+ * royaume), navigation au clavier ; Entrée sans sélection ouvre /search.
+ */
+export function SearchBox({ defaultValue = "", big = false, compact = false }: { defaultValue?: string; big?: boolean; compact?: boolean }) {
+  const router = useRouter();
+  const listId = useId();
+  const [q, setQ] = useState(defaultValue);
+  const [items, setItems] = useState<Suggestion[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [loading, setLoading] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) return;
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/ui/suggest?q=${encodeURIComponent(term)}`, { signal: ctrl.signal });
+        if (res.ok) {
+          const data = (await res.json()) as { items: Suggestion[] };
+          setItems(data.items);
+          setActive(-1);
+        }
+      } catch {
+        /* requête annulée ou réseau : on garde les suggestions précédentes */
+      } finally {
+        setLoading(false);
+      }
+    }, 180);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [q]);
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+
+  const go = (href: string) => {
+    setOpen(false);
+    router.push(href);
+  };
+
+  const visible = q.trim().length >= 2 ? items : [];
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      setActive((i) => Math.min(visible.length - 1, i + 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => Math.max(-1, i - 1));
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    } else if (e.key === "Enter" && open && active >= 0 && visible[active]) {
+      e.preventDefault();
+      go(visible[active].href);
+    }
+  };
+
+  const height = big ? "h-14 text-lg" : compact ? "h-9 text-sm" : "h-10";
+  const showList = open && q.trim().length >= 2 && (visible.length > 0 || !loading);
+
   return (
-    <form action="/search" className="flex w-full gap-2">
-      <input
-        name="q"
-        defaultValue={defaultValue}
-        placeholder="Pseudo, Governor ID ou n° de royaume…"
-        aria-label="Rechercher"
-        className={`w-full rounded-xl border border-line bg-bg/70 px-4 text-ink placeholder:text-dim focus:border-gold focus:outline-none ${big ? "h-14 text-lg" : "h-10"}`}
-      />
-      <button
-        className={`rounded-xl bg-gold px-5 font-semibold text-bg hover:brightness-110 ${big ? "h-14" : "h-10"}`}
-      >
-        Chercher
-      </button>
-    </form>
+    <div ref={boxRef} className={`relative ${compact ? "w-56 lg:w-72" : "w-full"}`}>
+      <form action="/search" className="flex w-full gap-2" role="search">
+        <input
+          name="q"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={onKeyDown}
+          autoComplete="off"
+          placeholder={compact ? "Joueur, alliance, royaume…" : "Pseudo, Governor ID, alliance ou n° de royaume…"}
+          aria-label="Rechercher"
+          role="combobox"
+          aria-expanded={showList}
+          aria-controls={listId}
+          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+          className={`w-full rounded-xl border border-line bg-bg/70 px-4 text-ink placeholder:text-dim focus:border-gold focus:outline-none ${height}`}
+        />
+        {!compact && <button className={`rounded-xl bg-gold px-5 font-semibold text-bg hover:brightness-110 ${height}`}>Chercher</button>}
+      </form>
+
+      {showList && (
+        <ul id={listId} role="listbox" className="absolute right-0 z-30 mt-2 max-h-[70vh] w-full min-w-80 overflow-y-auto rounded-xl border border-line bg-elev p-1 shadow-2xl shadow-black/40">
+          {visible.length === 0 ? (
+            <li className="px-3 py-2 text-sm text-dim">Rien de déjà indexé. Entrée pour chercher : un Governor ID est demandé aux sources.</li>
+          ) : (
+            visible.map((it, i) => (
+              <li
+                key={it.href}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                onMouseEnter={() => setActive(i)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  go(it.href);
+                }}
+                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm ${i === active ? "bg-elev-2" : ""}`}
+              >
+                {it.type === "player" ? (
+                  <Avatar src={it.avatarUrl} name={it.label} size="sm" />
+                ) : (
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gold/40 text-[10px] font-bold text-gold">
+                    {it.type === "kingdom" ? "K" : "A"}
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-ink">{it.label}</span>
+                  <span className="block truncate text-xs text-dim">{TYPE_LABEL[it.type]} · {it.sub}</span>
+                </span>
+                {it.power && <span className="num shrink-0 text-xs text-dim">{formatPower(Number(it.power))}</span>}
+              </li>
+            ))
+          )}
+        </ul>
+      )}
+    </div>
   );
 }

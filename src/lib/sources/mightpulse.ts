@@ -139,7 +139,8 @@ export interface MpRoster {
 
 export interface MpKvkMatchup {
   kingdom: number;
-  opponent: number;
+  /** null : pas d'adversaire cette saison. */
+  opponent: number | null;
 }
 
 export interface MpKvkMatchups {
