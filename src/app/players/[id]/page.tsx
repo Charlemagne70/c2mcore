@@ -4,7 +4,7 @@ import { TimeChart } from "@/components/time-chart";
 import { Avatar, ItemIcon } from "@/components/icons";
 import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, StatTile, td, th, trow } from "@/components/ui";
 import { formatDate, formatDateTime, formatDelta, formatPower } from "@/lib/format";
-import { POWER_BREAKDOWN, SOURCE_LABELS, TIER_COLORS, gearLabel } from "@/lib/labels";
+import { POWER_BREAKDOWN, TIER_COLORS, gearLabel } from "@/lib/labels";
 import { getPlayerFull } from "@/lib/queries";
 import { within } from "@/lib/sync/budget";
 import { ensureFreshPlayer, type RefreshOutcome } from "@/lib/sync/refresh";
@@ -52,7 +52,6 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         }
       >
         Données du {formatDateTime(p.lastSeenAt)}
-        {latest && <> · source : {SOURCE_LABELS[latest.source]}</>}
         {" · "}
         <Link href={`/compare?a=${p.id}`} className="text-gold hover:underline">Comparer avec…</Link>
       </PageTitle>

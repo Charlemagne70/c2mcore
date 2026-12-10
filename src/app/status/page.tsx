@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { Card, Empty, PageTitle, StatTile, td, th, trow } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
+import { JOB_LABELS } from "@/lib/labels";
 import { getJeabslist, getMightPulse } from "@/lib/sync/client";
 import { hoursAgo } from "@/lib/time";
 
@@ -38,15 +39,15 @@ export default async function StatusPage() {
   return (
     <div className="space-y-6">
       <PageTitle kicker="Transparence" title="État des données">
-        Les données regroupent deux sources : MightPulse (fiches détaillées, KvK) et Jeabslist (royaumes, alliances, membres, vainqueurs KvK, secours des fiches). Synchro complète chaque jour ; une fiche consultée est remise à jour si elle a plus de 24 h.
+        L&apos;API C2M Core collecte et consolide les gouverneurs, alliances, royaumes et KvK. Synchro complète chaque jour ; une fiche consultée est remise à jour si elle a plus de 24 h.
       </PageTitle>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Joueurs indexés" value={players.toLocaleString("fr-FR")} />
         <StatTile label="À jour (< 24 h)" value={fresh.toLocaleString("fr-FR")} />
-        <StatTile label="Quota MightPulse restant" value={usage ? usage.daily.remaining.toLocaleString("fr-FR") : "—"} hint={usage ? `sur ${usage.daily.limit.toLocaleString("fr-FR")} · ${usage.mighty ? "Mighty" : "gratuit"}` : client ? "API injoignable" : "clé non configurée"} />
-        <StatTile label="Quota Jeabslist restant" value={jl && jlUsed != null ? Math.max(0, jl.limits.perDay - jlUsed).toLocaleString("fr-FR") : "—"} hint={jl ? `sur ${jl.limits.perDay.toLocaleString("fr-FR")}` : "clé non configurée"} />
+        <StatTile label="Collecte principale" value={usage ? `${Math.round((usage.daily.remaining / usage.daily.limit) * 100)} %` : "—"} hint={usage ? "capacité restante aujourd'hui" : client ? "injoignable" : "non configurée"} />
+        <StatTile label="Collecte secondaire" value={jl && jlUsed != null ? `${Math.max(0, Math.round((1 - jlUsed / jl.limits.perDay) * 100))} %` : "—"} hint={jl ? "capacité restante aujourd'hui" : "non configurée"} />
       </div>
-      {leads > 0 && <p className="text-sm text-dim">{leads.toLocaleString("fr-FR")} joueurs découverts par Jeabslist attendent leur fiche MightPulse.</p>}
+      {leads > 0 && <p className="text-sm text-dim">{leads.toLocaleString("fr-FR")} gouverneurs découverts attendent leur fiche détaillée.</p>}
       <Card title="Couverture des données">
         <ul className="space-y-4">
           {coverage.map((c) => {
@@ -64,17 +65,17 @@ export default async function StatusPage() {
             );
           })}
         </ul>
-        <p className="mt-4 text-xs text-dim">Chaque jour : toutes les alliances (MightPulse), 550 historiques KvK (Jeabslist), et les fiches les plus anciennes. Une fiche ouverte est complétée tout de suite.</p>
+        <p className="mt-4 text-xs text-dim">Chaque jour : toutes les alliances, les historiques KvK de tous les royaumes et les fiches les plus anciennes. Une fiche ouverte est complétée tout de suite.</p>
       </Card>
 
       <Card title="Dernières synchros">
         {runs.length === 0 ? <Empty>Aucune synchro pour l&apos;instant.</Empty> : (
           <table className="w-full text-sm">
-            <thead><tr><th className={th}>Job</th><th className={th}>Début</th><th className={th}>Statut</th><th className={`${th} text-right`}>Requêtes</th><th className={`${th} text-right`}>Éléments</th></tr></thead>
+            <thead><tr><th className={th}>Tâche</th><th className={th}>Début</th><th className={th}>Statut</th><th className={`${th} text-right`}>Requêtes</th><th className={`${th} text-right`}>Éléments</th></tr></thead>
             <tbody>
               {runs.map((r) => (
                 <tr key={r.id} className={trow}>
-                  <td className={td}>{r.job}</td>
+                  <td className={td}>{JOB_LABELS[r.job] ?? r.job}</td>
                   <td className={`${td} text-dim`}>{formatDateTime(r.startedAt)}</td>
                   <td className={`${td} ${r.status === "ok" ? "text-good" : r.status === "error" ? "text-critical" : "text-dim"}`}>
                     {r.status === "ok" ? "✔ ok" : r.status === "error" ? "✖ erreur" : "… en cours"}

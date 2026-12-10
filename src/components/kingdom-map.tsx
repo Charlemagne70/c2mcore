@@ -423,7 +423,7 @@ export function KingdomMap({ kid }: { kid: number }) {
         </div>
         {data && (
           <p className="mt-2 text-xs text-dim">
-            Relevé Jeabslist {ago(data.observedAt)}{data.stale ? " (ancien)" : ""} · rechargé {ago(data.fetchedAt)} · actualisation automatique
+            Relevé {ago(data.observedAt)}{data.stale ? " (ancien)" : ""} · rechargé {ago(data.fetchedAt)} · actualisation automatique
             {data.partial ? " · certaines alliances n'ont pas pu être lues, elles apparaîtront au prochain rechargement" : ""}. Les villes ne sont connues que lorsqu&apos;elles ont été repérées.
           </p>
         )}

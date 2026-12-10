@@ -63,7 +63,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               {NAV.map(([href, label]) => <Link key={href} href={href} className="text-dim hover:text-gold">{label}</Link>)}
             </nav>
             <div className="space-y-1.5 text-dim">
-              <p>Données : <a href="https://mightpulse.com" className="text-ink/80 hover:text-gold" rel="noopener">MightPulse</a> &amp; <a href="https://jeabslist.com" className="text-ink/80 hover:text-gold" rel="noopener">Jeabslist</a></p>
+              <p>Données collectées et consolidées par l&apos;API {SITE.short} Core · <Link href="/account" className="text-ink/80 hover:text-gold">clés d&apos;API</Link></p>
               <p><Link href="/status" className="text-ink/80 hover:text-gold">État des données</Link> · <Link href="/account" className="text-ink/80 hover:text-gold">Mon compte</Link></p>
             </div>
           </div>

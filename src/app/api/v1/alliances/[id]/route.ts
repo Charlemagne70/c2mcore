@@ -17,6 +17,6 @@ export const GET = apiRoute(async (_req: Request, ctx: { params: Promise<{ id: s
   return ok({
     alliance,
     members,
-    history: snapshots.map((s) => ({ at: s.capturedAt, power: s.power, kills: s.kills, members: s.memberCount, source: s.source })),
+    history: snapshots.map((s) => ({ at: s.capturedAt, power: s.power, kills: s.kills, members: s.memberCount })),
   });
 });

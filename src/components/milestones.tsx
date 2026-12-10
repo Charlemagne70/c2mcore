@@ -14,7 +14,7 @@ const ICON: Record<string, (c?: string) => React.ReactNode> = {
 /** Tuiles de comptes à rebours des prochaines échéances. */
 export function Milestones({ items }: { items: Milestone[] }) {
   if (items.length === 0) {
-    return <p className="text-sm text-dim">Les prochaines échéances apparaissent après la synchro Jeabslist quotidienne.</p>;
+    return <p className="text-sm text-dim">Les prochaines échéances apparaissent après la synchro quotidienne.</p>;
   }
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

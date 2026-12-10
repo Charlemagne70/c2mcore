@@ -21,9 +21,9 @@ export const GET = apiRoute(async (_req: Request, ctx: { params: Promise<{ id: s
   return ok({
     kingdom: info,
     latest: snapshots.at(-1) ?? null,
-    history: snapshots.map((s) => ({ at: s.capturedAt, totalPower: s.totalPower, top100Power: s.top100Power, players: s.playerCount, source: s.source })),
+    history: snapshots.map((s) => ({ at: s.capturedAt, totalPower: s.totalPower, top100Power: s.top100Power, players: s.playerCount })),
     alliances: alliances
-      .map(({ snapshots: [last], _count, ...a }) => ({ ...a, knownMembers: _count.members, power: last?.power ?? null, memberCount: last?.memberCount ?? null, source: last?.source ?? null }))
+      .map(({ snapshots: [last], _count, ...a }) => ({ ...a, knownMembers: _count.members, power: last?.power ?? null, memberCount: last?.memberCount ?? null }))
       .sort((a, b) => Number((b.power ?? 0n) - (a.power ?? 0n))),
     topPlayers,
     kvk: [...kvkAsA, ...kvkAsB]

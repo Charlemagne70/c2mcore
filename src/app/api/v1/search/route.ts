@@ -6,7 +6,7 @@ import { ensureFreshPlayer } from "@/lib/sync/refresh";
 
 /**
  * Recherche : pseudo, Governor ID, numéro de royaume, tag ou nom d'alliance.
- * Un Governor ID inconnu est demandé aux sources (MightPulse puis Jeabslist).
+ * Un Governor ID inconnu est demandé aux sources (collecte C2M Core).
  */
 export const GET = apiRoute(async (req: Request) => {
   const url = new URL(req.url);

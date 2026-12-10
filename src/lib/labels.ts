@@ -28,8 +28,8 @@ export const SOURCE_LABELS: Record<string, string> = {
   IMPORT: "Import",
   MANUAL: "Manuel",
   DEMO: "Démo",
-  MIGHTPULSE: "MightPulse",
-  JEABSLIST: "Jeabslist",
+  MIGHTPULSE: "C2M Core",
+  JEABSLIST: "C2M Core",
 };
 
 export const TIER_COLORS: Record<string, string> = {
@@ -39,3 +39,14 @@ export const TIER_COLORS: Record<string, string> = {
   legendary: "text-gold",
   mythic: "text-rose-300",
 };
+
+/** Noms publics des tâches de collecte (sans nom de fournisseur). */
+export const JOB_LABELS: Record<string, string> = {
+  daily: "Synchro quotidienne",
+  kvk: "Affiches KvK",
+  "kvk-scores": "Scores KvK",
+  jeabslist: "Royaumes et historiques KvK",
+  giftcodes: "Codes cadeaux",
+  "on-demand": "Consultation",
+};
+export const JOB_IDS: Record<string, string> = { jeabslist: "kingdoms" };

@@ -1,9 +1,10 @@
 import { apiRoute, ok } from "@/lib/api";
 import { prisma } from "@/lib/db";
+import { JOB_IDS } from "@/lib/labels";
 import { getJeabslist, getMightPulse } from "@/lib/sync/client";
 import { hoursAgo } from "@/lib/time";
 
-/** État de la base fusionnée et des deux sources (quotas, dernières synchros). */
+/** État de la base C2M Core : volumes, capacité de collecte du jour, dernières synchros. */
 export const GET = apiRoute(async () => {
   const mp = getMightPulse();
   const jl = getJeabslist();
@@ -19,10 +20,10 @@ export const GET = apiRoute(async () => {
   ]);
   return ok({
     counts: { players, freshPlayers24h: fresh, kingdoms, alliances, pendingLeads: leads },
-    sources: {
-      mightpulse: mp ? { configured: true, daily: mpUsage } : { configured: false },
-      jeabslist: jl ? { configured: true, daily: { limit: jl.limits.perDay, used: jlUsed, reserve: jl.limits.reserve } } : { configured: false },
+    collection: {
+      primaryRemainingPct: mpUsage ? Math.round((mpUsage.remaining / mpUsage.limit) * 100) : null,
+      secondaryRemainingPct: jl && jlUsed != null ? Math.max(0, Math.round((1 - jlUsed / jl.limits.perDay) * 100)) : null,
     },
-    recentRuns: runs,
+    recentRuns: runs.map((r) => ({ ...r, job: JOB_IDS[r.job] ?? r.job })),
   });
 });
