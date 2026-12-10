@@ -5,6 +5,7 @@ import { Card, Empty, KingdomBadge, PageTitle, StatTile } from "@/components/ui"
 import { prisma } from "@/lib/db";
 import { formatDate, formatPercent, formatPower } from "@/lib/format";
 import { brierScore, predictKvk } from "@/lib/kvk/predict";
+import { nowMs } from "@/lib/time";
 import { getEloTable, getKingdomStrength, getLatestSeason } from "@/lib/queries";
 
 export const metadata = { title: "KvK & prédictions" };
@@ -21,7 +22,7 @@ export default async function KvkPage() {
   const brier = brierScore(results);
   const hits = results.filter((r) => (r.predictedProbA >= 0.5) === r.aWon).length;
 
-  const daysAhead = season ? Math.max(0, (season.startsAt.getTime() - Date.now()) / 86_400_000) : 0;
+  const daysAhead = season ? Math.max(0, (season.startsAt.getTime() - nowMs()) / 86_400_000) : 0;
   const cards = season
     ? await Promise.all(
         season.matches.map(async (m) => {

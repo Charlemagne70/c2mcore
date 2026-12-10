@@ -3,6 +3,7 @@ import { Card, Empty, PageTitle, StatTile, td, th, trow } from "@/components/ui"
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { getMightPulse } from "@/lib/sync/client";
+import { hoursAgo } from "@/lib/time";
 
 export const metadata = { title: "État des données" };
 
@@ -12,7 +13,7 @@ export default async function StatusPage() {
   const [runs, players, fresh, usage] = await Promise.all([
     prisma.syncRun.findMany({ orderBy: { startedAt: "desc" }, take: 30 }),
     prisma.player.count(),
-    prisma.player.count({ where: { refreshedAt: { gt: new Date(Date.now() - 24 * 3600_000) } } }),
+    prisma.player.count({ where: { refreshedAt: { gt: hoursAgo(24) } } }),
     client ? client.usage().then((r) => r.data).catch(() => null) : null,
   ]);
   return (

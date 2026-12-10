@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# c2mcore
 
-## Getting Started
+Tracker de statistiques **Kingshot** : gouverneurs (puissance, héros, équipement),
+royaumes, alliances, transferts, comparaisons et **prédictions KvK**.
 
-First, run the development server:
+- **Site** : Next.js 16 (App Router) + Tailwind, rendu serveur.
+- **Données** : PostgreSQL via Prisma 7.
+- **Source** : API MightPulse (compte Mighty), voir `src/lib/sources/mightpulse.ts`.
+- **Worker** : process séparé qui synchronise les données (`src/worker/index.ts`).
+
+## Fraîcheur des données
+
+| Quoi | Quand |
+|---|---|
+| Tous les royaumes + top 100 puissance de chacun | chaque jour à `DAILY_SYNC_HOUR_UTC` |
+| Rosters complets des alliances suivies | chaque jour |
+| Autres joueurs connus (les plus anciens d'abord) | chaque jour, avec le quota restant |
+| Fiche joueur ouverte ou Governor ID recherché | immédiatement si la fiche a plus de `REFRESH_STALE_HOURS` (24 h) |
+| Affiches et scores KvK | toutes les `KVK_SYNC_MINUTES` (15 min) |
+
+La synchro planifiée ne consomme jamais les `ON_DEMAND_RESERVE` dernières
+requêtes du jour : elles restent pour les visiteurs. Journal et quota : page `/status`.
+
+## Déploiement (serveur)
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/Charlemagne70/c2mcore.git && cd c2mcore
+cp .env.example .env      # remplir : mot de passe DB, MIGHTPULSE_API_KEY, ADMIN_TOKEN…
+docker compose up -d --build
+docker compose logs -f worker
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Le site écoute sur `127.0.0.1:3000` : mettre un reverse proxy devant pour le
+domaine et le HTTPS (ex. Caddy : `ton-domaine.fr { reverse_proxy 127.0.0.1:3000 }`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Administration (API, `Authorization: Bearer $ADMIN_TOKEN`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+# Suivre une alliance (roster complet chaque jour)
+curl -X POST https://ton-domaine.fr/api/admin/tracked -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'content-type: application/json' -d '{"kingdomId":1234,"allianceTag":"ABC"}'
 
-## Learn More
+# Saisir le vainqueur final d'un KvK (alimente l'Elo et la précision du modèle)
+curl -X POST https://ton-domaine.fr/api/admin/kvk -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'content-type: application/json' -d '{"season":24,"kingdomA":1234,"kingdomB":567,"winner":1234}'
 
-To learn more about Next.js, take a look at the following resources:
+# Ajouter un code cadeau
+curl -X POST https://ton-domaine.fr/api/admin/gift-codes -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'content-type: application/json' -d '{"code":"ABCD2026","rewards":"…"}'
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+API publique (lecture) : `GET /api/players/{id}`, `GET /api/kvk/predict?a=1234&b=567`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Développement local
 
-## Deploy on Vercel
+```bash
+npm install
+cp .env.example .env   # DATABASE_URL vers un Postgres local
+npx prisma migrate dev
+npm run db:seed        # données FICTIVES de démo (interdit en production)
+npm run dev            # site
+npm run worker         # synchro (nécessite MIGHTPULSE_API_KEY)
+npm test
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Modèle de prédiction KvK
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`src/lib/kvk/predict.ts` : puissance (top 100 en priorité) projetée avec la
+croissance sur 7 jours → probabilité `A^3 / (A^3 + B^3)`, mélangée avec l'Elo
+issu de l'historique KvK (poids croissant jusqu'à 40 %). Le pronostic est figé
+à l'annonce de chaque affiche pour mesurer la précision (score de Brier).

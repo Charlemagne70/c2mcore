@@ -7,7 +7,7 @@ import { formatDate, formatPower } from "@/lib/format";
 export function PowerChart({
   points,
   label,
-  height = 180,
+  height = 240,
 }: {
   points: { t: Date; v: number }[];
   label: string;
@@ -16,7 +16,7 @@ export function PowerChart({
   if (points.length < 2) {
     return <p className="text-sm text-dim">Pas encore assez d&apos;historique pour tracer une courbe.</p>;
   }
-  const W = 640;
+  const W = 1000;
   const H = height;
   const pad = { l: 56, r: 12, t: 12, b: 26 };
   const xs = points.map((p) => p.t.getTime());
