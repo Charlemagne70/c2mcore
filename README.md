@@ -19,7 +19,8 @@ royaumes, alliances, transferts, comparaisons et **prédictions KvK**.
 | Rosters complets des alliances suivies | chaque jour |
 | Autres joueurs connus (les plus anciens d'abord) | chaque jour, avec le quota restant |
 | Fiche joueur ouverte ou Governor ID recherché | immédiatement si la fiche a plus de `REFRESH_STALE_HOURS` (24 h) |
-| Affiches et scores KvK | toutes les `KVK_SYNC_MINUTES` (15 min) |
+| Affiches KvK | toutes les `KVK_SYNC_MINUTES` (15 min) |
+| Scores KvK (1 requête par match) | toutes les `KVK_SCORES_HOURS` (6 h) |
 
 | Royaumes Jeabslist (alliances, membres, top joueurs), les plus anciens d'abord | chaque jour, dans le quota Jeabslist |
 | Vainqueurs des KvK terminés (Elo et précision du modèle) | chaque jour, via Jeabslist |

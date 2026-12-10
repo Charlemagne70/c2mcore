@@ -223,9 +223,10 @@ export class MightPulseClient {
       await sleep(2000 * (attempt + 1));
       return this.get<T>(path, query, attempt + 1);
     }
-    const body = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string; message?: string };
+    const body = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string; message?: string; detail?: unknown };
     if (!res.ok && res.status !== 202) {
-      throw new MightPulseError(res.status, body.code ?? body.error, body.message ?? `HTTP ${res.status}`, retryAfter);
+      const detail = Array.isArray(body.detail) ? body.detail.map((d: { msg?: string }) => d.msg).filter(Boolean).join(" ; ") : typeof body.detail === "string" ? body.detail : "";
+      throw new MightPulseError(res.status, body.code ?? body.error, body.message ?? `HTTP ${res.status}${detail ? ` : ${detail}` : ""} (${path})`, retryAfter);
     }
     return { data: body, rate, status: res.status };
   }
@@ -258,7 +259,7 @@ export class MightPulseClient {
     });
   }
 
-  kingdoms(page = 1, size = 100) {
+  kingdoms(page = 1, size = 96) {
     return this.get<{ kingdoms?: MpKingdom[]; items?: MpKingdom[]; total?: number; pages?: number }>("/kingdoms", { page, size });
   }
 

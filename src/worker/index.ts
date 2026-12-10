@@ -2,11 +2,12 @@
  * Worker de synchronisation (process séparé du site) :
  *   - MightPulse : synchro quotidienne à DAILY_SYNC_HOUR_UTC (rattrapée au
  *     démarrage si celle du jour n'a pas tourné) et KvK toutes les
- *     KVK_SYNC_MINUTES (15 par défaut, compte Mighty) ;
+ *     KVK_SYNC_MINUTES (15 par défaut, compte Mighty), scores KvK toutes les
+ *     KVK_SCORES_HOURS (6 par défaut) ;
  *   - Jeabslist : synchro quotidienne juste après (royaumes, alliances,
  *     membres, vainqueurs KvK).
  * Chaque source est facultative : le worker utilise celles qui ont une clé.
- * Lancement : npm run worker  |  une seule fois : npm run worker -- --once daily|kvk|jeabslist
+ * Lancement : npm run worker  |  une seule fois : npm run worker -- --once daily|kvk|kvk-scores|jeabslist
  */
 import "dotenv/config";
 import { prisma } from "@/lib/db";
@@ -17,10 +18,20 @@ import { runKvk } from "@/lib/sync/kvk";
 import { logged } from "@/lib/sync/run";
 
 const KVK_EVERY_MS = (Number(process.env.KVK_SYNC_MINUTES) || 15) * 60_000;
+/** Scores KvK : 1 requête par match, donc bien plus espacés que les affiches. */
+const KVK_SCORES_EVERY_MS = (Number(process.env.KVK_SCORES_HOURS) || 6) * 3600_000;
+
+const RETRY_AFTER_ERROR_MS = 30 * 60_000;
 
 async function lastOk(job: string) {
   const r = await prisma.syncRun.findFirst({ where: { job, status: "ok" }, orderBy: { startedAt: "desc" } });
   return r?.startedAt ?? null;
+}
+
+/** Vrai si le dernier essai du job a échoué il y a moins de 30 min (évite de vider le quota en boucle). */
+async function coolingDown(job: string) {
+  const r = await prisma.syncRun.findFirst({ where: { job }, orderBy: { startedAt: "desc" } });
+  return r?.status === "error" && Date.now() - r.startedAt.getTime() < RETRY_AFTER_ERROR_MS;
 }
 
 function todaysSlot(now = new Date()) {
@@ -39,6 +50,7 @@ async function main() {
   const jobs = {
     daily: () => (mp ? logged("daily", () => runDaily(mp), (r) => ({ requests: r.requests, items: r.players + r.rotated + r.leads })) : null),
     kvk: () => (mp ? logged("kvk", () => runKvk(mp), (r) => ({ items: r.matches })) : null),
+    "kvk-scores": () => (mp ? logged("kvk-scores", () => runKvk(mp, { withScores: true }), (r) => ({ requests: r.scored + 1, items: r.scored })) : null),
     jeabslist: () =>
       jl ? logged("jeabslist", () => runJeabslistDaily(jl), (r) => ({ requests: r.requests, items: r.kingdoms + r.players })) : null,
   };
@@ -52,6 +64,15 @@ async function main() {
     return;
   }
 
+  const run = async (job: keyof typeof jobs) => {
+    if (await coolingDown(job)) return;
+    try {
+      await jobs[job]();
+    } catch (e) {
+      console.error(`[worker] ${job}`, e); // journalisé dans SyncRun ; nouvel essai dans 30 min
+    }
+  };
+
   let busy = false;
   const tick = async () => {
     if (busy) return;
@@ -60,14 +81,16 @@ async function main() {
       const slot = todaysSlot();
       if (mp) {
         const daily = await lastOk("daily");
-        if (!daily || daily < slot) await jobs.daily();
+        if (!daily || daily < slot) await run("daily");
+        const scores = await lastOk("kvk-scores");
         const kvk = await lastOk("kvk");
-        if (!kvk || Date.now() - kvk.getTime() >= KVK_EVERY_MS) await jobs.kvk();
+        if (!scores || Date.now() - scores.getTime() >= KVK_SCORES_EVERY_MS) await run("kvk-scores");
+        else if (!kvk || Date.now() - kvk.getTime() >= KVK_EVERY_MS) await run("kvk");
       }
       // Après MightPulse : les vainqueurs KvK portent sur les affiches à jour.
       if (jl) {
         const last = await lastOk("jeabslist");
-        if (!last || last < slot) await jobs.jeabslist();
+        if (!last || last < slot) await run("jeabslist");
       }
     } catch (e) {
       console.error("[worker]", e);

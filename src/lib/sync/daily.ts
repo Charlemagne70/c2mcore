@@ -6,6 +6,7 @@ import { baseToObservation, envelopeToObservation } from "@/lib/sources/mightpul
 import { snapshotAlliances } from "./aggregate";
 import { SYNC } from "./client";
 
+const KINGDOM_PAGE_SIZE = 96;
 const big = (v: number | null | undefined) => (v == null ? null : BigInt(Math.round(v)));
 
 export interface DailyReport {
@@ -38,10 +39,11 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
   // 1. Royaumes
   const kingdoms: MpKingdom[] = [];
   for (let page = 1; page < 500 && canSpend(); page++) {
-    const { data } = await client.kingdoms(page, 100);
+    // L'API refuse les pages de plus de 96 royaumes (HTTP 422).
+    const { data } = await client.kingdoms(page, KINGDOM_PAGE_SIZE);
     const items = listOf<MpKingdom>(data as Record<string, unknown>, "kingdoms", "items", "results");
     kingdoms.push(...items);
-    if (items.length < 100 || (data.pages && page >= data.pages)) break;
+    if (items.length < KINGDOM_PAGE_SIZE || (data.pages && page >= data.pages)) break;
   }
 
   for (const k of kingdoms) {
