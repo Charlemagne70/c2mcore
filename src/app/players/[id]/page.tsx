@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { PowerChart } from "@/components/charts";
 import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, StatTile, td, th, trow } from "@/components/ui";
 import { formatDate, formatDateTime, formatDelta, formatPower } from "@/lib/format";
-import { GEAR_LABELS, GEAR_ORDER, POWER_BREAKDOWN, SOURCE_LABELS, TIER_COLORS } from "@/lib/labels";
+import { POWER_BREAKDOWN, SOURCE_LABELS, TIER_COLORS, gearLabel } from "@/lib/labels";
 import { getPlayerFull } from "@/lib/queries";
+import { ensureFreshPlayer, type RefreshOutcome } from "@/lib/sync/refresh";
 
 const DAY = 24 * 3600 * 1000;
 
@@ -14,8 +15,17 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: p ? `${p.nickname} (#${p.kingdomId})` : "Joueur introuvable" };
 }
 
+const REFRESH_NOTE: Partial<Record<RefreshOutcome, string>> = {
+  refreshed: "Fiche mise à jour à l'instant.",
+  pending: "Mise à jour en cours chez la source : recharge la page dans une minute.",
+  no_budget: "Quota de mise à jour du jour atteint : données de la dernière synchro.",
+  error: "La source n'a pas répondu : données de la dernière synchro.",
+};
+
 export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // Politique de fraîcheur : 24 h, sauf quand quelqu'un ouvre la fiche.
+  const outcome = await ensureFreshPlayer(id);
   const p = await getPlayerFull(id);
   if (!p) notFound();
 
@@ -25,7 +35,6 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const weekAgo = [...withPower].reverse().find((s) => s.capturedAt.getTime() <= now - 7 * DAY);
   const delta7d = latest?.power != null && weekAgo?.power != null ? Number(latest.power - weekAgo.power) : null;
   const detailed = [...p.snapshots].reverse().find((s) => s.troopPower != null || s.heroPower != null);
-  const gearBySlot = new Map(p.gear.map((g) => [g.slot, g]));
 
   return (
     <div className="space-y-6">
@@ -39,11 +48,13 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
           </span>
         }
       >
-        Vu pour la dernière fois le {formatDateTime(p.lastSeenAt)}
+        Données du {formatDateTime(p.lastSeenAt)}
         {latest && <> · source : {SOURCE_LABELS[latest.source]}</>}
         {" · "}
         <Link href={`/compare?a=${p.id}`} className="text-gold hover:underline">Comparer avec…</Link>
       </PageTitle>
+
+      {REFRESH_NOTE[outcome] && <p className="-mt-3 text-sm text-dim">{REFRESH_NOTE[outcome]}</p>}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Puissance" value={formatPower(p.power)} hint={delta7d != null ? `${formatDelta(delta7d)} sur 7 j` : undefined} />
@@ -93,28 +104,19 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
             <Empty>Équipement non renseigné.</Empty>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {GEAR_ORDER.map((slot) => {
-                const g = gearBySlot.get(slot);
-                return (
-                  <div key={slot} className="rounded-xl border border-line bg-elev-2/70 p-3">
-                    <div className="text-xs uppercase tracking-wider text-dim">{GEAR_LABELS[slot]}</div>
-                    {g ? (
-                      <>
-                        <div className={`mt-1 font-semibold capitalize ${TIER_COLORS[g.tier] ?? ""}`}>{g.tier}</div>
-                        <div className="num text-sm text-dim">Niv. {g.level} · {"★".repeat(g.stars) || "—"}</div>
-                      </>
-                    ) : (
-                      <div className="mt-1 text-dim">—</div>
-                    )}
-                  </div>
-                );
-              })}
+              {p.gear.map((g) => (
+                <div key={g.slot} className="rounded-xl border border-line bg-elev-2/70 p-3">
+                  <div className="text-xs uppercase tracking-wider text-dim">{gearLabel(g.slot, g.name)}</div>
+                  <div className={`mt-1 font-semibold capitalize ${TIER_COLORS[g.tier] ?? ""}`}>{g.tier}</div>
+                  <div className="num text-sm text-dim">Niv. {g.level} · {"★".repeat(Math.min(g.stars, 10)) || "—"}</div>
+                </div>
+              ))}
             </div>
           )}
         </Card>
       </div>
 
-      <Card title="Héros">
+      <Card title="Héros (équipe de défense)">
         {p.heroes.length === 0 ? (
           <Empty>Héros non renseignés.</Empty>
         ) : (
@@ -126,7 +128,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
                   <td className={`${td} font-medium`}>{h.hero.name}</td>
                   <td className={`${td} capitalize ${TIER_COLORS[h.hero.rarity] ?? "text-dim"}`}>{h.hero.rarity}</td>
                   <td className={`${td} num`}>{h.level}</td>
-                  <td className={`${td} text-gold`}>{"★".repeat(h.stars) || "—"}</td>
+                  <td className={`${td} text-gold`}>{"★".repeat(Math.min(h.stars, 10)) || "—"}</td>
                   <td className={`${td} num text-right`}>{formatPower(h.power)}</td>
                 </tr>
               ))}

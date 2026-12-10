@@ -1,0 +1,138 @@
+import { prisma } from "@/lib/db";
+import { ingestPlayer } from "@/lib/ingest/ingest";
+import { playerObservation } from "@/lib/ingest/schema";
+import { listOf, type MightPulseClient, type MpKingdom, type MpRankRow, type MpPlayerEnvelope } from "@/lib/sources/mightpulse";
+import { baseToObservation, envelopeToObservation } from "@/lib/sources/mightpulse-map";
+import { snapshotAlliances } from "./aggregate";
+import { SYNC } from "./client";
+
+const big = (v: number | null | undefined) => (v == null ? null : BigInt(Math.round(v)));
+
+export interface DailyReport {
+  kingdoms: number;
+  players: number;
+  rosters: number;
+  rotated: number;
+  requests: number;
+  stoppedForBudget: boolean;
+}
+
+/**
+ * Synchro quotidienne, par ordre de priorité, dans la limite du quota du jour
+ * moins la réserve gardée pour les consultations :
+ *   1. tous les royaumes (stats) + top 100 puissance de chacun ;
+ *   2. rosters complets des cibles suivies (TrackedTarget) ;
+ *   3. avec ce qui reste : les fiches connues les plus anciennes.
+ */
+export async function runDaily(client: MightPulseClient, log: (m: string) => void = console.log): Promise<DailyReport> {
+  const usage = await client.usage();
+  const budget = Math.max(0, usage.data.daily.remaining - SYNC.onDemandReserve);
+  const start = client.counted;
+  const spent = () => client.counted - start;
+  const canSpend = (n = 1) => spent() + n <= budget;
+  const report: DailyReport = { kingdoms: 0, players: 0, rosters: 0, rotated: 0, requests: 0, stoppedForBudget: false };
+  log(`[daily] budget ${budget} requêtes (réserve ${SYNC.onDemandReserve})`);
+
+  // 1. Royaumes
+  const kingdoms: MpKingdom[] = [];
+  for (let page = 1; page < 500 && canSpend(); page++) {
+    const { data } = await client.kingdoms(page, 100);
+    const items = listOf<MpKingdom>(data as Record<string, unknown>, "kingdoms", "items", "results");
+    kingdoms.push(...items);
+    if (items.length < 100 || (data.pages && page >= data.pages)) break;
+  }
+
+  for (const k of kingdoms) {
+    if (!canSpend()) {
+      report.stoppedForBudget = true;
+      break;
+    }
+    await prisma.kingdom.upsert({
+      where: { id: k.kid },
+      create: { id: k.kid, name: k.name ?? null, openedAt: k.opened_on ? new Date(k.opened_on) : null },
+      update: { name: k.name ?? undefined, openedAt: k.opened_on ? new Date(k.opened_on) : undefined },
+    });
+
+    const { data } = await client.kingdomRanks(k.kid, "personal_power", 100);
+    const rows = listOf<MpRankRow>(data as Record<string, unknown>, "rows", "ranks", "items");
+    const now = new Date();
+    let top100 = 0;
+    for (const r of rows) {
+      top100 += r.score ?? 0;
+      if (!r.governor_id) continue;
+      const parsed = playerObservation.safeParse(
+        baseToObservation({ uid: r.uid ?? 0, governor_id: r.governor_id, nick_name: r.nick_name ?? "", kid: k.kid, power: r.score }, now),
+      );
+      if (parsed.success) {
+        await ingestPlayer(parsed.data, "MIGHTPULSE");
+        report.players++;
+      }
+    }
+
+    await prisma.kingdomSnapshot.create({
+      data: {
+        kingdomId: k.kid,
+        totalPower: big(k.power) ?? 0n,
+        top100Power: rows.length ? BigInt(Math.round(top100)) : null,
+        playerCount: k.player_count ?? 0,
+        activePlayers: k.active_7d ?? k.active_players ?? null,
+        totalKills: big(k.kills),
+        powerGain7d: big(k.power_gain_7d),
+        allianceCount: k.alliance_count ?? null,
+        source: "MIGHTPULSE",
+      },
+    });
+    report.kingdoms++;
+  }
+
+  // 2. Cibles suivies : roster complet (1 requête par membre)
+  const targets = await prisma.trackedTarget.findMany({ where: { allianceTag: { not: null } } });
+  for (const t of targets) {
+    if (!canSpend(100)) {
+      report.stoppedForBudget = true;
+      break;
+    }
+    try {
+      const { data } = await client.alliance(t.kingdomId, t.allianceTag!, { include: "info,members_base", wait: 30 });
+      const info = data.alliance;
+      for (const m of data.members ?? []) {
+        const obs = baseToObservation({ ...m, kid: m.kid ?? t.kingdomId, alliance: info ? { aid: info.aid, abbr: info.abbr, name: info.name } : undefined });
+        const parsed = playerObservation.safeParse(obs);
+        if (parsed.success) await ingestPlayer(parsed.data, "MIGHTPULSE", { markRefreshed: true });
+      }
+      report.rosters++;
+    } catch (e) {
+      log(`[daily] roster ${t.kingdomId}/${t.allianceTag} : ${(e as Error).message}`);
+    }
+  }
+
+  // 3. Rotation : fiches les plus anciennes, par lots de 50
+  while (canSpend(50)) {
+    const stale = await prisma.player.findMany({
+      where: { OR: [{ refreshedAt: null }, { refreshedAt: { lt: new Date(Date.now() - SYNC.staleMs) } }] },
+      orderBy: [{ refreshedAt: { sort: "asc", nulls: "first" } }, { power: { sort: "desc", nulls: "last" } }],
+      select: { id: true },
+      take: 50,
+    });
+    if (stale.length === 0) break;
+    const { data } = await client.players(stale.map((p) => p.id), { include: "base" });
+    const seen = new Set<string>();
+    for (const env of listOf<MpPlayerEnvelope>(data as Record<string, unknown>, "players")) {
+      const parsed = playerObservation.safeParse(envelopeToObservation(env));
+      if (parsed.success) {
+        await ingestPlayer(parsed.data, "MIGHTPULSE", { markRefreshed: true });
+        seen.add(parsed.data.playerId);
+        report.rotated++;
+      }
+    }
+    // Les introuvables sont marqués pour ne pas boucler dessus aujourd'hui.
+    const missing = stale.map((p) => p.id).filter((id) => !seen.has(id));
+    if (missing.length) await prisma.player.updateMany({ where: { id: { in: missing } }, data: { refreshedAt: new Date() } });
+  }
+  if (!canSpend(50)) report.stoppedForBudget = true;
+
+  await snapshotAlliances("MIGHTPULSE");
+  report.requests = spent();
+  log(`[daily] terminé : ${JSON.stringify(report)}`);
+  return report;
+}

@@ -1,0 +1,294 @@
+/**
+ * Client de l'API publique MightPulse (https://api.mightpulse.com/v1).
+ *
+ * Quotas (par compte Discord, toutes clés confondues) :
+ *   - gratuit : 60 / minute, 5 000 / jour
+ *   - Mighty  : 360 / minute, 30 000 / jour (+ endpoints KvK et événements)
+ * Chaque réponse comptée renvoie X-RateLimit-Remaining-*. Un nouvel appel
+ * sur le même joueur / alliance dans les 10 min est gratuit (X-Free-Followup).
+ */
+
+export interface MightPulseConfig {
+  apiKey: string;
+  baseUrl?: string;
+  /** Plafond de requêtes / minute côté client (marge sous la limite serveur). */
+  perMinute?: number;
+  timeoutMs?: number;
+}
+
+export function mightpulseConfigFromEnv(): MightPulseConfig | null {
+  const apiKey = process.env.MIGHTPULSE_API_KEY;
+  if (!apiKey) return null;
+  return {
+    apiKey,
+    baseUrl: process.env.MIGHTPULSE_API_URL || "https://api.mightpulse.com/v1",
+    perMinute: Number(process.env.MIGHTPULSE_PER_MINUTE) || 300,
+  };
+}
+
+export class MightPulseError extends Error {
+  constructor(
+    public status: number,
+    public code: string | undefined,
+    message: string,
+    public retryAfter?: number,
+  ) {
+    super(message);
+  }
+}
+
+export interface RateInfo {
+  remainingMinute: number | null;
+  remainingDay: number | null;
+  limitDay: number | null;
+  freeFollowup: boolean;
+}
+
+// ---- Types des réponses (champs utilisés uniquement) ----
+
+export interface MpAllianceRef {
+  aid: number;
+  abbr: string;
+  name: string;
+}
+
+export interface MpPlayerBase {
+  uid: number;
+  governor_id: number;
+  nick_name: string;
+  kid: number;
+  power?: number | null;
+  town_center_level?: number | null;
+  kills?: number | null;
+  avatar_url?: string | null;
+  alliance?: MpAllianceRef | null;
+}
+
+export interface MpHero {
+  id: number | string;
+  name: string;
+  level: number;
+  star?: number;
+  stars?: number;
+  quality?: string;
+  power?: number | null;
+}
+
+export interface MpGovGearItem {
+  slot: string | number;
+  name?: string;
+  quality?: string;
+  tier?: number | string;
+  star?: number;
+  strength_level?: number;
+  score?: number;
+  combat?: number;
+}
+
+export interface MpPlayerEnvelope {
+  ok: boolean;
+  governor_id: number;
+  fresh: boolean;
+  refresh: string;
+  retry_after?: number;
+  cached_at?: number;
+  player: MpPlayerBase;
+  heroes?: MpHero[];
+  ranks?: { power?: number; power_rank?: number; kills?: number; kills_rank?: number } | null;
+  gov_gear?: { hidden: boolean; message?: string; items: MpGovGearItem[] } | null;
+}
+
+export interface MpKingdom {
+  kid: number;
+  name?: string | null;
+  player_count?: number;
+  active_players?: number;
+  active_7d?: number;
+  alliance_count?: number;
+  opened_on?: string | null;
+  power?: number;
+  power_gain_7d?: number;
+  kills?: number;
+  troop_power?: number;
+  hero_total?: number;
+  building_power?: number;
+  research_power?: number;
+}
+
+export interface MpRankRow {
+  governor_id?: number | null;
+  uid?: number;
+  nick_name?: string;
+  aid?: number;
+  abbr?: string;
+  name?: string;
+  score: number;
+}
+
+export interface MpRoster {
+  alliance?: { aid: number; name: string; abbr: string; kid: number; power?: number; count?: number };
+  members?: (MpPlayerBase & { alliance_rank?: number })[];
+}
+
+export interface MpKvkMatchup {
+  kingdom: number;
+  opponent: number;
+}
+
+export interface MpKvkMatchups {
+  ok: boolean;
+  season: number;
+  stage?: string;
+  matchups?: MpKvkMatchup[];
+  pairs?: MpKvkMatchup[];
+}
+
+export interface MpKvkScores {
+  season: number;
+  stage?: string;
+  kingdom: number;
+  opponent: number;
+  score: number;
+  opponent_score: number;
+  days: { day: number; name: string; status: string; kingdom_score: number; opponent_score: number; begin_ts: number; end_ts: number }[];
+}
+
+type Query = Record<string, string | number | boolean | undefined>;
+
+export class MightPulseClient {
+  private window: number[] = [];
+  /** Requêtes comptées pendant la vie du client (pour le journal SyncRun). */
+  public counted = 0;
+  public lastRate: RateInfo | null = null;
+
+  constructor(private readonly cfg: MightPulseConfig) {}
+
+  private async throttle() {
+    const limit = this.cfg.perMinute ?? 300;
+    for (;;) {
+      const now = Date.now();
+      this.window = this.window.filter((t) => now - t < 60_000);
+      if (this.window.length < limit) {
+        this.window.push(now);
+        return;
+      }
+      await sleep(60_000 - (now - this.window[0]) + 50);
+    }
+  }
+
+  async get<T>(path: string, query: Query = {}, attempt = 0): Promise<{ data: T; rate: RateInfo; status: number }> {
+    await this.throttle();
+    const url = new URL((this.cfg.baseUrl ?? "https://api.mightpulse.com/v1") + path);
+    for (const [k, v] of Object.entries(query)) if (v !== undefined) url.searchParams.set(k, String(v));
+
+    const ctrl = new AbortController();
+    const wait = Number(query.wait ?? 0);
+    const timer = setTimeout(() => ctrl.abort(), this.cfg.timeoutMs ?? Math.max(20_000, (wait + 15) * 1000));
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        headers: { authorization: `Bearer ${this.cfg.apiKey}`, accept: "application/json" },
+        signal: ctrl.signal,
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      if (attempt < 2) {
+        await sleep(1500 * (attempt + 1));
+        return this.get<T>(path, query, attempt + 1);
+      }
+      throw e;
+    }
+    clearTimeout(timer);
+
+    const rate = readRate(res.headers);
+    this.lastRate = rate;
+    if (!rate.freeFollowup && path !== "/usage") this.counted += 1;
+
+    const retryAfter = Number(res.headers.get("retry-after")) || undefined;
+    if (res.status === 429) {
+      if (attempt < 3) {
+        await sleep((retryAfter ?? 10) * 1000);
+        return this.get<T>(path, query, attempt + 1);
+      }
+      throw new MightPulseError(429, "rate_limited", "Quota MightPulse dépassé", retryAfter);
+    }
+    if (res.status >= 500 && attempt < 2) {
+      await sleep(2000 * (attempt + 1));
+      return this.get<T>(path, query, attempt + 1);
+    }
+    const body = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string; message?: string };
+    if (!res.ok && res.status !== 202) {
+      throw new MightPulseError(res.status, body.code ?? body.error, body.message ?? `HTTP ${res.status}`, retryAfter);
+    }
+    return { data: body, rate, status: res.status };
+  }
+
+  usage() {
+    return this.get<{ ok: boolean; mighty: boolean; daily: { limit: number; used: number; remaining: number } }>("/usage");
+  }
+
+  player(id: string, opts: { include?: string; wait?: number; maxAge?: number } = {}) {
+    return this.get<MpPlayerEnvelope>(`/players/${encodeURIComponent(id)}`, {
+      include: opts.include ?? "base,heroes,ranks,gov_gear",
+      wait: opts.wait,
+      max_age: opts.maxAge,
+    });
+  }
+
+  players(ids: string[], opts: { include?: string; maxAge?: number } = {}) {
+    return this.get<{ players: MpPlayerEnvelope[]; not_found?: number[]; pending?: unknown[] }>("/players", {
+      ids: ids.join(","),
+      include: opts.include ?? "base",
+      max_age: opts.maxAge,
+    });
+  }
+
+  alliance(kid: number, tag: string, opts: { include?: string; wait?: number; maxAge?: number } = {}) {
+    return this.get<MpRoster>(`/alliances/${kid}/${encodeURIComponent(tag)}`, {
+      include: opts.include ?? "info,members_base",
+      wait: opts.wait,
+      max_age: opts.maxAge,
+    });
+  }
+
+  kingdoms(page = 1, size = 100) {
+    return this.get<{ kingdoms?: MpKingdom[]; items?: MpKingdom[]; total?: number; pages?: number }>("/kingdoms", { page, size });
+  }
+
+  kingdom(kid: number) {
+    return this.get<{ kingdom?: MpKingdom } & MpKingdom>(`/kingdoms/${kid}`);
+  }
+
+  kingdomRanks(kid: number, board = "personal_power", limit = 100) {
+    return this.get<{ rows?: MpRankRow[]; ranks?: MpRankRow[] }>(`/kingdoms/${kid}/ranks`, { board, limit });
+  }
+
+  // ---- Mighty uniquement ----
+  kvkMatchups() {
+    return this.get<MpKvkMatchups>("/kvk/matchups");
+  }
+
+  kvkScores(kid: number) {
+    return this.get<MpKvkScores>(`/kingdoms/${kid}/kvk/scores`);
+  }
+}
+
+function readRate(h: Headers): RateInfo {
+  const num = (k: string) => (h.get(k) != null ? Number(h.get(k)) : null);
+  return {
+    remainingMinute: num("x-ratelimit-remaining-minute"),
+    remainingDay: num("x-ratelimit-remaining-day"),
+    limitDay: num("x-ratelimit-limit-day"),
+    freeFollowup: h.get("x-free-followup") === "1",
+  };
+}
+
+function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+/** Les listes MightPulse arrivent sous des clés variables selon l'endpoint. */
+export function listOf<T>(body: Record<string, unknown>, ...keys: string[]): T[] {
+  for (const k of keys) if (Array.isArray(body[k])) return body[k] as T[];
+  return [];
+}

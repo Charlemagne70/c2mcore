@@ -7,7 +7,10 @@ export const GEAR_LABELS: Record<string, string> = {
   AMULET: "Amulette",
 };
 
-export const GEAR_ORDER = ["HELMET", "ARMOR", "GLOVES", "BOOTS", "RING", "AMULET"] as const;
+/** Libellé d'une pièce : nom donné par la source, sinon traduction de l'emplacement. */
+export function gearLabel(slot: string, name?: string | null) {
+  return name || GEAR_LABELS[slot.toUpperCase()] || `Emplacement ${slot}`;
+}
 
 export const POWER_BREAKDOWN = [
   ["troopPower", "Troupes"],

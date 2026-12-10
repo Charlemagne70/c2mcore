@@ -56,9 +56,14 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
-        <footer className="mx-auto max-w-6xl px-4 pb-10 pt-6 text-xs text-dim">
-          {SITE.name} est un outil communautaire indépendant, non affilié à Kingshot ni à son éditeur.
-          Les noms et marques cités appartiennent à leurs propriétaires.
+        <footer className="mx-auto max-w-6xl space-y-1 px-4 pb-10 pt-6 text-xs text-dim">
+          <p>
+            Données joueurs, royaumes et KvK :{" "}
+            <a href="https://mightpulse.com" className="text-ink/80 hover:text-gold" rel="noopener">MightPulse</a> ·{" "}
+            <Link href="/status" className="text-ink/80 hover:text-gold">État des données</Link>
+          </p>
+          <p>{SITE.name} est un outil communautaire indépendant, non affilié à Kingshot ni à son éditeur.
+          Les noms et marques cités appartiennent à leurs propriétaires.</p>
         </footer>
       </body>
     </html>

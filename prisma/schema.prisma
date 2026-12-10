@@ -100,7 +100,7 @@ model AllianceSnapshot {
 }
 
 model Player {
-  id          String   @id // Governor ID (fid) du jeu
+  id          String    @id // Governor ID (fid) du jeu
   nickname    String
   avatarUrl   String?
   kingdomId   Int
@@ -109,9 +109,12 @@ model Player {
   // Dernières valeurs connues, dénormalisées pour les classements rapides.
   power       BigInt?
   kills       BigInt?
-  lastSeenAt  DateTime @default(now())
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  lastSeenAt  DateTime  @default(now())
+  /// Dernier rafraîchissement complet depuis une source externe : pilote la
+  /// politique « 24 h, sauf si quelqu'un consulte la fiche ».
+  refreshedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   kingdom     Kingdom            @relation(fields: [kingdomId], references: [id])
   alliance    Alliance?          @relation(fields: [allianceId], references: [id], onDelete: SetNull)

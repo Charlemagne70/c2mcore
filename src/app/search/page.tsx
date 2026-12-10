@@ -2,12 +2,24 @@ import Link from "next/link";
 import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, td, th, trow } from "@/components/ui";
 import { SearchBox } from "@/components/search-box";
 import { formatPower } from "@/lib/format";
+import { redirect } from "next/navigation";
 import { searchPlayers } from "@/lib/queries";
+import { ensureFreshPlayer } from "@/lib/sync/refresh";
 
 export const metadata = { title: "Recherche" };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
+  const term = q.trim();
+  // Un Governor ID précis (au moins 6 chiffres) : on va le chercher à la source
+  // s'il est inconnu ou vieux de plus de 24 h, puis on ouvre directement sa fiche.
+  if (/^\d{6,12}$/.test(term)) {
+    const outcome = await ensureFreshPlayer(term);
+    if (outcome !== "not_found" && outcome !== "disabled") {
+      const found = await searchPlayers(term, 1);
+      if (found[0]?.id === term) redirect(`/players/${term}`);
+    }
+  }
   const results = await searchPlayers(q);
   return (
     <div>

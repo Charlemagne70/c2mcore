@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { WinGauge } from "@/components/charts";
 import { Card, Empty, KingdomBadge, PageTitle, StatTile } from "@/components/ui";
 import { prisma } from "@/lib/db";
-import { formatDate, formatPercent } from "@/lib/format";
+import { formatDate, formatPercent, formatPower } from "@/lib/format";
 import { brierScore, predictKvk } from "@/lib/kvk/predict";
 import { getEloTable, getKingdomStrength, getLatestSeason } from "@/lib/queries";
 
@@ -57,7 +57,19 @@ export default async function KvkPage() {
                   </span>
                   <KingdomBadge id={m.kingdomBId} />
                 </div>
-                {pred ? <WinGauge probA={pred.probA} labelA={`#${m.kingdomAId}`} labelB={`#${m.kingdomBId}`} /> : <div className="h-3 rounded-full bg-line" />}
+                <div className="mb-1 text-xs uppercase tracking-wider text-dim">Pronostic {m.predictedProbA != null && "(figé à l'annonce)"}</div>
+                {pred || m.predictedProbA != null ? (
+                  <WinGauge probA={m.predictedProbA ?? pred!.probA} labelA={`#${m.kingdomAId}`} labelB={`#${m.kingdomBId}`} />
+                ) : (
+                  <div className="h-3 rounded-full bg-line" />
+                )}
+                {m.scoreA != null && m.scoreB != null && (
+                  <div className="mt-3 flex justify-between text-sm">
+                    <span className="num">{formatPower(m.scoreA)}</span>
+                    <span className="text-xs uppercase tracking-wider text-dim">points de préparation</span>
+                    <span className="num">{formatPower(m.scoreB)}</span>
+                  </div>
+                )}
               </Link>
             ))}
           </div>

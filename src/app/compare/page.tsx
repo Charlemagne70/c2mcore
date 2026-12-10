@@ -2,8 +2,9 @@ import Link from "next/link";
 import { CompareTable, PairForm } from "@/components/compare-table";
 import { Card, Empty, KingdomBadge, PageTitle, td, th, trow } from "@/components/ui";
 import { compareMetrics, scoreboard, type MetricDef } from "@/lib/compare";
-import { GEAR_LABELS, GEAR_ORDER, POWER_BREAKDOWN } from "@/lib/labels";
+import { POWER_BREAKDOWN, gearLabel } from "@/lib/labels";
 import { getPlayerFull, type PlayerFull } from "@/lib/queries";
+import { ensureFreshPlayer } from "@/lib/sync/refresh";
 
 export const metadata = { title: "Comparer deux joueurs" };
 
@@ -23,7 +24,10 @@ const METRICS: MetricDef<PlayerFull>[] = [
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
   const { a = "", b = "" } = await searchParams;
-  const [pa, pb] = await Promise.all([a ? getPlayerFull(a.trim()) : null, b ? getPlayerFull(b.trim()) : null]);
+  const ida = a.trim();
+  const idb = b.trim();
+  await Promise.all([ida && ensureFreshPlayer(ida), idb && ensureFreshPlayer(idb)]);
+  const [pa, pb] = await Promise.all([ida ? getPlayerFull(ida) : null, idb ? getPlayerFull(idb) : null]);
 
   return (
     <div className="space-y-6">
@@ -77,11 +81,11 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                 <table className="w-full text-sm">
                   <thead><tr><th className={th}>Pièce</th><th className={`${th} text-right`}>{pa.nickname}</th><th className={`${th} text-right`}>{pb.nickname}</th></tr></thead>
                   <tbody>
-                    {GEAR_ORDER.map((slot) => {
+                    {Array.from(new Set([...gearA.keys(), ...gearB.keys()])).sort().map((slot) => {
                       const x = gearA.get(slot); const y = gearB.get(slot);
                       return (
                         <tr key={slot} className={trow}>
-                          <td className={td}>{GEAR_LABELS[slot]}</td>
+                          <td className={td}>{gearLabel(slot, (x ?? y)?.name)}</td>
                           <td className={`${td} text-right capitalize`}>{x ? `${x.tier} ${x.level}` : "—"}</td>
                           <td className={`${td} text-right capitalize`}>{y ? `${y.tier} ${y.level}` : "—"}</td>
                         </tr>
