@@ -1,9 +1,9 @@
-import { fail, ok } from "@/lib/api";
+import { apiRoute, fail, ok } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { getTopPlayers } from "@/lib/queries";
 
 /** Royaume : dernière photo, historique, alliances, top 100 joueurs, KvK. */
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const GET = apiRoute(async (_req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const kid = Number((await ctx.params).id);
   if (!Number.isInteger(kid) || kid < 1) return fail("bad_request", 400, "Numéro de royaume attendu");
   const kingdom = await prisma.kingdom.findUnique({
@@ -30,4 +30,4 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       .map((m) => ({ season: m.season.number, opponent: m.kingdomAId === kid ? m.kingdomBId : m.kingdomAId, winner: m.winnerKingdomId, predictedWinProbability: m.predictedProbA == null ? null : m.kingdomAId === kid ? m.predictedProbA : 1 - m.predictedProbA }))
       .sort((a, b) => b.season - a.season),
   });
-}
+});

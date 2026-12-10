@@ -1,11 +1,10 @@
-import { dynamicRequest, ok } from "@/lib/api";
+import { apiRoute, ok } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { getJeabslist, getMightPulse } from "@/lib/sync/client";
 import { hoursAgo } from "@/lib/time";
 
 /** État de la base fusionnée et des deux sources (quotas, dernières synchros). */
-export async function GET() {
-  await dynamicRequest();
+export const GET = apiRoute(async () => {
   const mp = getMightPulse();
   const jl = getJeabslist();
   const [players, fresh, kingdoms, alliances, leads, runs, mpUsage, jlUsed] = await Promise.all([
@@ -26,4 +25,4 @@ export async function GET() {
     },
     recentRuns: runs,
   });
-}
+});

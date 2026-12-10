@@ -78,7 +78,32 @@ curl -X POST https://ton-domaine.fr/api/admin/gift-codes -H "Authorization: Bear
   -H 'content-type: application/json' -d '{"code":"ABCD2026","rewards":"…"}'
 ```
 
+## Comptes et Premium
+
+Connexion par Discord (`/account`). Deux niveaux :
+
+| | Gratuit | Premium |
+|---|---|---|
+| Site, fiches, classements, KvK | ✔ | ✔ |
+| Simulateur KvK détaillé, comparaison de royaumes, `/api/kvk/predict` | — | ✔ |
+| Export CSV des rosters | — | ✔ |
+| API publique | sans clé : `API_ANON_PER_MIN` / `API_ANON_PER_DAY` par IP | clé personnelle : `API_PREMIUM_PER_MIN` / `API_PREMIUM_PER_DAY` |
+
+En attendant le paiement en ligne, le Premium s'active à la main : page `/admin`
+(comptes dont l'ID Discord est dans `ADMIN_DISCORD_IDS`), ou
+
+```bash
+curl -X POST https://…/api/admin/users -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'content-type: application/json' -d '{"user":"<pseudo ou ID Discord>","tier":"PREMIUM","days":30}'
+```
+
+Sécurité : sessions et clés API stockées sous forme d'empreinte SHA-256 ;
+cookies httpOnly ; « state » anti-CSRF pour Discord ; déconnexion en POST.
+
 ## API C2MCore (lecture, JSON, CORS ouvert)
+
+Clé API Premium : `Authorization: Bearer c2m_…` (ou `X-API-Key`, ou `?key=`).
+Chaque réponse indique le quota restant (`X-RateLimit-Remaining-Day`).
 
 | Route | Contenu |
 |---|---|

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { UserMenu } from "@/components/user-menu";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -53,13 +54,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 className="h-9 w-56 rounded-lg border border-line bg-elev px-3 text-sm placeholder:text-dim focus:border-gold focus:outline-none"
               />
             </form>
+            <UserMenu />
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
         <footer className="mx-auto max-w-6xl space-y-1 px-4 pb-10 pt-6 text-xs text-dim">
           <p>
             Données joueurs, royaumes et KvK :{" "}
-            <a href="https://mightpulse.com" className="text-ink/80 hover:text-gold" rel="noopener">MightPulse</a> ·{" "}
+            <a href="https://mightpulse.com" className="text-ink/80 hover:text-gold" rel="noopener">MightPulse</a> et{" "}
+            <a href="https://jeabslist.com" className="text-ink/80 hover:text-gold" rel="noopener">Jeabslist</a> ·{" "}
             <Link href="/status" className="text-ink/80 hover:text-gold">État des données</Link>
           </p>
           <p>{SITE.name} est un outil communautaire indépendant, non affilié à Kingshot ni à son éditeur.

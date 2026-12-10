@@ -337,3 +337,64 @@ model TrackedTarget {
 
   @@unique([kingdomId, allianceTag])
 }
+
+// ---- Comptes, abonnements et accès API ----
+
+enum Tier {
+  FREE
+  PREMIUM
+}
+
+/// Compte utilisateur (connexion Discord).
+model User {
+  id           String    @id @default(cuid())
+  discordId    String    @unique
+  username     String
+  avatarUrl    String?
+  tier         Tier      @default(FREE)
+  /// Fin du Premium (null = sans échéance). Passé cette date, l'utilisateur redevient FREE.
+  premiumUntil DateTime?
+  isAdmin      Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  lastLoginAt  DateTime  @default(now())
+
+  sessions Session[]
+  apiKeys  ApiKey[]
+}
+
+/// Session de connexion : le cookie porte un jeton aléatoire, la base n'en garde que l'empreinte.
+model Session {
+  id        String   @id // SHA-256 du jeton
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Clé API personnelle (Premium). Seule l'empreinte est stockée ; le préfixe sert à l'afficher.
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String
+  prefix     String // ex. "c2m_ab12cd"
+  hash       String    @unique // SHA-256 de la clé complète
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Requêtes à l'API publique par jour (UTC) et par appelant ("key:<id>" ou "ip:<adresse>").
+model ApiCallCount {
+  caller String
+  day    String
+  calls  Int    @default(0)
+
+  @@id([caller, day])
+}

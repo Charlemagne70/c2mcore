@@ -1,3 +1,4 @@
+import { hasPremiumAccess, premiumRequired } from "@/lib/auth/premium";
 import { prisma } from "@/lib/db";
 
 function csvCell(v: unknown) {
@@ -7,7 +8,9 @@ function csvCell(v: unknown) {
   return /[",\n;]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+/** Export CSV du roster : fonction Premium. */
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if (!(await hasPremiumAccess(req))) return premiumRequired();
   const { id } = await ctx.params;
   const a = await prisma.alliance.findUnique({
     where: { id },

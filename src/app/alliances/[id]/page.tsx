@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { getCurrentUser, isPremium } from "@/lib/auth/session";
 import { notFound } from "next/navigation";
 import { PowerChart } from "@/components/charts";
 import { AllianceFlag } from "@/components/icons";
@@ -15,13 +17,18 @@ export default async function AlliancePage({ params }: { params: Promise<{ id: s
     },
   });
   if (!a) notFound();
+  const premium = isPremium(await getCurrentUser());
   const total = a.members.reduce((s, m) => s + (m.power ?? 0n), 0n);
   const kills = a.members.reduce((s, m) => s + (m.kills ?? 0n), 0n);
 
   return (
     <div className="space-y-6">
       <PageTitle kicker="Alliance" title={<span className="flex items-center gap-3"><AllianceFlag src={a.flagUrl} tag={a.tag} size="md" />[{a.tag}] {a.name} <KingdomBadge id={a.kingdomId} /></span>}>
-        <a href={`/alliances/${a.id}/export`} className="text-gold hover:underline">Exporter le roster (CSV)</a>
+        {premium ? (
+          <a href={`/alliances/${a.id}/export`} className="text-gold hover:underline">Exporter le roster (CSV)</a>
+        ) : (
+          <Link href="/account" className="text-dim hover:text-gold">Exporter le roster (CSV) · Premium</Link>
+        )}
       </PageTitle>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Membres" value={a.members.length} />

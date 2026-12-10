@@ -1,3 +1,5 @@
+import { PremiumGate } from "@/components/premium";
+import { getCurrentUser, isPremium } from "@/lib/auth/session";
 import { WinGauge } from "@/components/charts";
 import { PairForm } from "@/components/compare-table";
 import { Card, Empty, PageTitle, td, trow } from "@/components/ui";
@@ -10,6 +12,15 @@ export const metadata = { title: "Simulateur KvK" };
 const BASIS = { top100: "puissance du top 100", active: "puissance des joueurs actifs", total: "puissance totale" };
 
 export default async function PredictPage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string; days?: string }> }) {
+  const user = await getCurrentUser();
+  if (!isPremium(user)) {
+    return (
+      <div className="space-y-6">
+        <PageTitle kicker="Simulateur" title="Qui gagnerait le KvK ?" />
+        <PremiumGate user={user} feature="Le simulateur KvK détaillé" next="/kvk/predict" />
+      </div>
+    );
+  }
   const { a = "", b = "", days = "0" } = await searchParams;
   const daysAhead = Math.min(60, Math.max(0, Number(days) || 0));
   const elo = await getEloTable();
