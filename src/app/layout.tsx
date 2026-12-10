@@ -13,6 +13,7 @@ export const metadata: Metadata = {
 const NAV = [
   ["/kingdoms", "Royaumes"],
   ["/kvk", "KvK"],
+  ["/calendar", "Calendrier"],
   ["/compare", "Comparer"],
   ["/transfers", "Transferts"],
   ["/gift-codes", "Codes cadeaux"],

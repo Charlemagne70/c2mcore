@@ -1,18 +1,21 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Avatar } from "@/components/icons";
+import { Milestones } from "@/components/milestones";
 import { Card, Empty, KingdomBadge, PlayerCell, td, th, trow } from "@/components/ui";
 import { SearchBox } from "@/components/search-box";
 import { formatDateTime, formatPower } from "@/lib/format";
+import { getMilestones } from "@/lib/calendar";
 import { getKingdomRanking, getRecentTransfers, getTopPlayers } from "@/lib/queries";
 import { SITE } from "@/lib/site";
 
 export default async function Home() {
   await connection();
-  const [players, kingdoms, transfers] = await Promise.all([
+  const [players, kingdoms, transfers, milestones] = await Promise.all([
     getTopPlayers(15),
     getKingdomRanking(),
     getRecentTransfers(8),
+    getMilestones(),
   ]);
 
   return (
@@ -29,6 +32,12 @@ export default async function Home() {
           <SearchBox big />
         </div>
       </section>
+
+      {milestones.length > 0 && (
+        <Card title="Prochains rendez-vous" action={<Link href="/calendar" className="text-xs text-gold">Calendrier →</Link>}>
+          <Milestones items={milestones} />
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Top gouverneurs" className="lg:col-span-3">

@@ -137,6 +137,12 @@ export interface MpRoster {
   members?: (MpPlayerBase & { alliance_rank?: number })[];
 }
 
+export interface MpKingdomEvents {
+  ok: boolean;
+  kid: number;
+  categories?: { name: string; events: { name: string; category?: string; begin_ts: number; end_ts: number }[] }[];
+}
+
 export interface MpKvkMatchup {
   kingdom: number;
   /** null : pas d'adversaire cette saison. */
@@ -273,6 +279,11 @@ export class MightPulseClient {
   }
 
   // ---- Mighty uniquement ----
+  /** Calendrier d'événements du royaume (mis en cache par MightPulse jusqu'à 00:00 UTC). */
+  kingdomEvents(kid: number) {
+    return this.get<MpKingdomEvents>(`/kingdoms/${kid}/events`);
+  }
+
   kvkMatchups() {
     return this.get<MpKvkMatchups>("/kvk/matchups");
   }

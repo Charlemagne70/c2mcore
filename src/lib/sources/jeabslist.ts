@@ -83,7 +83,25 @@ export interface JlKingdom {
 
 export interface JlTransferGroups {
   event?: number;
+  event_date?: string;
+  window?: { from?: string; to?: string } | null;
   groups?: { group: number; min_kingdom: number; max_kingdom: number; label?: string }[];
+  events?: { event_number: number; event_date: string; total_groups?: number; is_announced?: boolean; active?: boolean; upcoming?: boolean }[];
+}
+
+export interface JlForecast {
+  ready?: boolean;
+  kid?: number;
+  /** Saison à venir. */
+  season?: number;
+  next_battle_at?: number;
+  draw_expected_at?: number;
+}
+
+export interface JlCalendar {
+  kid?: number;
+  sections?: { key: string; name: string }[];
+  activities?: { id: number; name: string; section: string; begin_ts: number; end_ts: number }[];
 }
 
 export interface JlWarRecord {
@@ -95,6 +113,8 @@ export interface JlWarRecord {
     decided: boolean;
     battle_winner?: number | null;
     prep_winner?: number | null;
+    /** Issue vue du royaume interrogé : conquered, defended, lost, repelled. */
+    outcome?: string | null;
   }[];
 }
 
@@ -188,6 +208,14 @@ export class JeabslistClient {
 
   warRecord(kid: number, priority?: Priority) {
     return this.call<JlWarRecord>("get_kingdom_war_record", { kid }, priority);
+  }
+
+  forecast(kid: number, priority?: Priority) {
+    return this.call<JlForecast>("get_war_forecast", { kid }, priority);
+  }
+
+  calendar(kid: number, priority?: Priority) {
+    return this.call<JlCalendar>("get_kingdom_calendar", { kid }, priority);
   }
 }
 

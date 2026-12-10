@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { playerObservation } from "@/lib/ingest/schema";
 import { parseToolReply } from "./jeabslist";
-import { jlFindKvkWinner, jlKingdomStat, jlPlayerToObservation } from "./jeabslist-map";
+import { jlKingdomStat, jlPlayerToObservation } from "./jeabslist-map";
 
 // Formes réelles observées sur jeabslist.com (champs raccourcis).
 const player = {
@@ -43,23 +43,6 @@ describe("jlKingdomStat", () => {
     const k = { kid: 8, stats: [{ key: "power", total: 61940672427 }, { key: "kills", total: 5469999516 }] };
     expect(jlKingdomStat(k, "power")).toBe(61940672427);
     expect(jlKingdomStat(k, "nope")).toBeNull();
-  });
-});
-
-describe("jlFindKvkWinner", () => {
-  const record = {
-    kingdom_id: 265,
-    matches: [
-      { ts: 1796490000, date: "2026-12-05T17:00:00Z", opponent_kingdom_id: 266, decided: true, battle_winner: 265, prep_winner: 266 },
-      { ts: 1794062037, date: "2026-11-07T14:33:57Z", opponent_kingdom_id: 370, decided: true, battle_winner: 265 },
-    ],
-  };
-  it("trouve le vainqueur de bataille près du début de saison", () => {
-    expect(jlFindKvkWinner(record, 266, new Date("2026-11-30T00:00:00Z"))).toBe(265);
-  });
-  it("ignore un autre adversaire ou une autre période", () => {
-    expect(jlFindKvkWinner(record, 999, new Date("2026-11-30T00:00:00Z"))).toBeNull();
-    expect(jlFindKvkWinner(record, 266, new Date("2026-06-01T00:00:00Z"))).toBeNull();
   });
 });
 

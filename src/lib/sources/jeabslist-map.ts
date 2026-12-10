@@ -1,5 +1,5 @@
 import type { PlayerObservationInput } from "@/lib/ingest/schema";
-import type { JlKingdom, JlPlayer, JlWarRecord } from "./jeabslist";
+import type { JlKingdom, JlPlayer } from "./jeabslist";
 
 const big = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v));
 
@@ -55,20 +55,4 @@ export function jlPlayerToObservation(
 export function jlKingdomStat(k: JlKingdom, key: string): number | null {
   const s = k.stats?.find((x) => x.key === key);
   return s && Number.isFinite(s.total) ? s.total : null;
-}
-
-/**
- * Vainqueur réel (bataille) d'un KvK entre `kid` et `opponent` autour de la
- * date `around` (début de saison) : cherche dans le palmarès Jeabslist un
- * match décidé contre cet adversaire, entre 3 jours avant et 21 jours après.
- */
-export function jlFindKvkWinner(record: JlWarRecord, opponent: number, around: Date): number | null {
-  const from = around.getTime() - 3 * 86_400_000;
-  const to = around.getTime() + 21 * 86_400_000;
-  for (const m of record.matches ?? []) {
-    const t = m.ts ? m.ts * 1000 : Date.parse(m.date);
-    if (m.opponent_kingdom_id !== opponent || !m.decided || !(t >= from && t <= to)) continue;
-    if (m.battle_winner) return m.battle_winner;
-  }
-  return null;
 }

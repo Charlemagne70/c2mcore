@@ -27,12 +27,12 @@ export function formatPercent(p: number, digits = 0): string {
 
 export function formatDate(d: Date | null | undefined): string {
   if (!d) return "—";
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(d);
+  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" }).format(d);
 }
 
 export function formatDateTime(d: Date | null | undefined): string {
   if (!d) return "—";
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" }).format(d);
+  return `${new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(d)} UTC`;
 }
 
 /** JSON.stringify ne sait pas sérialiser les BigInt : on les passe en string. */

@@ -2,7 +2,8 @@ import { prisma } from "@/lib/db";
 import { ingestPlayer } from "@/lib/ingest/ingest";
 import { playerObservation } from "@/lib/ingest/schema";
 import { JeabslistError, type JeabslistClient } from "@/lib/sources/jeabslist";
-import { jlFindKvkWinner, jlKingdomStat, jlPlayerToObservation } from "@/lib/sources/jeabslist-map";
+import { jlKingdomStat, jlPlayerToObservation } from "@/lib/sources/jeabslist-map";
+import { getSeasonAnchor, importWarRecord, saveForecast, saveTransferEvents } from "./history";
 
 const big = (v: number | null | undefined) => (v == null ? null : BigInt(Math.round(v)));
 const DAY = 86_400_000;
@@ -12,7 +13,8 @@ export interface JeabslistDailyReport {
   alliances: number;
   players: number;
   leads: number;
-  kvkWinners: number;
+  warRecords: number;
+  kvkMatches: number;
   requests: number;
   stoppedForBudget: boolean;
 }
@@ -21,20 +23,25 @@ export interface JeabslistDailyReport {
  * Synchro quotidienne Jeabslist (complète MightPulse), dans la limite du
  * quota du jour moins la réserve gardée pour les visiteurs :
  *   1. liste des royaumes depuis les groupes de transfert ;
- *   2. vainqueurs réels des KvK passés (alimente l'Elo sans saisie manuelle) ;
- *   3. rotation des royaumes (les plus anciens d'abord) : alliances avec
+ *   2. prochain KvK (tirage, bataille) ;
+ *   3. palmarès KvK (JEABSLIST_WAR_PER_DAY royaumes, 350 par défaut) :
+ *      historique des saisons, vainqueurs réels (Elo sans saisie manuelle) ;
+ *   4. rotation des royaumes (les plus anciens d'abord) : alliances avec
  *      puissance et effectifs, top joueurs, et Governor ID de tous les membres
  *      (PlayerLead, que la rotation MightPulse remplit par lots de 50).
  */
 export async function runJeabslistDaily(client: JeabslistClient, log: (m: string) => void = console.log): Promise<JeabslistDailyReport> {
   const start = client.counted;
-  const report: JeabslistDailyReport = { kingdoms: 0, alliances: 0, players: 0, leads: 0, kvkWinners: 0, requests: 0, stoppedForBudget: false };
+  const report: JeabslistDailyReport = { kingdoms: 0, alliances: 0, players: 0, leads: 0, warRecords: 0, kvkMatches: 0, requests: 0, stoppedForBudget: false };
   const used = await client.usedToday();
   log(`[jeabslist] ${used} appels déjà utilisés aujourd'hui (limite ${client.limits.perDay}, réserve ${client.limits.reserve})`);
 
   try {
     await syncKingdomList(client, log);
-    report.kvkWinners = await syncKvkWinners(client, log);
+    await saveForecast(await client.forecast(1, "background"));
+    const war = await syncWarRecords(client, Number(process.env.JEABSLIST_WAR_PER_DAY) || 350, log);
+    report.warRecords = war.kingdoms;
+    report.kvkMatches = war.matches;
 
     let consecutiveErrors = 0;
     for (;;) {
@@ -88,6 +95,7 @@ async function syncKingdomList(client: JeabslistClient, log: (m: string) => void
     const { count } = await prisma.kingdom.createMany({ data: ids.map((id) => ({ id })), skipDuplicates: true });
     log(`[jeabslist] ${ids.length} royaumes dans les groupes de transfert (${count} nouveaux)`);
   }
+  await saveTransferEvents(data);
 }
 
 /** Lit une fiche royaume et l'ingère. */
@@ -170,32 +178,38 @@ export async function syncKingdom(client: JeabslistClient, kid: number) {
 }
 
 /**
- * Renseigne le vainqueur des KvK terminés (créés par la synchro MightPulse ou
- * à la main) à partir du palmarès Jeabslist. Un appel par royaume, 50 max.
+ * Palmarès KvK : royaumes jamais lus d'abord, puis ceux lus avant la
+ * dernière bataille (pour en connaître le vainqueur).
  */
-async function syncKvkWinners(client: JeabslistClient, log: (m: string) => void) {
-  const matches = await prisma.kvkMatch.findMany({
-    where: {
-      winnerKingdomId: null,
-      season: { startsAt: { lt: new Date(Date.now() - 2 * DAY), gt: new Date(Date.now() - 180 * DAY) } },
-    },
-    include: { season: { select: { startsAt: true } } },
-    take: 50,
+async function syncWarRecords(client: JeabslistClient, max: number, log: (m: string) => void) {
+  const anchor = await getSeasonAnchor();
+  if (!anchor) {
+    log("[jeabslist] historique KvK : pas de saison de référence datée, import reporté");
+    return { kingdoms: 0, matches: 0 };
+  }
+  const lastBattle = await prisma.kvkSeason.findFirst({ where: { battleAt: { lt: new Date() } }, orderBy: { battleAt: "desc" } });
+  // Après une bataille, on attend un jour que les résultats soient publiés.
+  const staleBefore = lastBattle?.battleAt ? new Date(lastBattle.battleAt.getTime() + DAY) : new Date(0);
+  const targets = await prisma.kingdom.findMany({
+    where: { OR: [{ warRecordSyncedAt: null }, ...(staleBefore < new Date() ? [{ warRecordSyncedAt: { lt: staleBefore } }] : [])] },
+    orderBy: [{ warRecordSyncedAt: { sort: "asc", nulls: "first" } }, { id: "asc" }],
+    select: { id: true },
+    take: max,
   });
-  let filled = 0;
-  for (const m of matches) {
+  const out = { kingdoms: 0, matches: 0 };
+  for (const { id } of targets) {
     try {
-      const record = await client.warRecord(m.kingdomAId, "background");
-      const winner = jlFindKvkWinner(record, m.kingdomBId, m.season.startsAt);
-      if (winner === m.kingdomAId || winner === m.kingdomBId) {
-        await prisma.kvkMatch.update({ where: { id: m.id }, data: { winnerKingdomId: winner } });
-        filled++;
-      }
+      out.matches += await importWarRecord(id, await client.warRecord(id, "background"), anchor);
+      out.kingdoms++;
     } catch (e) {
       if (e instanceof JeabslistError && e.code === "quota") throw e;
-      log(`[jeabslist] KvK ${m.kingdomAId}-${m.kingdomBId} : ${(e as Error).message}`);
+      if (e instanceof JeabslistError && e.code === "not_found") {
+        await prisma.kingdom.update({ where: { id }, data: { warRecordSyncedAt: new Date() } });
+        continue;
+      }
+      log(`[jeabslist] palmarès ${id} : ${(e as Error).message}`);
     }
   }
-  if (matches.length) log(`[jeabslist] KvK : ${filled}/${matches.length} vainqueurs trouvés`);
-  return filled;
+  log(`[jeabslist] historique KvK : ${out.kingdoms} royaumes, ${out.matches} matchs`);
+  return out;
 }

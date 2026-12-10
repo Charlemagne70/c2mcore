@@ -38,6 +38,10 @@ model Kingdom {
   openedAt          DateTime?
   /// Dernière lecture de la fiche royaume sur Jeabslist (rotation quotidienne).
   jeabslistSyncedAt DateTime?
+  /// Dernière lecture du palmarès KvK (Jeabslist) : historique des saisons.
+  warRecordSyncedAt DateTime?
+  /// Dernière lecture du calendrier d'événements du royaume.
+  eventsSyncedAt    DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -240,6 +244,9 @@ model KvkSeason {
   number   Int       @unique
   startsAt DateTime
   endsAt   DateTime?
+  /// Tirage des affiches et bataille finale (comptes à rebours, numérotation de l'historique).
+  drawAt   DateTime?
+  battleAt DateTime?
 
   matches KvkMatch[]
 }
@@ -260,6 +267,11 @@ model KvkMatch {
   scoresUpdatedAt DateTime?
   /// Scores jour par jour de la préparation : [{ day, name, status, a, b }].
   days            Json?
+  /// Historique (Jeabslist) : vainqueur de la préparation, date de bataille et
+  /// issue vue du royaume A (conquered, defended, lost, repelled).
+  prepWinnerId    Int?
+  battleAt        DateTime?
+  outcome         String?
   createdAt       DateTime  @default(now())
 
   season   KvkSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
@@ -401,4 +413,30 @@ model ApiCallCount {
   calls  Int    @default(0)
 
   @@id([caller, day])
+}
+
+/// Événement de transfert (ouverture de la fenêtre de migration entre royaumes).
+model TransferEvent {
+  number      Int       @id
+  date        DateTime
+  announced   Boolean   @default(false)
+  active      Boolean   @default(false)
+  /// Fin de la fenêtre de transfert (connue pour l'événement en cours).
+  windowTo    DateTime?
+  totalGroups Int?
+  updatedAt   DateTime  @updatedAt
+}
+
+/// Événement du calendrier d'un royaume (Hero Rally, Armament Competition…).
+model KingdomEvent {
+  id        String     @id @default(cuid())
+  kingdomId Int
+  name      String
+  category  String
+  beginAt   DateTime
+  endAt     DateTime
+  source    DataSource
+
+  @@unique([kingdomId, name, beginAt])
+  @@index([kingdomId, endAt])
 }

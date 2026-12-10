@@ -149,8 +149,10 @@ export async function getPlayerFull(id: string) {
 
 export type PlayerFull = NonNullable<Awaited<ReturnType<typeof getPlayerFull>>>;
 
+/** Saison en cours : la plus récente qui a des affiches (la suivante n'en a pas encore). */
 export async function getLatestSeason() {
   return prisma.kvkSeason.findFirst({
+    where: { matches: { some: {} } },
     orderBy: { number: "desc" },
     include: { matches: true },
   });
