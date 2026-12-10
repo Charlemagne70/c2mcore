@@ -20,6 +20,7 @@ enum DataSource {
   MANUAL // correction manuelle par un admin
   DEMO // données fictives de démonstration (seed)
   MIGHTPULSE // API publique MightPulse (api.mightpulse.com)
+  JEABSLIST // API MCP Jeabslist (jeabslist.com), seconde source
 }
 
 enum RedemptionStatus {
@@ -32,11 +33,13 @@ enum RedemptionStatus {
 }
 
 model Kingdom {
-  id        Int       @id // numéro du royaume (ex. 1234)
-  name      String?
-  openedAt  DateTime?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id                Int       @id // numéro du royaume (ex. 1234)
+  name              String?
+  openedAt          DateTime?
+  /// Dernière lecture de la fiche royaume sur Jeabslist (rotation quotidienne).
+  jeabslistSyncedAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   players   Player[]
   alliances Alliance[]
@@ -300,6 +303,28 @@ model SyncRun {
   message    String?
 
   @@index([job, startedAt])
+}
+
+/// Appels consommés par jour (UTC) et par source externe : compteur partagé
+/// entre le site et le worker pour respecter le quota quotidien.
+model ApiUsage {
+  source DataSource
+  day    String // AAAA-MM-JJ (UTC)
+  calls  Int        @default(0)
+
+  @@id([source, day])
+}
+
+/// Governor ID découvert sans fiche (ex. membres d'alliance listés par
+/// Jeabslist) : la rotation MightPulse les récupère par lots de 50.
+model PlayerLead {
+  id           String     @id // Governor ID
+  kingdomId    Int
+  allianceTag  String?
+  source       DataSource
+  discoveredAt DateTime   @default(now())
+
+  @@index([discoveredAt])
 }
 
 /// Royaumes et alliances que la synchro quotidienne doit suivre en priorité

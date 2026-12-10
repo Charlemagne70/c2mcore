@@ -3,12 +3,19 @@ import type { DataSource } from "@/generated/prisma/client";
 
 /**
  * Photographie quotidienne des alliances à partir de leurs membres connus.
- * (La puissance d'un royaume vient directement de MightPulse, plus complète.)
+ * (La puissance d'un royaume vient directement de MightPulse, plus complète ;
+ * celle d'une alliance de Jeabslist quand il l'a fournie récemment.)
  */
 export async function snapshotAlliances(source: DataSource) {
   const rows = await prisma.$queryRaw<{ allianceId: string; power: bigint; kills: bigint; members: bigint }[]>`
     SELECT "allianceId", COALESCE(SUM(power), 0)::bigint AS power, COALESCE(SUM(kills), 0)::bigint AS kills, COUNT(*)::bigint AS members
-    FROM "Player" WHERE "allianceId" IS NOT NULL GROUP BY "allianceId"`;
+    FROM "Player" p WHERE "allianceId" IS NOT NULL
+      -- La puissance officielle Jeabslist, si récente, prime sur la somme des membres connus.
+      AND NOT EXISTS (
+        SELECT 1 FROM "AllianceSnapshot" s
+        WHERE s."allianceId" = p."allianceId" AND s.source = 'JEABSLIST' AND s."capturedAt" > now() - interval '48 hours'
+      )
+    GROUP BY "allianceId"`;
   if (rows.length === 0) return 0;
   await prisma.allianceSnapshot.createMany({
     data: rows.map((r) => ({

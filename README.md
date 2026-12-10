@@ -5,7 +5,10 @@ royaumes, alliances, transferts, comparaisons et **prédictions KvK**.
 
 - **Site** : Next.js 16 (App Router) + Tailwind, rendu serveur.
 - **Données** : PostgreSQL via Prisma 7.
-- **Source** : API MightPulse (compte Mighty), voir `src/lib/sources/mightpulse.ts`.
+- **Sources** : deux API regroupées dans une seule base, servies par l'API C2MCore :
+  - **MightPulse** (compte Mighty) : fiches détaillées (héros, équipement), top 100 des royaumes, KvK en direct — `src/lib/sources/mightpulse.ts` ;
+  - **Jeabslist** (MCP) : alliances avec puissance officielle et liste des membres, vainqueurs réels des KvK, secours quand MightPulse ne trouve pas un joueur ou n'a plus de quota — `src/lib/sources/jeabslist.ts`.
+  Chaque source est facultative : le site et le worker utilisent celles qui ont une clé.
 - **Worker** : process séparé qui synchronise les données (`src/worker/index.ts`).
 
 ## Fraîcheur des données
@@ -18,6 +21,28 @@ royaumes, alliances, transferts, comparaisons et **prédictions KvK**.
 | Fiche joueur ouverte ou Governor ID recherché | immédiatement si la fiche a plus de `REFRESH_STALE_HOURS` (24 h) |
 | Affiches et scores KvK | toutes les `KVK_SYNC_MINUTES` (15 min) |
 
+| Royaumes Jeabslist (alliances, membres, top joueurs), les plus anciens d'abord | chaque jour, dans le quota Jeabslist |
+| Vainqueurs des KvK terminés (Elo et précision du modèle) | chaque jour, via Jeabslist |
+
+### Comment les deux sources se complètent
+
+- **Fiche joueur** : MightPulse d'abord ; si le joueur est introuvable, la source
+  en panne ou le quota épuisé, Jeabslist prend le relais.
+- **Découverte** : Jeabslist donne les Governor ID de tous les membres des
+  alliances ; ils sont mis en attente (`PlayerLead`) et la synchro MightPulse les
+  récupère par lots de 50.
+- **Royaumes** : MightPulse donne la puissance totale, Jeabslist seulement celle
+  du top 100. Jeabslist n'écrit une photo du royaume que si MightPulse n'en a
+  pas fait depuis 48 h, pour ne pas mélanger deux mesures dans une même courbe.
+- **Alliances** : la puissance officielle Jeabslist, si récente, prime sur la
+  somme des membres connus.
+- **KvK** : MightPulse donne les affiches et les scores ; Jeabslist le vainqueur
+  final, sans saisie manuelle.
+
+Le quota Jeabslist du jour est compté en base (`ApiUsage`), partagé entre le
+site et le worker. La synchro de fond s'arrête à `JEABSLIST_PER_DAY -
+JEABSLIST_ON_DEMAND_RESERVE`.
+
 La synchro planifiée ne consomme jamais les `ON_DEMAND_RESERVE` dernières
 requêtes du jour : elles restent pour les visiteurs. Journal et quota : page `/status`.
 
@@ -25,10 +50,13 @@ requêtes du jour : elles restent pour les visiteurs. Journal et quota : page `/
 
 ```bash
 git clone https://github.com/Charlemagne70/c2mcore.git && cd c2mcore
-cp .env.example .env      # remplir : mot de passe DB, MIGHTPULSE_API_KEY, ADMIN_TOKEN…
+cp .env.example .env      # remplir : mot de passe DB, MIGHTPULSE_API_KEY et/ou JEABSLIST_API_KEY, ADMIN_TOKEN…
 docker compose up -d --build
 docker compose logs -f worker
 ```
+
+Lancer une synchro à la main : `docker compose exec worker npm run worker -- --once jeabslist`
+(ou `daily`, `kvk`).
 
 Le site écoute sur `127.0.0.1:3000` : mettre un reverse proxy devant pour le
 domaine et le HTTPS (ex. Caddy : `ton-domaine.fr { reverse_proxy 127.0.0.1:3000 }`).
@@ -49,7 +77,20 @@ curl -X POST https://ton-domaine.fr/api/admin/gift-codes -H "Authorization: Bear
   -H 'content-type: application/json' -d '{"code":"ABCD2026","rewards":"…"}'
 ```
 
-API publique (lecture) : `GET /api/players/{id}`, `GET /api/kvk/predict?a=1234&b=567`.
+## API C2MCore (lecture, JSON, CORS ouvert)
+
+| Route | Contenu |
+|---|---|
+| `GET /api/v1/players/{id}` | fiche fusionnée (héros, équipement, historique, sources) ; rafraîchie si > 24 h, `?refresh=0` pour l'éviter |
+| `GET /api/v1/kingdoms?limit=100` | classement des royaumes |
+| `GET /api/v1/kingdoms/{id}` | dernière photo, historique, alliances, top 100, KvK |
+| `GET /api/v1/alliances/{id}` | membres connus et historique de puissance |
+| `GET /api/v1/search?q=…` | pseudo, Governor ID (demandé aux sources s'il est inconnu), royaume, alliance |
+| `GET /api/v1/status` | volumes en base, quotas des deux sources, dernières synchros |
+| `GET /api/kvk/predict?a=1234&b=567` | prédiction KvK |
+
+Les montants (puissance, kills) sont des chaînes : ils dépassent la précision
+des nombres JSON.
 
 ## Développement local
 
@@ -59,7 +100,7 @@ cp .env.example .env   # DATABASE_URL vers un Postgres local
 npx prisma migrate dev
 npm run db:seed        # données FICTIVES de démo (interdit en production)
 npm run dev            # site
-npm run worker         # synchro (nécessite MIGHTPULSE_API_KEY)
+npm run worker         # synchro (MIGHTPULSE_API_KEY et/ou JEABSLIST_API_KEY)
 npm test
 ```
 

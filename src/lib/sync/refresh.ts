@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/db";
 import { ingestPlayer } from "@/lib/ingest/ingest";
 import { playerObservation } from "@/lib/ingest/schema";
+import { JeabslistError } from "@/lib/sources/jeabslist";
+import { jlPlayerToObservation } from "@/lib/sources/jeabslist-map";
 import { envelopeToObservation } from "@/lib/sources/mightpulse-map";
 import { MightPulseError } from "@/lib/sources/mightpulse";
-import { getMightPulse, SYNC } from "./client";
+import { getJeabslist, getMightPulse, SYNC } from "./client";
 
 export type RefreshOutcome =
   | "fresh" // déjà à jour, rien fait
@@ -24,34 +26,64 @@ const inflight = new Map<string, Promise<RefreshOutcome>>();
  */
 export async function ensureFreshPlayer(id: string, opts: { force?: boolean; waitSeconds?: number } = {}): Promise<RefreshOutcome> {
   if (!/^\d{1,12}$/.test(id)) return "not_found";
-  const client = getMightPulse();
-  if (!client) return "disabled";
+  if (!getMightPulse() && !getJeabslist()) return "disabled";
 
   const existing = await prisma.player.findUnique({ where: { id }, select: { refreshedAt: true } });
   const age = existing?.refreshedAt ? Date.now() - existing.refreshedAt.getTime() : Infinity;
   if (!opts.force && age < SYNC.staleMs) return "fresh";
 
-  const remaining = client.lastRate?.remainingDay;
-  if (remaining != null && remaining <= 50) return "no_budget";
-
   const running = inflight.get(id);
   if (running) return running;
   const p = (async (): Promise<RefreshOutcome> => {
     try {
-      const { data, status } = await client.player(id, { wait: opts.waitSeconds ?? 8, maxAge: 3600 });
-      if (status === 202 || !data.player) return "pending";
-      const obs = playerObservation.parse(envelopeToObservation(data));
-      await ingestPlayer(obs, "MIGHTPULSE", { markRefreshed: true });
-      return data.fresh ? "refreshed" : "pending";
-    } catch (e) {
-      if (e instanceof MightPulseError && e.status === 404) return "not_found";
-      if (e instanceof MightPulseError && e.status === 429) return "no_budget";
-      console.error("[refresh] joueur", id, e);
-      return "error";
+      const mp = await fromMightPulse(id, opts.waitSeconds);
+      // MightPulse d'abord (héros, équipement) ; Jeabslist si MightPulse n'a
+      // rien donné, ou s'il met à jour en arrière-plan une fiche encore inconnue.
+      if (mp === "refreshed" || mp === "fresh" || (mp === "pending" && existing)) return mp;
+      const jl = await fromJeabslist(id);
+      if (jl === "refreshed") return jl;
+      if (jl === "disabled") return mp;
+      // Les deux ont échoué : on garde l'explication la plus utile.
+      return mp === "disabled" || mp === "not_found" ? jl : mp;
     } finally {
       inflight.delete(id);
     }
   })();
   inflight.set(id, p);
   return p;
+}
+
+async function fromMightPulse(id: string, waitSeconds?: number): Promise<RefreshOutcome> {
+  const client = getMightPulse();
+  if (!client) return "disabled";
+  const remaining = client.lastRate?.remainingDay;
+  if (remaining != null && remaining <= 50) return "no_budget";
+  try {
+    const { data, status } = await client.player(id, { wait: waitSeconds ?? 8, maxAge: 3600 });
+    if (status === 202 || !data.player) return "pending";
+    const obs = playerObservation.parse(envelopeToObservation(data));
+    await ingestPlayer(obs, "MIGHTPULSE", { markRefreshed: true });
+    return data.fresh ? "refreshed" : "pending";
+  } catch (e) {
+    if (e instanceof MightPulseError && e.status === 404) return "not_found";
+    if (e instanceof MightPulseError && e.status === 429) return "no_budget";
+    console.error("[refresh] joueur (MightPulse)", id, e);
+    return "error";
+  }
+}
+
+async function fromJeabslist(id: string): Promise<RefreshOutcome> {
+  const client = getJeabslist();
+  if (!client) return "disabled";
+  try {
+    const obs = jlPlayerToObservation(await client.player(id));
+    if (!obs) return "not_found";
+    await ingestPlayer(playerObservation.parse(obs), "JEABSLIST", { markRefreshed: true });
+    return "refreshed";
+  } catch (e) {
+    if (e instanceof JeabslistError && e.code === "not_found") return "not_found";
+    if (e instanceof JeabslistError && e.code === "quota") return "no_budget";
+    console.error("[refresh] joueur (Jeabslist)", id, e);
+    return "error";
+  }
 }

@@ -1,0 +1,238 @@
+/**
+ * Client Jeabslist (https://jeabslist.com), seconde source après MightPulse.
+ *
+ * Jeabslist expose ses données comme des outils MCP : chaque appel est un
+ * POST JSON-RPC `tools/call` sur JEABSLIST_MCP_URL. Une clé de test donne
+ * 50 appels / minute et 1 000 / jour : on garde une marge (45 / 900 par défaut)
+ * et le compteur du jour est stocké en base (ApiUsage) pour être partagé entre
+ * le site et le worker, et survivre aux redémarrages.
+ */
+import { prisma } from "@/lib/db";
+
+export interface JeabslistConfig {
+  apiKey: string;
+  url: string;
+  perMinute: number;
+  perDay: number;
+  /** Appels du jour que la synchro de fond ne consomme jamais (gardés pour les visiteurs). */
+  onDemandReserve: number;
+  timeoutMs?: number;
+}
+
+export function jeabslistConfigFromEnv(): JeabslistConfig | null {
+  const apiKey = process.env.JEABSLIST_API_KEY;
+  if (!apiKey) return null;
+  return {
+    apiKey,
+    url: process.env.JEABSLIST_MCP_URL || "https://jeabslist.com/api/v1/mcp",
+    perMinute: Number(process.env.JEABSLIST_PER_MINUTE) || 45,
+    perDay: Number(process.env.JEABSLIST_PER_DAY) || 900,
+    onDemandReserve: Number(process.env.JEABSLIST_ON_DEMAND_RESERVE) || 200,
+  };
+}
+
+export class JeabslistError extends Error {
+  constructor(
+    public status: number,
+    public code: "not_found" | "quota" | "upstream" | "tool",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+// ---- Types des réponses (champs utilisés uniquement) ----
+
+export interface JlAllianceRef {
+  id: number;
+  abbr: string;
+  name: string;
+}
+
+export interface JlPlayer {
+  id: string;
+  name: string;
+  avatar_url?: string | null;
+  kingdom?: number;
+  kid?: number;
+  town_hall_level?: number | null;
+  power?: number | null;
+  kills?: number | null;
+  alliance?: JlAllianceRef | null;
+  alliance_abbr?: string | null;
+  updated_at?: string | null;
+}
+
+export interface JlKingdomAlliance {
+  id: number;
+  abbr: string;
+  name: string;
+  power?: number | null;
+  member_count?: number | null;
+  member_ids?: string[];
+}
+
+export interface JlKingdom {
+  kid: number;
+  grade?: string;
+  stats?: { key: string; total: number; player_count?: number; rank?: number; out_of?: number }[];
+  top_players?: JlPlayer[];
+  alliances?: JlKingdomAlliance[];
+  tracked_players?: number;
+}
+
+export interface JlTransferGroups {
+  event?: number;
+  groups?: { group: number; min_kingdom: number; max_kingdom: number; label?: string }[];
+}
+
+export interface JlWarRecord {
+  kingdom_id: number;
+  matches?: {
+    ts: number;
+    date: string;
+    opponent_kingdom_id: number;
+    decided: boolean;
+    battle_winner?: number | null;
+    prep_winner?: number | null;
+  }[];
+}
+
+type Priority = "on-demand" | "background";
+
+export class JeabslistClient {
+  private window: number[] = [];
+  private rpcId = 0;
+  /** Appels faits pendant la vie du client (pour le journal SyncRun). */
+  public counted = 0;
+
+  constructor(private readonly cfg: JeabslistConfig) {}
+
+  get limits() {
+    return { perDay: this.cfg.perDay, reserve: this.cfg.onDemandReserve };
+  }
+
+  /** Appels déjà consommés aujourd'hui (UTC), tous process confondus. */
+  async usedToday(): Promise<number> {
+    const row = await prisma.apiUsage.findUnique({ where: { source_day: { source: "JEABSLIST", day: today() } } });
+    return row?.calls ?? 0;
+  }
+
+  /** Réserve un appel dans le quota du jour ; false si la limite (selon la priorité) est atteinte. */
+  private async reserve(priority: Priority): Promise<boolean> {
+    const limit = priority === "background" ? this.cfg.perDay - this.cfg.onDemandReserve : this.cfg.perDay;
+    const rows = await prisma.$queryRaw<{ calls: number }[]>`
+      INSERT INTO "ApiUsage" ("source", "day", "calls") VALUES ('JEABSLIST', ${today()}, 1)
+      ON CONFLICT ("source", "day") DO UPDATE SET "calls" = "ApiUsage"."calls" + 1
+      WHERE "ApiUsage"."calls" < ${limit}
+      RETURNING "calls"`;
+    return rows.length > 0;
+  }
+
+  private async throttle(priority: Priority) {
+    for (;;) {
+      const now = Date.now();
+      this.window = this.window.filter((t) => now - t < 60_000);
+      // Le fond s'arrête un peu avant la limite pour laisser passer les visiteurs.
+      const limit = priority === "background" ? Math.max(1, this.cfg.perMinute - 10) : this.cfg.perMinute;
+      if (this.window.length < limit) {
+        this.window.push(now);
+        return;
+      }
+      await sleep(60_000 - (now - this.window[0]) + 50);
+    }
+  }
+
+  async call<T>(tool: string, args: Record<string, unknown>, priority: Priority = "on-demand"): Promise<T> {
+    await this.throttle(priority);
+    if (!(await this.reserve(priority))) throw new JeabslistError(429, "quota", "Quota Jeabslist du jour atteint");
+    this.counted += 1;
+
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), this.cfg.timeoutMs ?? 40_000);
+    let res: Response;
+    try {
+      res = await fetch(this.cfg.url, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${this.cfg.apiKey}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2025-03-26",
+          "user-agent": "C2MCore (Kingshot community tracker)",
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: ++this.rpcId, method: "tools/call", params: { name: tool, arguments: args } }),
+        signal: ctrl.signal,
+      });
+    } catch (e) {
+      throw new JeabslistError(0, "upstream", `Jeabslist injoignable : ${(e as Error).message}`);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (res.status === 429) throw new JeabslistError(429, "quota", "Jeabslist : trop de requêtes");
+    if (!res.ok) throw new JeabslistError(res.status, "upstream", `Jeabslist HTTP ${res.status}`);
+    return parseToolReply<T>(await res.text());
+  }
+
+  player(id: string, priority?: Priority) {
+    return this.call<JlPlayer>("get_player", { id, cached: false }, priority);
+  }
+
+  kingdom(kid: number, priority?: Priority) {
+    return this.call<JlKingdom>("get_kingdom", { kid, include_member_ids: true }, priority);
+  }
+
+  transferGroups(priority?: Priority) {
+    return this.call<JlTransferGroups>("get_transfer_groups", {}, priority);
+  }
+
+  warRecord(kid: number, priority?: Priority) {
+    return this.call<JlWarRecord>("get_kingdom_war_record", { kid }, priority);
+  }
+}
+
+/**
+ * Décode la réponse JSON-RPC d'un outil MCP (JSON simple ou flux SSE à un
+ * événement) et renvoie son contenu structuré.
+ */
+export function parseToolReply<T>(raw: string): T {
+  let text = raw.trim();
+  if (text.startsWith("event:") || text.startsWith("data:")) {
+    text = text
+      .split("\n")
+      .filter((l) => l.startsWith("data:"))
+      .map((l) => l.slice(5).trim())
+      .join("");
+  }
+  let reply: { error?: { message?: string }; result?: { isError?: boolean; structuredContent?: unknown; content?: { type: string; text?: string }[] } };
+  try {
+    reply = JSON.parse(text);
+  } catch {
+    throw new JeabslistError(502, "upstream", "Réponse Jeabslist illisible");
+  }
+  if (reply.error) throw new JeabslistError(502, "tool", reply.error.message ?? "Erreur MCP Jeabslist");
+  const result = reply.result ?? {};
+  const texts = (result.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "");
+  if (result.isError) {
+    const msg = texts.join(" ") || "Échec de l'outil Jeabslist";
+    const notFound = /not[ _]?found|introuvable|404/i.test(msg);
+    throw new JeabslistError(notFound ? 404 : 502, notFound ? "not_found" : "tool", msg);
+  }
+  if (result.structuredContent != null) return result.structuredContent as T;
+  if (texts.length === 1) {
+    try {
+      return JSON.parse(texts[0]) as T;
+    } catch {
+      /* texte libre : renvoyé tel quel ci-dessous */
+    }
+  }
+  return result as T;
+}
+
+function today() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function sleep(ms: number) {
+  return new Promise((r) => setTimeout(r, ms));
+}

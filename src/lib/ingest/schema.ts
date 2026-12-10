@@ -60,6 +60,6 @@ export type PlayerObservation = z.infer<typeof playerObservation>;
 export type PlayerObservationInput = z.input<typeof playerObservation>;
 
 export const ingestBatch = z.object({
-  source: z.enum(["GIFTCODE_API", "COMMUNITY", "IMPORT", "MANUAL", "MIGHTPULSE"]),
+  source: z.enum(["GIFTCODE_API", "COMMUNITY", "IMPORT", "MANUAL", "MIGHTPULSE", "JEABSLIST"]),
   players: z.array(playerObservation).min(1).max(5000),
 });

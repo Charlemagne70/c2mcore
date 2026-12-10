@@ -28,6 +28,8 @@ export const SOURCE_LABELS: Record<string, string> = {
   IMPORT: "Import",
   MANUAL: "Manuel",
   DEMO: "Démo",
+  MIGHTPULSE: "MightPulse",
+  JEABSLIST: "Jeabslist",
 };
 
 export const TIER_COLORS: Record<string, string> = {

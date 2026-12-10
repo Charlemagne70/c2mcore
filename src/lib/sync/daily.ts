@@ -13,6 +13,7 @@ export interface DailyReport {
   players: number;
   rosters: number;
   rotated: number;
+  leads: number;
   requests: number;
   stoppedForBudget: boolean;
 }
@@ -22,7 +23,8 @@ export interface DailyReport {
  * moins la réserve gardée pour les consultations :
  *   1. tous les royaumes (stats) + top 100 puissance de chacun ;
  *   2. rosters complets des cibles suivies (TrackedTarget) ;
- *   3. avec ce qui reste : les fiches connues les plus anciennes.
+ *   3. les Governor ID découverts par Jeabslist sans fiche (PlayerLead) ;
+ *   4. avec ce qui reste : les fiches connues les plus anciennes.
  */
 export async function runDaily(client: MightPulseClient, log: (m: string) => void = console.log): Promise<DailyReport> {
   const usage = await client.usage();
@@ -30,7 +32,7 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
   const start = client.counted;
   const spent = () => client.counted - start;
   const canSpend = (n = 1) => spent() + n <= budget;
-  const report: DailyReport = { kingdoms: 0, players: 0, rosters: 0, rotated: 0, requests: 0, stoppedForBudget: false };
+  const report: DailyReport = { kingdoms: 0, players: 0, rosters: 0, rotated: 0, leads: 0, requests: 0, stoppedForBudget: false };
   log(`[daily] budget ${budget} requêtes (réserve ${SYNC.onDemandReserve})`);
 
   // 1. Royaumes
@@ -106,7 +108,24 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
     }
   }
 
-  // 3. Rotation : fiches les plus anciennes, par lots de 50
+  // 3. Pistes Jeabslist (membres d'alliance encore inconnus), par lots de 50
+  while (canSpend(50)) {
+    const leads = await prisma.playerLead.findMany({ orderBy: { discoveredAt: "asc" }, select: { id: true }, take: 50 });
+    if (leads.length === 0) break;
+    const ids = leads.map((l) => l.id);
+    const { data } = await client.players(ids, { include: "base" });
+    for (const env of listOf<MpPlayerEnvelope>(data as Record<string, unknown>, "players")) {
+      const parsed = playerObservation.safeParse(envelopeToObservation(env));
+      if (parsed.success) {
+        await ingestPlayer(parsed.data, "MIGHTPULSE", { markRefreshed: true });
+        report.leads++;
+      }
+    }
+    // Trouvées ou non, les pistes du lot sont consommées.
+    await prisma.playerLead.deleteMany({ where: { id: { in: ids } } });
+  }
+
+  // 4. Rotation : fiches les plus anciennes, par lots de 50
   while (canSpend(50)) {
     const stale = await prisma.player.findMany({
       where: { OR: [{ refreshedAt: null }, { refreshedAt: { lt: new Date(Date.now() - SYNC.staleMs) } }] },

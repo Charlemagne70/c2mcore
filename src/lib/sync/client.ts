@@ -1,6 +1,7 @@
+import { JeabslistClient, jeabslistConfigFromEnv } from "@/lib/sources/jeabslist";
 import { MightPulseClient, mightpulseConfigFromEnv } from "@/lib/sources/mightpulse";
 
-const g = globalThis as unknown as { mpClient?: MightPulseClient | null };
+const g = globalThis as unknown as { mpClient?: MightPulseClient | null; jlClient?: JeabslistClient | null };
 
 /** Client partagé par le process (le throttle doit être commun). */
 export function getMightPulse(): MightPulseClient | null {
@@ -9,6 +10,15 @@ export function getMightPulse(): MightPulseClient | null {
     g.mpClient = cfg ? new MightPulseClient(cfg) : null;
   }
   return g.mpClient;
+}
+
+/** Client Jeabslist partagé par le process (seconde source). */
+export function getJeabslist(): JeabslistClient | null {
+  if (g.jlClient === undefined) {
+    const cfg = jeabslistConfigFromEnv();
+    g.jlClient = cfg ? new JeabslistClient(cfg) : null;
+  }
+  return g.jlClient;
 }
 
 export const SYNC = {
