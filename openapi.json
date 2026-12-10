@@ -1,0 +1,103 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "C2MCore Kingshot API",
+    "version": "0.1.0",
+    "description": "API communautaire Kingshot. Les fiches proviennent de Jeabslist et sont conservées dans l'index local C2MCore."
+  },
+  "servers": [{ "url": "https://143.20.134.70" }],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "État de l'API",
+        "responses": { "200": { "description": "API démarrée et index local disponible" } }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "summary": "Recherche dans l'index local",
+        "parameters": [
+          { "name": "q", "in": "query", "required": true, "schema": { "type": "string", "minLength": 2 } },
+          { "name": "type", "in": "query", "required": false, "schema": { "type": "string", "enum": ["all", "player", "alliance", "kingdom", "kvk"], "default": "all" } },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+        ],
+        "responses": { "200": { "description": "Résultats pertinents des fiches collectées" } }
+      }
+    },
+    "/api/v1/sync/status": {
+      "get": {
+        "summary": "État de la synchronisation en arrière-plan",
+        "responses": { "200": { "description": "Volume en attente, progression quotidienne, budget et erreurs récentes" } }
+      }
+    },
+    "/api/v1/players/{governor_id}": {
+      "get": {
+        "summary": "Profil d'un gouverneur",
+        "parameters": [{ "name": "governor_id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" } }],
+        "responses": { "200": { "description": "Profil récupéré et indexé" }, "502": { "description": "Erreur du fournisseur amont" } }
+      }
+    },
+    "/api/v1/kingdoms/{kingdom_id}/players/{governor_id}": {
+      "get": {
+        "summary": "Profil d'un gouverneur dans un royaume précis",
+        "parameters": [
+          { "name": "kingdom_id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "governor_id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" } },
+          { "name": "refresh", "in": "query", "required": false, "schema": { "type": "integer", "enum": [0, 1], "default": 0 } }
+        ],
+        "responses": { "200": { "description": "Profil joueur lié au royaume demandé" }, "502": { "description": "Erreur du fournisseur amont" } }
+      }
+    },
+    "/api/v1/alliances/{alliance_id}": {
+      "get": {
+        "summary": "Alliance et membres",
+        "parameters": [
+          { "name": "alliance_id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "kid", "in": "query", "required": false, "schema": { "type": "integer" } },
+          { "name": "refresh", "in": "query", "required": false, "schema": { "type": "integer", "enum": [0, 1], "default": 0 } }
+        ],
+        "responses": { "200": { "description": "Fiche alliance ; les membres sont ajoutés à l'index de recherche" } }
+      }
+    },
+    "/api/v1/players/{governor_id}/{section}": {
+      "get": {
+        "summary": "Détails complémentaires d'un gouverneur",
+        "parameters": [
+          { "name": "governor_id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[0-9]+$" } },
+          { "name": "section", "in": "path", "required": true, "schema": { "type": "string", "enum": ["standings", "heroes", "history", "prep", "events", "island"] } }
+        ],
+        "responses": { "200": { "description": "Classements, héros, historique, KvK, événements ou île" }, "502": { "description": "Erreur du fournisseur amont" } }
+      }
+    },
+    "/api/v1/kingdoms/{kingdom_id}/map": {
+      "get": {
+        "summary": "Carte des entités d'un royaume",
+        "parameters": [
+          { "name": "kingdom_id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "x", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 0, "maximum": 1200 } },
+          { "name": "y", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 0, "maximum": 1200 } },
+          { "name": "r", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 0, "maximum": 30 } },
+          { "name": "refresh", "in": "query", "required": false, "schema": { "type": "integer", "enum": [0, 1] } }
+        ],
+        "responses": { "200": { "description": "Villes, camps et structures observés sur la carte" }, "502": { "description": "Erreur du fournisseur amont" } }
+      }
+    },
+    "/api/v1/kingdoms/{kingdom_id}": {
+      "get": {
+        "summary": "Royaume, histoire KvK ou prévision",
+        "parameters": [
+          { "name": "kingdom_id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "view", "in": "query", "required": false, "schema": { "type": "string", "enum": ["kvk", "forecast"] } },
+          { "name": "refresh", "in": "query", "required": false, "schema": { "type": "integer", "enum": [0, 1], "default": 0 } }
+        ],
+        "responses": { "200": { "description": "Données du royaume ; joueurs principaux et alliances alimentent l'index" } }
+      }
+    },
+    "/api/v1/kingdoms/index": {
+      "get": {
+        "summary": "Groupes et plages de royaumes de l’événement de transfert actuel",
+        "responses": { "200": { "description": "Plages de royaumes exposées par la source communautaire" }, "502": { "description": "Erreur du fournisseur amont" } }
+      }
+    }
+  }
+}

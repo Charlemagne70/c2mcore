@@ -1,0 +1,1434 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101611">
+  <title>C2MCore — Kingshot Intel</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101611;
+      --panel: #171f19;
+      --panel-2: #1d2820;
+      --line: #2c382e;
+      --muted: #91a092;
+      --text: #eff5ed;
+      --green: #b6e36c;
+      --green-dark: #23351d;
+      --amber: #e6b968;
+      --danger: #e58475;
+      --radius: 16px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background: radial-gradient(ellipse at 75% -15%, #293621 0, transparent 38%), var(--bg);
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .shell { max-width: 1180px; margin: auto; padding: 28px 30px 60px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 48px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 750; letter-spacing: .04em; }
+    .mark { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid #536c3d; border-radius: 11px; color: var(--green); background: linear-gradient(145deg, #293a25, #192219); font-size: 17px; }
+    .brand small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .16em; }
+    .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 12px #9dd15d77; }
+    .hero { max-width: 760px; margin: 0 auto 34px; text-align: center; }
+    .eyebrow { color: var(--green); font-size: 11px; font-weight: 800; letter-spacing: .19em; text-transform: uppercase; }
+    h1 { margin: 13px 0 12px; font-size: clamp(36px, 6vw, 58px); line-height: 1.04; letter-spacing: -.055em; }
+    .sub { margin: auto; max-width: 580px; color: var(--muted); font-size: 15px; line-height: 1.7; }
+    .search-card { max-width: 790px; margin: 28px auto 0; padding: 8px; border: 1px solid #39483a; border-radius: 17px; background: #18211a; box-shadow: 0 24px 70px #0005, inset 0 1px #ffffff08; }
+    .search-row { display: flex; gap: 8px; }
+    .search-row input { min-width: 0; flex: 1; padding: 14px 14px; border: 0; outline: 0; color: var(--text); background: transparent; font-size: 15px; }
+    .search-row input::placeholder { color: #788679; }
+    .primary { padding: 0 19px; border: 0; border-radius: 11px; color: #172011; background: var(--green); font-weight: 800; transition: .15s ease; }
+    .primary:hover { background: #c9ef88; transform: translateY(-1px); }
+    .search-help { padding: 3px 14px 9px; color: #758376; text-align: left; font-size: 11px; }
+    .search-help kbd { padding: 2px 6px; border: 1px solid #39483a; border-radius: 5px; background: #202a21; color: #c7d2c4; font: inherit; }
+    .quick { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 17px auto 0; }
+    .chip { padding: 7px 12px; border: 1px solid #303d32; border-radius: 999px; color: #bec8bd; background: #171f19; font-size: 12px; transition: .15s; }
+    .chip:hover, .chip[aria-pressed="true"] { border-color: #708d4e; color: var(--green); background: #202c1c; }
+    .content { max-width: 950px; margin: 46px auto 0; }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+    .section-head h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+    .section-head p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .lookups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .lookup { padding: 17px; border: 1px solid var(--line); border-radius: var(--radius); background: linear-gradient(155deg, #1a241c, #151c17); }
+    .lookup-title { display: flex; align-items: center; gap: 10px; margin-bottom: 13px; font-weight: 700; font-size: 13px; }
+    .icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--green); background: var(--green-dark); }
+    .lookup-row { display: flex; gap: 7px; }
+    .lookup input { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid #344136; border-radius: 9px; outline: 0; color: var(--text); background: #121914; font-size: 12px; }
+    .lookup input:focus, .search-row:focus-within { border-color: #799855; box-shadow: 0 0 0 3px #8cb45818; }
+    .lookup button { flex: 0 0 auto; padding: 0 12px; border: 1px solid #42533c; border-radius: 9px; color: var(--green); background: #23311f; font-size: 12px; font-weight: 700; }
+    .lookup button:hover { background: #2b3c24; }
+    .result-area { display: none; margin-top: 30px; }
+    .result-area.visible { display: block; }
+    .result-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .result-top h2 { margin: 0; font-size: 17px; }
+    .meta { color: var(--muted); font-size: 11px; }
+    .results { display: grid; gap: 10px; }
+    .result { overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
+    .result-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 15px; border-bottom: 1px solid #28332a; }
+    .result-label { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 700; }
+    .tag { padding: 4px 8px; border-radius: 999px; color: var(--green); background: #25341e; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+    .result-body { padding: 12px 15px; }
+    pre { overflow: auto; max-height: 430px; margin: 0; color: #cfdbcd; font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .empty { padding: 28px 15px; border: 1px dashed #354337; border-radius: 13px; color: var(--muted); text-align: center; font-size: 13px; }
+    .error { color: var(--danger); }
+    .search-card { max-width: 860px; padding: 7px; border-color: #475943; border-radius: 19px; background: linear-gradient(135deg, #1d281e, #151d17); box-shadow: 0 24px 80px #0007, 0 0 0 5px #b6e36c08, inset 0 1px #ffffff0a; }
+    .search-wrap { position: relative; z-index: 20; max-width: 900px; margin: 0 auto; }
+    .search-wrap .search-card { max-width: none; }
+    .suggestions { position: absolute; z-index: 30; top: calc(100% + 7px); right: 0; left: 0; overflow: hidden; border: 1px solid #40503d; border-radius: 15px; background: #172019; box-shadow: 0 24px 65px #000b, inset 0 1px #ffffff08; text-align: left; }
+    .suggestions[hidden] { display: none; }
+    .suggestion-heading { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px 8px; color: #829082; font-size: 10px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .suggestion-heading span:last-child { color: #687869; font-size: 9px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+    .suggestion-list { display: grid; padding: 0 6px 6px; }
+    .suggestion-option { display: grid; grid-template-columns: 35px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 9px; border: 0; border-radius: 10px; color: inherit; background: transparent; text-align: left; cursor: pointer; }
+    .suggestion-option:hover, .suggestion-option[aria-selected="true"] { background: #243126; }
+    .suggestion-mark { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid #43583b; border-radius: 10px; color: #d3eba8; background: #293823; font-size: 10px; font-weight: 800; }
+    .suggestion-mark.alliance { border-color: #675739; color: #e6ce9d; background: #3a3222; }
+    .suggestion-mark.kingdom, .suggestion-mark.kingdom_kvk, .suggestion-mark.kingdom_forecast { border-color: #3d5a61; color: #b7dce0; background: #24383c; }
+    .suggestion-title { overflow: hidden; color: #e6eee3; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .suggestion-subtitle { overflow: hidden; margin-top: 3px; color: #819082; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .suggestion-kind { padding: 4px 7px; border: 1px solid #344233; border-radius: 7px; color: #a4b09f; font-size: 9px; white-space: nowrap; }
+    .suggestion-empty { padding: 15px 14px 17px; color: #9ba99a; font-size: 11px; line-height: 1.6; }
+    .suggestion-footer { padding: 8px 14px; border-top: 1px solid #29362a; color: #748274; font-size: 9px; }
+    .search-row { align-items: center; gap: 12px; }
+    .search-row:focus-within { border-radius: 13px; }
+    .search-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; margin-left: 4px; border-radius: 12px; color: var(--green); background: #283723; }
+    .search-row input { padding: 17px 5px; font-size: 16px; }
+    .primary { min-height: 48px; padding: 0 21px; box-shadow: 0 5px 16px #a5cc5b24; }
+    .search-help { display: flex; justify-content: space-between; gap: 12px; padding: 4px 14px 9px; }
+    .quick { align-items: center; gap: 7px; margin-top: 15px; }
+    .quick-label { margin-right: 4px; color: #7e8d7f; font-size: 11px; }
+    .chip { padding: 7px 13px; border-color: transparent; background: #19221b; font-size: 11px; font-weight: 650; }
+    .chip[aria-pressed="true"] { border-color: #6b854c; color: #d3efaa; background: #2a3923; box-shadow: inset 0 1px #ffffff0b; }
+    .content { max-width: 1040px; margin-top: 52px; }
+    .section-head h2 { font-size: 18px; }
+    .lookups { gap: 13px; }
+    .lookup { position: relative; padding: 16px; border-color: #29362b; transition: border-color .2s, transform .2s, background .2s; }
+    .lookup:hover { transform: translateY(-2px); border-color: #43563e; background: linear-gradient(155deg, #1e2b20, #151c17); }
+    .result-area { max-width: 1040px; margin-top: 42px; scroll-margin-top: 18px; }
+    .result-top { align-items: center; margin-bottom: 16px; }
+    .result-top h2 { font-size: 20px; letter-spacing: -.025em; }
+    .result-meta { display: flex; align-items: center; gap: 9px; color: #8e9d8e; font-size: 12px; }
+    .result-count { display: inline-grid; min-width: 26px; height: 24px; place-items: center; padding: 0 7px; border: 1px solid #354634; border-radius: 8px; color: var(--green); background: #202b1e; font-size: 11px; font-weight: 750; }
+    .results { gap: 9px; }
+    .record-card { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 15px; padding: 16px 18px; border: 1px solid #2b382d; border-radius: 14px; background: linear-gradient(110deg, #1b251d, #161d18); box-shadow: 0 7px 22px #0002; transition: border-color .18s, transform .18s, background .18s; }
+    .record-card:hover { transform: translateY(-1px); border-color: #465840; background: linear-gradient(110deg, #202c21, #19211a); }
+    .record-avatar { display: grid; width: 46px; height: 46px; place-items: center; overflow: hidden; border: 1px solid #566b45; border-radius: 13px; color: #d2eda6; background: linear-gradient(145deg, #35472b, #202c20); font-size: 14px; font-weight: 850; letter-spacing: -.04em; }
+    .record-avatar.alliance { border-color: #6b5b39; color: #ead09b; background: linear-gradient(145deg, #51452c, #29251c); }
+    .record-avatar.kingdom, .record-avatar.kingdom_kvk, .record-avatar.kingdom_forecast { border-color: #435d65; color: #b6dce0; background: linear-gradient(145deg, #29444a, #1b2b30); }
+    .record-main { min-width: 0; }
+    .record-kicker { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: #879687; font-size: 10px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .record-title { overflow: hidden; color: #eff5ed; font-size: 15px; font-weight: 750; letter-spacing: -.015em; text-overflow: ellipsis; white-space: nowrap; }
+    .record-subtitle { overflow: hidden; margin-top: 4px; color: #9aa79a; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .record-stats { display: flex; flex-wrap: wrap; gap: 7px 17px; margin-top: 10px; }
+    .record-stat { display: inline-flex; align-items: baseline; gap: 5px; color: #d3ddd0; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .record-stat span { color: #7f8e80; font-size: 10px; }
+    .record-aside { display: flex; align-items: center; gap: 12px; }
+    .record-age { color: #748174; font-size: 10px; white-space: nowrap; }
+    .record-action { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid #40523a; border-radius: 9px; color: #d2eda6; background: #24311f; font-size: 11px; font-weight: 750; white-space: nowrap; transition: .15s; }
+    .record-action:hover { border-color: #799855; background: #2e4024; }
+    .record-action:focus-visible, .chip:focus-visible, .primary:focus-visible, .lookup button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+    .raw-data { grid-column: 2 / -1; margin-top: -3px; border-top: 1px solid #2a352b; padding-top: 9px; }
+    .raw-data summary { color: #849284; font-size: 10px; cursor: pointer; }
+    .raw-data pre { margin-top: 9px; }
+    .detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 14px; }
+    .detail-metric { padding: 11px 12px; border: 1px solid #2b392c; border-radius: 10px; background: #151d17; }
+    .detail-metric strong { display: block; color: #e4efdf; font-size: 14px; font-variant-numeric: tabular-nums; }
+    .detail-metric span { display: block; margin-top: 4px; color: #819082; font-size: 10px; }
+    .subsection { grid-column: 1 / -1; margin-top: 7px; }
+    .subsection-title { margin: 0 0 8px; color: #afbdac; font-size: 11px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    .profile-panel { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit,minmax(150px,1fr)); gap: 8px; margin-top: 8px; }
+    .profile-value { min-width: 0; padding: 12px; border: 1px solid #2b392c; border-radius: 10px; background: linear-gradient(145deg,#19231b,#141b16); }
+    .profile-value span { display:block; color:#849283; font-size:10px; }
+    .profile-value strong { display:block; margin-top:5px; overflow:hidden; color:#e7f0e2; font-size:14px; text-overflow:ellipsis; white-space:nowrap; }
+    .profile-table { grid-column:1/-1; overflow:auto; margin-top:8px; border:1px solid #29362b; border-radius:11px; }
+    .profile-table h3 { margin:0; padding:11px 12px; border-bottom:1px solid #29362b; color:#c3d6b8; font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
+    .profile-table table { width:100%; border-collapse:collapse; font-size:11px; text-align:left; }
+    .profile-table th,.profile-table td { padding:9px 11px; border-bottom:1px solid #253027; white-space:nowrap; }
+    .profile-table th { color:#81907f; font-weight:650; }
+    .profile-table td { color:#dce7d7; }
+    .profile-table tr:last-child td { border-bottom:0; }
+    .map-toolbar { display:flex; flex-wrap:wrap; align-items:end; gap:10px; margin:18px 0; padding:14px; border:1px solid #29362b; border-radius:13px; background:#151d17; }
+    .map-toolbar label { display:grid; gap:6px; color:#94a391; font-size:11px; }
+    .map-toolbar input { width:150px; padding:10px; border:1px solid #344136; border-radius:8px; color:var(--text); background:#101611; }
+    .world-map { overflow:hidden; border:1px solid #354334; border-radius:14px; background:radial-gradient(circle at center,#1d2b1f,#101712); }
+    .world-map svg { display:block; width:100%; min-height:420px; touch-action:pan-x pan-y; }
+    .map-gridline { stroke:#51634c; stroke-opacity:.22; stroke-width:1; }
+    .map-entity { stroke:#f0f7df; stroke-width:2; cursor:pointer; }
+    .map-entity.city { fill:#b8e37a; } .map-entity.camp { fill:#e6b968; }
+    .map-entity.structure { fill:#8cc9d0; }
+    .map-message { padding:18px; color:#98a695; font-size:12px; }
+    .profile-actions { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+    .profile-actions button { padding:8px 11px; border:1px solid #354633; border-radius:8px; color:#c9dda9; background:#1b281d; font-size:10px; font-weight:700; }
+    .profile-extra { grid-column:1/-1; max-height:320px; overflow:auto; padding:12px; border:1px solid #29362b; border-radius:10px; background:#111813; }
+    .profile-extra pre { margin:0; color:#b9c9b3; font:10px/1.6 ui-monospace,SFMono-Regular,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .data-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:7px; margin-bottom:10px; }
+    .data-chip { padding:9px 10px; border:1px solid #29382c; border-radius:9px; background:#18221a; }
+    .data-chip span { display:block; color:#81907f; font-size:9px; text-transform:uppercase; letter-spacing:.06em; }
+    .data-chip strong { display:block; overflow:hidden; margin-top:4px; color:#e4eedf; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+    .data-list { display:grid; gap:5px; }
+    .data-row { display:grid; grid-template-columns:minmax(90px, .7fr) minmax(0,1.3fr); gap:10px; padding:8px 9px; border-bottom:1px solid #263229; font-size:10px; }
+    .data-row span { color:#8b9b89; } .data-row strong { overflow-wrap:anywhere; color:#dce7d7; font-weight:600; }
+    .data-extra { margin-top:9px; border-top:1px solid #2a362c; padding-top:8px; }
+    .data-extra summary { color:#94a391; font-size:10px; cursor:pointer; }
+    .realm-dashboard { display:grid; gap:14px; }
+    .realm-banner { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:24px; border:1px solid #3b4c39; border-radius:18px; background:radial-gradient(ellipse at 82% 0%,#3b5130 0,transparent 46%),linear-gradient(120deg,#1d2b20,#141b16 68%); box-shadow:0 16px 42px #0003; }
+    .realm-kicker { color:#b5d787; font-size:10px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
+    .realm-banner h3 { margin:7px 0 4px; color:#f0f5eb; font-size:clamp(25px,4vw,36px); letter-spacing:-.05em; }
+    .realm-banner p { margin:0; color:#96a591; font-size:12px; }
+    .realm-grade { display:grid; width:74px; height:74px; flex:0 0 auto; place-items:center; border:1px solid #738b51; border-radius:50%; color:#d5edae; background:#263720; font-size:24px; font-weight:850; box-shadow:0 0 28px #a6d76522; }
+    .realm-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; }
+    .realm-metric { padding:15px; border:1px solid #2b392c; border-radius:13px; background:linear-gradient(145deg,#1b261d,#151c17); }
+    .realm-metric span { display:block; color:#889786; font-size:10px; }
+    .realm-metric strong { display:block; margin-top:6px; color:#e8f1e2; font-size:20px; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+    .realm-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .realm-panel { min-width:0; padding:15px; border:1px solid #2b392c; border-radius:15px; background:#151d17; }
+    .realm-panel.wide { grid-column:1/-1; }
+    .realm-panel h3 { margin:0 0 12px; color:#dce8d4; font-size:13px; }
+    .realm-table { width:100%; border-collapse:collapse; text-align:left; font-size:11px; }
+    .realm-table th { padding:8px; border-bottom:1px solid #354334; color:#81907f; font-size:9px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    .realm-table td { padding:9px 8px; border-bottom:1px solid #263027; color:#d5dfd1; }
+    .realm-table tr:last-child td { border-bottom:0; }
+    .realm-table td:first-child { color:#aeca8f; font-variant-numeric:tabular-nums; }
+    .event-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:9px; }
+    .event-card { padding:13px; border:1px solid #2e3b2f; border-radius:11px; background:#19221b; }
+    .event-card strong { display:block; color:#e0ebd9; font-size:12px; }
+    .event-card span { display:block; margin-top:5px; color:#849283; font-size:10px; }
+    .kingdom-directory { margin:16px 0 22px; padding:16px; border:1px solid #2d3d30; border-radius:15px; background:#141c16; }
+    .directory-toolbar { display:flex; flex-wrap:wrap; gap:9px; margin:12px 0; }
+    .directory-toolbar input,.directory-toolbar select { min-width:180px; padding:10px 12px; border:1px solid #344136; border-radius:9px; outline:0; color:#e7efe2; background:#101611; }
+    .kingdom-id-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:6px; }
+    .kingdom-id { padding:8px 5px; border:1px solid #2d3d30; border-radius:8px; color:#c8dda8; background:#1b261d; font-size:10px; font-variant-numeric:tabular-nums; }
+    .kingdom-id:hover { border-color:#819958; background:#2a3926; }
+    .sync-overview { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; margin:14px 0; }
+    .sync-card { padding:16px; border:1px solid #2d3d30; border-radius:13px; background:linear-gradient(145deg,#1b261d,#151c17); }
+    .sync-card span { display:block; color:#8d9b8e; font-size:10px; }
+    .sync-card strong { display:block; margin-top:7px; color:#e4eedf; font-size:22px; font-variant-numeric:tabular-nums; }
+    .sync-progress { height:9px; overflow:hidden; border-radius:9px; background:#263229; }
+    .sync-progress span { display:block; width:0; height:100%; border-radius:inherit; background:linear-gradient(90deg,#8eb461,#c6df8d); transition:width .25s; }
+    .sync-note { padding:14px; border:1px solid #344136; border-radius:11px; color:#aab8a7; background:#141c16; font-size:12px; line-height:1.6; }
+    .sync-errors { display:grid; gap:7px; margin-top:14px; }
+    .sync-error { padding:10px 12px; border:1px solid #49372e; border-radius:9px; color:#d5b6a4; background:#211a16; font-size:11px; overflow-wrap:anywhere; }
+    .directory-meta { display:flex; justify-content:space-between; gap:8px; margin:7px 0 12px; color:#849283; font-size:10px; }
+    .interactive-row { cursor:pointer; }
+    .interactive-row:hover,.interactive-row:focus-visible { background:#233023; outline:none; }
+    .list-avatar { display:inline-grid; width:27px; height:27px; place-items:center; overflow:hidden; border:1px solid #536a43; border-radius:8px; color:#d5e9ba; background:#283823; font-size:9px; font-weight:800; vertical-align:middle; }
+    .list-avatar img { width:100%; height:100%; object-fit:cover; }
+    .map-entity-browser { margin-top:10px; }
+    .map-entity-browser input { width:min(100%,360px); margin-bottom:8px; padding:9px 11px; border:1px solid #344136; border-radius:8px; color:#e7efe2; background:#101611; }
+    .map-entity-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:6px; }
+    .map-entity-item { overflow:hidden; padding:8px 10px; border:1px solid #2b392c; border-radius:8px; color:#cad7c5; background:#151d17; font-size:10px; text-align:left; text-overflow:ellipsis; white-space:nowrap; }
+    .map-entity-item:hover { border-color:#879e5b; color:#e3efcf; }
+    .player-masthead { grid-column:1/-1; display:flex; align-items:center; gap:15px; margin-bottom:5px; }
+    .player-masthead .record-title { font-size:24px; }
+    .player-identity { min-width:0; }
+    .player-badges { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
+    .player-badge { padding:5px 8px; border:1px solid #3a4b36; border-radius:7px; color:#b9d591; background:#202c20; font-size:9px; font-weight:700; }
+    .record-card.player-dossier { grid-template-columns:58px minmax(0,1fr) auto; padding:22px; background:radial-gradient(ellipse at 70% 0%,#283a29 0,transparent 55%),linear-gradient(120deg,#1b281d,#141b16); }
+    .player-dossier .record-avatar { width:56px; height:56px; border-radius:17px; font-size:18px; }
+    .player-dossier .record-title { font-size:22px; letter-spacing:-.03em; }
+    .player-dossier .record-kicker { color:#b5d787; }
+    .player-dossier .record-avatar img { width:100%; height:100%; object-fit:cover; }
+    .profile-share { padding:8px 10px; border:1px solid #40533b; border-radius:8px; color:#d5e9ba; background:#263423; font-size:10px; font-weight:700; }
+    .kingdom-tools { display:flex; flex-wrap:wrap; gap:8px; margin:15px 0; }
+    .kingdom-tools button { padding:9px 11px; border:1px solid #354633; border-radius:8px; color:#c9dda9; background:#1b281d; font-size:11px; font-weight:700; }
+    .member-list { display: grid; gap: 6px; }
+    .member-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid #28352a; border-radius: 9px; background: #151d17; }
+    .member-rank { color: #849182; font-size: 10px; font-variant-numeric: tabular-nums; }
+    .member-name { overflow: hidden; color: #dfe8dc; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .member-power { color: #a7bd8e; font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .empty { padding: 34px 20px; border: 1px dashed #3b4b3b; border-radius: 15px; background: #151d173a; }
+    .empty-title { margin-bottom: 6px; color: #e5eee2; font-size: 14px; font-weight: 750; }
+    .empty-copy { max-width: 430px; margin: auto; line-height: 1.65; }
+    .spinner { width: 19px; height: 19px; margin: 0 auto 10px; border: 2px solid #3c4b39; border-top-color: var(--green); border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 720px) {
+      .realm-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .realm-grid { grid-template-columns:1fr; }
+      .realm-panel.wide { grid-column:auto; }
+      .realm-banner { padding:18px; }
+      .realm-grade { width:58px; height:58px; font-size:19px; }
+      header { align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:30px; }
+      .top-nav { order:3; width:100%; flex-wrap:wrap; }
+      .status { margin-left:auto; }
+      .nav-btn { flex:1 1 28%; justify-content:center; }
+      .world-map svg { min-height:300px; }
+      .map-toolbar input { width:125px; }
+      .search-row { flex-direction: row; }
+      .search-icon { width: 36px; height: 36px; }
+      .search-row input { padding: 13px 3px; font-size: 14px; }
+      .primary { min-height: 43px; padding: 0 14px; }
+      .quick { justify-content: flex-start; }
+      .quick-label { width: 100%; margin-bottom: 2px; }
+      .result-area { margin-top: 34px; }
+      .record-card { grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 13px; }
+      .record-avatar { width: 40px; height: 40px; border-radius: 11px; }
+      .record-aside { grid-column: 2; justify-content: space-between; }
+      .record-age { display: none; }
+      .raw-data { grid-column: 1 / -1; }
+      .detail-grid { grid-template-columns: repeat(2, 1fr); }
+      .result-top { align-items: flex-start; }
+      .result-meta { font-size: 10px; }
+    }
+    .shell { max-width: 1280px; padding-top: 21px; }
+    header { margin-bottom: 48px; }
+    .top-nav { display: flex; align-items: center; gap: 5px; padding: 5px; border: 1px solid #29352b; border-radius: 12px; background: #151d17; }
+    .nav-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border: 0; border-radius: 8px; color: #96a394; background: transparent; font-size: 12px; font-weight: 700; transition: .15s; }
+    .nav-btn:hover { color: #e6eee2; background: #202a21; }
+    .nav-btn[aria-current="page"] { color: #e0efcd; background: #2a3824; box-shadow: inset 0 1px #ffffff0a; }
+    .nav-count { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 5px; border-radius: 6px; color: #aeca8f; background: #33432a; font-size: 10px; }
+    .page-intro { max-width: 880px; margin: 0 auto 25px; text-align: center; }
+    .page-intro h1 { margin-top: 11px; font-size: clamp(32px, 5vw, 48px); }
+    .page-intro .sub { font-size: 14px; }
+    .search-card { max-width: 900px; }
+    .workspace { max-width: 1050px; margin: 37px auto 0; }
+    .workspace[hidden], .page-view[hidden], .dashboard[hidden], .result-area[hidden] { display: none !important; }
+    .dashboard-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 30px; }
+    .dash-stat { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid #28352a; border-radius: 13px; background: linear-gradient(110deg, #1a241c, #151d17); }
+    .dash-stat-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 10px; color: #c9e69c; background: #2a3823; }
+    .dash-stat strong { display: block; color: #eaf2e6; font-size: 16px; font-variant-numeric: tabular-nums; }
+    .dash-stat span { display: block; margin-top: 3px; color: #859384; font-size: 10px; }
+    .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 36px; }
+    .dashboard-panel { min-width: 0; padding: 16px; border: 1px solid #29362b; border-radius: 15px; background: #151d17a8; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+    .panel-heading h2 { margin: 0; font-size: 13px; letter-spacing: -.01em; }
+    .text-button { padding: 4px 0; border: 0; color: #b6d485; background: transparent; font-size: 10px; font-weight: 700; }
+    .text-button:hover { color: #d7edb4; }
+    .mini-list { display: grid; gap: 7px; }
+    .mini-card { display: grid; grid-template-columns: 33px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px; border: 1px solid #263229; border-radius: 10px; background: #19221b; cursor: pointer; transition: .15s; }
+    .mini-card:hover { border-color: #45583c; background: #202b21; }
+    .mini-avatar { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 9px; color: #d2e8b3; background: #2d3b27; font-size: 10px; font-weight: 800; }
+    .mini-title { overflow: hidden; color: #e1e9de; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+    .mini-sub { overflow: hidden; margin-top: 3px; color: #819082; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .mini-arrow { color: #70816f; font-size: 15px; }
+    .panel-empty { padding: 18px 10px; color: #819081; text-align: center; font-size: 11px; line-height: 1.6; }
+    .section-head { margin-bottom: 14px; }
+    .lookup-caption { margin: 4px 0 0; color: #829082; font-size: 11px; }
+    .collection-header { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .collection-header h2 { margin: 0; font-size: 23px; letter-spacing: -.035em; }
+    .collection-header p { margin: 6px 0 0; color: #8d9b8e; font-size: 12px; }
+    .collection-actions { display: flex; gap: 8px; }
+    .subtle-button { padding: 8px 11px; border: 1px solid #354334; border-radius: 9px; color: #aeb9aa; background: #19221b; font-size: 10px; font-weight: 700; }
+    .subtle-button:hover { border-color: #55684a; color: #e5eee0; }
+    .recent-searches { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 18px; }
+    .recent-search { padding: 7px 10px; border: 1px solid #334032; border-radius: 8px; color: #becab9; background: #18211a; font-size: 10px; }
+    .recent-search:hover { border-color: #647d4d; color: var(--green); }
+    .detail-grid { grid-column: 2 / -1; }
+    @media (max-width: 720px) {
+      .shell { padding: 15px 13px 38px; }
+      header { align-items: flex-start; flex-direction: column; gap: 14px; margin-bottom: 33px; }
+      .top-nav { width: 100%; justify-content: stretch; }
+      .nav-btn { flex: 1; justify-content: center; padding: 9px 7px; font-size: 10px; }
+      .status { display: none; }
+      .page-intro { margin-bottom: 21px; }
+      .page-intro h1 { font-size: 35px; }
+      .dashboard-stats { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .sync-overview { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .dash-stat { align-items: flex-start; flex-direction: column; gap: 7px; padding: 10px; }
+      .dash-stat-icon { width: 28px; height: 28px; }
+      .dash-stat strong { font-size: 14px; }
+      .dash-stat span { font-size: 9px; }
+      .dashboard-grid { grid-template-columns: 1fr; gap: 10px; }
+      .workspace { margin-top: 28px; }
+      .collection-header { align-items: flex-start; flex-direction: column; }
+      .compare-form { grid-template-columns: 1fr; }
+      .compare-vs { display: none; }
+      .compare-grid { grid-template-columns: 1fr; }
+      .record-card { grid-template-columns: 40px minmax(0, 1fr); }
+      .detail-grid { grid-column: 1 / -1; }
+    }
+    .compare-page { max-width: 1000px; margin: auto; }
+    .compare-form { display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: end; gap: 12px; margin: 20px 0; padding: 18px; border: 1px solid #29362b; border-radius: 15px; background: #151d17a8; }
+    .compare-field label { display: block; margin: 0 0 7px; color: #aab8a6; font-size: 11px; font-weight: 700; }
+    .compare-field input { width: 100%; padding: 12px; border: 1px solid #344136; border-radius: 9px; color: var(--text); background: #121914; }
+    .compare-vs { padding-bottom: 12px; color: #7d8c7c; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+    .compare-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .compare-card { padding: 18px; border: 1px solid #2b382d; border-radius: 15px; background: linear-gradient(140deg, #1a251c, #151d17); }
+    .compare-card h3 { margin: 0 0 4px; font-size: 17px; }
+    .compare-card p { margin: 0 0 16px; color: #899889; font-size: 11px; }
+    .compare-metric { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #2a362b; }
+    .compare-metric span { color: #8b9989; font-size: 11px; }
+    .compare-metric strong { color: #dce8d7; font-size: 13px; font-variant-numeric: tabular-nums; }
+    footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; max-width: 950px; margin: 34px auto 0; padding-top: 17px; border-top: 1px solid #273129; color: #718071; font-size: 11px; }
+    footer span:last-child { color: #91a092; }
+    @media (max-width: 720px) {
+      .shell { padding: 20px 16px 42px; }
+      header { margin-bottom: 38px; }
+      .lookups { grid-template-columns: 1fr; }
+      .content { margin-top: 36px; }
+      .status { font-size: 0; }
+      .status .dot { width: 9px; height: 9px; }
+      .search-row { flex-direction: column; }
+      .primary { min-height: 45px; }
+      .search-row input { padding: 13px 11px; }
+      footer { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand"><div class="mark">✦</div><div>C2MCORE<small>KINGSHOT INTEL</small></div></div>
+      <nav class="top-nav" aria-label="Navigation principale">
+        <button class="nav-btn" data-page="explore" aria-current="page"><span aria-hidden="true">⌕</span> Explorer</button>
+        <button class="nav-btn" data-page="favorites"><span aria-hidden="true">☆</span> Favoris <span class="nav-count" id="favoriteCount">0</span></button>
+        <button class="nav-btn" data-page="history"><span aria-hidden="true">◷</span> Récents</button>
+        <button class="nav-btn" data-page="compare"><span aria-hidden="true">⇄</span> Comparer</button>
+        <button class="nav-btn" data-page="map"><span aria-hidden="true">⌖</span> Carte live</button>
+        <button class="nav-btn" data-page="kingdom"><span aria-hidden="true">♜</span> Royaumes</button>
+        <button class="nav-btn" data-page="transfers"><span aria-hidden="true">⇢</span> Transferts</button>
+        <button class="nav-btn" data-page="sync"><span aria-hidden="true">↻</span> Synchronisation</button>
+      </nav>
+      <div class="status"><span class="dot"></span> Index communautaire actif</div>
+    </header>
+
+    <main>
+      <section class="page-intro">
+        <div class="eyebrow">Kingshot · centre de commandement</div>
+        <h1>Votre veille, au même endroit.</h1>
+        <p class="sub">Retrouvez un gouverneur, explorez un royaume et gardez vos fiches importantes sous la main.</p>
+      </section>
+      <section class="hero">
+        <div class="search-wrap" id="searchWrap">
+          <div class="search-card">
+            <form class="search-row" id="searchForm">
+              <span class="search-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+              <input id="search" type="search" placeholder="Nom, ID de gouverneur, alliance…" autocomplete="off" aria-label="Rechercher dans les données collectées" aria-controls="suggestions" aria-expanded="false" minlength="2" required>
+              <button class="primary" type="submit">Rechercher <span aria-hidden="true">↗</span></button>
+            </form>
+            <div class="search-help"><span>Suggestions en direct · ID exact : recherche directe</span><span>Rechercher <kbd>Entrée</kbd></span></div>
+          </div>
+          <div class="suggestions" id="suggestions" role="listbox" aria-label="Suggestions de recherche" hidden></div>
+        </div>
+        <div class="quick" aria-label="Filtres de recherche">
+          <span class="quick-label">Filtrer par type</span>
+          <button class="chip" data-filter="all" aria-pressed="true">Tout</button>
+          <button class="chip" data-filter="player" aria-pressed="false">Joueurs</button>
+          <button class="chip" data-filter="alliance" aria-pressed="false">Alliances</button>
+          <button class="chip" data-filter="kingdom" aria-pressed="false">Royaumes</button>
+          <button class="chip" data-filter="kvk" aria-pressed="false">KvK</button>
+        </div>
+      </section>
+
+      <section class="workspace">
+        <section class="page-view" id="exploreView">
+          <section class="dashboard" id="homeDashboard">
+            <div class="dashboard-stats">
+              <div class="dash-stat"><span class="dash-stat-icon" aria-hidden="true">☆</span><div><strong id="statFavorites">0</strong><span>Fiches favorites</span></div></div>
+              <div class="dash-stat"><span class="dash-stat-icon" aria-hidden="true">◷</span><div><strong id="statViewed">0</strong><span>Fiches consultées</span></div></div>
+              <div class="dash-stat"><span class="dash-stat-icon" aria-hidden="true">⌕</span><div><strong id="statSearches">0</strong><span>Recherches récentes</span></div></div>
+            </div>
+            <div class="dashboard-grid">
+              <section class="dashboard-panel">
+                <div class="panel-heading"><h2>Reprendre la veille</h2><button class="text-button" data-open-page="history">Tout voir ↗</button></div>
+                <div class="mini-list" id="homeRecent"></div>
+              </section>
+              <section class="dashboard-panel">
+                <div class="panel-heading"><h2>Fiches favorites</h2><button class="text-button" data-open-page="favorites">Tout voir ↗</button></div>
+                <div class="mini-list" id="homeFavorites"></div>
+              </section>
+            </div>
+          </section>
+
+          <section class="result-area" id="resultArea" aria-live="polite" hidden>
+            <div class="result-top"><h2 id="resultTitle">Résultats</h2><div class="result-meta"><span class="result-count" id="resultCount">0</span><span id="resultMeta"></span></div></div>
+            <div class="results" id="results"></div>
+          </section>
+
+          <section class="direct-section">
+            <div class="section-head">
+              <div><h2>Accès direct</h2><p class="lookup-caption">Vous avez déjà un identifiant ? Ouvrez sa fiche instantanément.</p></div>
+            </div>
+            <div class="lookups">
+              <form class="lookup" data-kind="players">
+                <div class="lookup-title"><span class="icon">♟</span> Gouverneur</div>
+                <div class="lookup-row"><input name="kid" inputmode="numeric" placeholder="Royaume (ex. 265)" aria-label="Numéro du royaume"><input name="id" inputmode="numeric" placeholder="ID du gouverneur" required><button>Ouvrir</button></div>
+              </form>
+              <form class="lookup" data-kind="kingdoms">
+                <div class="lookup-title"><span class="icon">⌖</span> Royaume</div>
+                <div class="lookup-row"><input name="id" inputmode="numeric" placeholder="Numéro du royaume" required><button>Ouvrir</button></div>
+              </form>
+              <form class="lookup" data-kind="alliances">
+                <div class="lookup-title"><span class="icon">⚑</span> Alliance</div>
+                <div class="lookup-row"><input name="id" inputmode="numeric" placeholder="ID de l’alliance" required><button>Ouvrir</button></div>
+              </form>
+            </div>
+          </section>
+        </section>
+
+        <section class="page-view collection-page" id="favoritesView" hidden>
+          <div class="collection-header"><div><h2>Mes favoris</h2><p>Gardez vos gouverneurs, alliances et royaumes importants à portée de clic.</p></div><div class="collection-actions"><button class="subtle-button" id="clearFavorites">Tout retirer</button></div></div>
+          <div class="results" id="favoritesList"></div>
+        </section>
+
+        <section class="page-view collection-page" id="historyView" hidden>
+          <div class="collection-header"><div><h2>Récemment consultés</h2><p>Reprenez rapidement votre dernière recherche ou fiche ouverte.</p></div><div class="collection-actions"><button class="subtle-button" id="clearHistory">Effacer l’historique</button></div></div>
+          <div class="recent-searches" id="recentSearches"></div>
+          <div class="results" id="historyList"></div>
+        </section>
+
+        <section class="page-view compare-page" id="compareView" hidden>
+          <div class="collection-header"><div><h2>Comparer des gouverneurs</h2><p>Comparez leurs statistiques côte à côte à partir des profils de la source communautaire.</p></div></div>
+          <form class="compare-form" id="compareForm">
+            <div class="compare-field"><label for="compareA">Premier ID gouverneur</label><input id="compareA" inputmode="numeric" placeholder="Ex. 38960201" required></div>
+            <div class="compare-vs">CONTRE</div>
+            <div class="compare-field"><label for="compareB">Second ID gouverneur</label><input id="compareB" inputmode="numeric" placeholder="Ex. 42995766" required></div>
+            <button class="primary" type="submit">Comparer ↗</button>
+          </form>
+          <div class="compare-grid" id="compareResults"><div class="empty">Entrez deux ID pour afficher une comparaison.</div></div>
+        </section>
+
+        <section class="page-view collection-page" id="mapView" hidden>
+          <div class="collection-header"><div><h2>Carte du royaume</h2><p>Villes et structures relevées par les scans communautaires. Choisissez un royaume pour charger les données disponibles.</p></div></div>
+          <form class="map-toolbar" id="mapForm">
+            <label>Royaume<input id="mapKingdom" inputmode="numeric" placeholder="Ex. 265" required></label>
+            <button class="primary" type="submit">Charger la carte</button>
+            <label>X<input id="mapX" inputmode="numeric" placeholder="Centre X"></label>
+            <label>Y<input id="mapY" inputmode="numeric" placeholder="Centre Y"></label>
+            <label>Rayon<input id="mapRadius" inputmode="numeric" placeholder="0–30"></label>
+            <button class="subtle-button" id="refreshMap" type="button">Scanner la zone</button>
+            <span class="status" id="mapStatus">Aucun royaume chargé</span>
+          </form>
+          <div class="world-map" id="mapCanvas"><div class="map-message">Entrez le numéro d’un royaume pour afficher sa carte.</div></div>
+          <div class="map-entity-browser"><input id="mapEntitySearch" placeholder="Filtrer les villes et structures" aria-label="Filtrer les entités de la carte"><div class="map-entity-list" id="mapEntityList"></div></div>
+        </section>
+
+        <section class="page-view collection-page" id="kingdomView" hidden>
+          <div class="collection-header"><div><h2>Centre du royaume</h2><p>Classements, calendrier, événements et KvK depuis les données de la communauté.</p></div></div>
+          <section class="kingdom-directory">
+            <div class="panel-heading"><div><h2>Explorer les royaumes</h2><p class="lookup-caption">Index construit à partir des plages du dernier événement de transfert.</p></div><button class="text-button" id="loadDirectory" type="button">Charger l’index ↻</button></div>
+            <div class="directory-toolbar"><input id="directorySearch" inputmode="numeric" placeholder="Filtrer par numéro de royaume" aria-label="Filtrer les royaumes"><select id="directoryGroup" aria-label="Filtrer par groupe de transfert"><option value="all">Tous les groupes</option></select></div>
+            <div class="directory-meta"><span id="directoryStatus">Index non chargé</span><span id="directoryCount"></span></div>
+            <div class="kingdom-id-grid" id="kingdomDirectoryGrid"></div>
+            <button class="subtle-button" id="directoryMore" type="button" hidden>Afficher plus de royaumes</button>
+          </section>
+          <form class="map-toolbar" id="kingdomForm"><label>Numéro du royaume<input id="kingdomId" inputmode="numeric" placeholder="Ex. 265" required></label><button class="primary" type="submit">Ouvrir</button></form>
+          <div class="kingdom-tools" id="kingdomTools" hidden>
+            <button type="button" data-kingdom-section="overview">Vue d’ensemble</button><button type="button" data-kingdom-board="3">Puissance</button><button type="button" data-kingdom-board="4">Éliminations</button><button type="button" data-kingdom-board="20">Essai mystique</button><button type="button" data-kingdom-section="calendar">Calendrier</button><button type="button" data-kingdom-section="events">Événements</button><button type="button" data-kingdom-section="kvk">Historique KvK</button><button type="button" data-kingdom-section="prep">Préparation KvK</button><button type="button" data-kingdom-section="forecast">Prévision KvK</button><button type="button" data-kingdom-section="tyrant">Flamedragon</button>
+          </div>
+          <div class="results" id="kingdomOutput"><div class="empty">Choisissez un royaume pour consulter ses données.</div></div>
+        </section>
+
+        <section class="page-view collection-page" id="transfersView" hidden>
+          <div class="collection-header"><div><h2>Centre des transferts</h2><p>Groupes de transfert, plages de royaumes et critères disponibles dans la source communautaire.</p></div><div class="collection-actions"><button class="primary" id="loadTransfers" type="button">Charger les transferts actuels</button></div></div>
+          <div class="results" id="transferOutput"><div class="empty">Charge les données pour consulter les groupes et leurs royaumes.</div></div>
+        </section>
+
+        <section class="page-view collection-page" id="syncView" hidden>
+          <div class="collection-header"><div><h2>Synchronisation des données</h2><p>Suivi de la file de mise à jour communautaire et de la capacité utilisée.</p></div><div class="collection-actions"><button class="subtle-button" id="refreshSync" type="button">Actualiser ↻</button></div></div>
+          <div class="sync-overview">
+            <div class="sync-card"><span>Royaumes dans la file</span><strong id="syncKingdoms">—</strong></div>
+            <div class="sync-card"><span>Joueurs dans la file</span><strong id="syncPlayers">—</strong></div>
+            <div class="sync-card"><span>Fiches déjà synchronisées</span><strong id="syncCompleted">—</strong></div>
+            <div class="sync-card"><span>Fiches actualisées aujourd’hui</span><strong id="syncDone">—</strong></div>
+            <div class="sync-card"><span>Appels source aujourd’hui</span><strong id="syncCalls">—</strong></div>
+          </div>
+          <div class="sync-note" id="syncSummary" aria-live="polite">Chargement de l’état…</div>
+          <div class="sync-note" style="margin-top:9px">La source annonce actuellement 2&nbsp;234 royaumes et leurs membres. Avec un appel par fiche et un budget de 700 appels par jour, le premier passage complet prend plus de 24&nbsp;h. Une recherche de joueur force sa consultation immédiatement ; la file continue ensuite selon le quota disponible.</div>
+          <div style="margin:12px 0 7px;display:flex;justify-content:space-between;color:#91a092;font-size:10px"><span>Budget quotidien réservé aux mises à jour</span><span id="syncBudgetLabel">—</span></div>
+          <div class="sync-progress" role="progressbar" aria-label="Utilisation du budget quotidien"><span id="syncBudgetBar"></span></div>
+          <div class="sync-errors" id="syncErrors"></div>
+        </section>
+      </section>
+    </main>
+    <footer><span>Projet indépendant de fans · Non affilié à Century Games</span><span id="footerStatus">Vos favoris et votre historique restent dans ce navigateur</span></footer>
+  </div>
+  <script>
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+    const storageKey = 'c2mcore-toolkit-v1';
+    const emptyState = { favorites: [], history: [], searches: [] };
+    let state;
+    try {
+      state = { ...emptyState, ...JSON.parse(localStorage.getItem(storageKey) || '{}') };
+    } catch {
+      state = { ...emptyState };
+    }
+    let activePage = 'explore';
+    let lastResults = null;
+    let lastResultsDetail = false;
+    let requestSequence = 0;
+    let suggestionTimer;
+    let suggestionItems = [];
+    let suggestionIndex = -1;
+    let kingdomDirectory = [];
+    let kingdomDirectoryLoaded = false;
+    let directoryVisible = 120;
+    let activeMapEntities = [];
+
+    function persist() {
+      try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* storage may be disabled */ }
+      renderPersonalPanels();
+    }
+
+    function el(tag, className, value) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (value !== undefined) node.textContent = value;
+      return node;
+    }
+
+    function firstValue(objects, keys) {
+      for (const object of objects) {
+        if (!object || typeof object !== 'object') continue;
+        for (const key of keys) {
+          const value = object[key];
+          if (value !== undefined && value !== null && value !== '') return value;
+        }
+      }
+      return undefined;
+    }
+
+    function compactNumber(value) {
+      const number = Number(value);
+      if (!Number.isFinite(number)) return String(value ?? '—');
+      return new Intl.NumberFormat('fr-FR', { notation: number >= 100000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(number);
+    }
+
+    function makeModel(type, id, data, fetchedAt) {
+      const root = data && typeof data === 'object' ? data : {};
+      const player = root.player || root.governor || root;
+      const alliance = root.alliance && typeof root.alliance === 'object' ? root.alliance : root;
+      const key = String(id ?? firstValue([player, alliance, root], ['governor_id', 'aid', 'id', 'kid']) ?? '');
+      const kid = firstValue([player, alliance, root], ['kid', 'kingdom_id', 'kingdom']);
+      const abbr = firstValue([player, alliance, root], ['alliance_abbr', 'abbr', 'tag']);
+      const allianceName = firstValue([player, root], ['alliance_name']);
+      const name = firstValue([player, alliance, root], ['nick_name', 'nickname', 'governor_name', 'name', 'title']);
+      let title = name || `Fiche ${key}`;
+      let subtitle = '';
+      const stats = [];
+
+      if (type === 'player') {
+        title = name || `Gouverneur ${key}`;
+        const group = abbr ? `[${abbr}]` : allianceName;
+        subtitle = [`Royaume K${kid ?? '—'}`, group].filter(Boolean).join(' · ');
+        const power = firstValue([player, root], ['power', 'total_power', 'governor_power']);
+        const kills = firstValue([player, root], ['kills', 'total_kills']);
+        const hall = firstValue([player, root], ['town_hall_level', 'town_center_level', 'level']);
+        if (power !== undefined) stats.push(['Puissance', compactNumber(power)]);
+        if (hall !== undefined) stats.push(['Hôtel de ville', hall]);
+        if (kills !== undefined) stats.push(['Éliminations', compactNumber(kills)]);
+      } else if (type === 'alliance') {
+        title = `${abbr ? `[${abbr}] ` : ''}${name || `Alliance ${key}`}`;
+        const members = firstValue([alliance, root], ['member_count', 'count', 'members_count']);
+        subtitle = [`Royaume K${kid ?? '—'}`, members !== undefined ? `${members} membres` : 'Fiche alliance'].join(' · ');
+        const power = firstValue([alliance, root], ['power', 'total_power']);
+        const rank = firstValue([alliance, root], ['power_rank', 'rank']);
+        if (power !== undefined) stats.push(['Puissance', compactNumber(power)]);
+        if (rank !== undefined) stats.push(['Rang', `#${rank}`]);
+      } else if (type === 'kingdom') {
+        const kingdom = firstValue([root], ['kid']) ?? key;
+        title = `Royaume K${kingdom}`;
+        const tracked = firstValue([root], ['tracked_players', 'player_count']);
+        subtitle = [root.grade ? `Classement ${root.grade}` : 'Données du royaume', tracked !== undefined ? `${compactNumber(tracked)} gouverneurs suivis` : ''].filter(Boolean).join(' · ');
+        if (root.grade_score !== undefined) stats.push(['Indice', compactNumber(root.grade_score)]);
+        const powerRank = Array.isArray(root.stats) ? root.stats.find((stat) => stat.key === 'power') : null;
+        if (powerRank?.rank) stats.push(['Puissance', `Rang #${powerRank.rank}`]);
+        if (Array.isArray(root.alliances)) stats.push(['Alliances', root.alliances.length]);
+      } else if (type === 'kingdom_kvk' || type === 'kingdom_forecast') {
+        title = type === 'kingdom_kvk' ? `Historique KvK · K${kid ?? key}` : `Prévision KvK · K${kid ?? key}`;
+        subtitle = 'Données de royaume';
+      } else {
+        subtitle = `ID ${key}`;
+      }
+
+      return { type, id: key, title, subtitle, stats, fetched_at: fetchedAt || root.fetched_at || '', data: root };
+    }
+
+    function modelKey(model) { return `${model.type}:${model.id}`; }
+    function isFavorite(model) { return state.favorites.some((item) => modelKey(item) === modelKey(model)); }
+    function saveHistory(model) {
+      state.history = [model, ...state.history.filter((item) => modelKey(item) !== modelKey(model))].slice(0, 15);
+      persist();
+    }
+
+    function emptyCard(title, copy) {
+      const panel = el('div', 'empty');
+      panel.append(el('div', 'empty-title', title), el('div', 'empty-copy', copy));
+      return panel;
+    }
+
+    function detailSection(title, items, formatter) {
+      if (!Array.isArray(items) || !items.length) return null;
+      const section = el('section', 'subsection');
+      section.append(el('h3', 'subsection-title', title));
+      const list = el('div', 'member-list');
+      items.slice(0, 8).forEach((item, index) => {
+        const line = el('div', 'member-row');
+        line.append(el('span', 'member-rank', String(index + 1).padStart(2, '0')));
+        line.append(el('span', 'member-name', formatter.name(item)));
+        line.append(el('span', 'member-power', formatter.value(item)));
+        list.append(line);
+      });
+      section.append(list);
+      if (items.length > 8) section.append(el('div', 'meta', `+ ${items.length - 8} autres`));
+      return section;
+    }
+
+    function renderPlayerProfile(card, data) {
+      const player = data.player || data.governor || data;
+      const metricPanel = el('div', 'profile-panel');
+      const metrics = [
+        ['Puissance', ['power','total_power','governor_power']], ['Royaume', ['kid','kingdom_id','kingdom']],
+        ['Alliance', ['alliance_abbr','abbr']], ['Hôtel de ville', ['town_center_level','town_hall_level']],
+        ['Éliminations', ['kills','total_kills']], ['VIP', ['vip','vip_level']],
+        ['Essai mystique', ['mystic_trial_score']], ['Score de transfert', ['transfer_score']],
+        ['Niveau', ['level']], ['Coût de transfert', ['transfer_cost']],
+        ['Coordonnées', ['x','y']], ['Bouclier', ['shield_endtime','shield_until']],
+        ['Rang puissance', ['power_rank']], ['Rang éliminations', ['kills_rank']],
+        ['Dernière activité', ['last_active_at','last_login']],
+      ];
+      for (const [label, keys] of metrics) {
+        const value = firstValue([player, player.alliance || {}, data.ranks || {}, data], keys);
+        if (value === undefined) continue;
+        const tile = el('div', 'profile-value');
+        const display = label === 'Royaume' && value && typeof value === 'object' ? value.kid || value.id || value.name || '—' : value;
+        tile.append(el('span', '', label), el('strong', '', typeof display === 'number' && ['power','total_power','governor_power','kills','total_kills'].some((key) => keys.includes(key)) ? compactNumber(display) : String(display)));
+        metricPanel.append(tile);
+      }
+      if (metricPanel.childElementCount) card.append(metricPanel);
+
+      const tables = [
+        ['Héros', data.heroes || player.heroes || data.hero_gear?.heroes, [['Héros', ['name','nick_name']], ['Niveau', ['level']], ['Étoiles', ['star','stars','star_label']], ['Puissance', ['power']], ['Équipement exclusif', ['exclusive_gear_level']]], 12],
+        ['Équipement du gouverneur', data.gov_gear?.items || data.governor_gear?.items || player.gov_gear?.items, [['Emplacement', ['slot']], ['Équipement', ['name']], ['Qualité', ['quality']], ['Niveau', ['tier','strength_level']], ['Score', ['score','combat']]], 20],
+        ['Troupes', data.troops || player.troops ? Object.entries(data.troops || player.troops).filter(([,v]) => v && typeof v === 'object').map(([name,v]) => ({type:name,...v})) : [], [['Type', ['type']], ['Palier', ['tier']], ['Truegold', ['truegold_level']]], 8],
+      ];
+      for (const [title, rows, columns, cap] of tables) {
+        if (!Array.isArray(rows) || !rows.length) continue;
+        const section = el('section', 'profile-table');
+        section.append(el('h3', '', `${title} · ${rows.length}`));
+        const table = document.createElement('table');
+        const head = document.createElement('tr');
+        columns.forEach(([label]) => head.append(el('th', '', label)));
+        const thead = document.createElement('thead'); thead.append(head); table.append(thead);
+        const tbody = document.createElement('tbody');
+        rows.slice(0, cap).forEach((item) => {
+          const row = document.createElement('tr');
+          columns.forEach(([, keys]) => {
+            const value = firstValue([item], keys);
+            row.append(el('td', '', value === undefined ? '—' : String(value)));
+          });
+          tbody.append(row);
+        });
+        table.append(tbody); section.append(table); card.append(section);
+      }
+    }
+
+    function renderPlayerSupplements(card, governorId) {
+      const actions=el('div','profile-actions');
+      const output=el('div','profile-extra');output.hidden=true;
+      const options=[['Héros & équipement','heroes'],['Classements','standings'],['Historique','history'],['Scores KvK','prep'],['Événements','events'],['Île','island']];
+      options.forEach(([label,section])=>{
+        const button=el('button','',label);button.type='button';
+        button.addEventListener('click',async()=>{
+          output.hidden=false;output.replaceChildren(el('div','map-message','Chargement…'));
+          try {
+            const response=await fetch(`/api/v1/players/${encodeURIComponent(governorId)}/${section}`);
+            const body=await response.json();if(!response.ok)throw new Error(body.message||body.error||`Erreur ${response.status}`);
+            if(section==='heroes') renderHeroSupplement(output,body.data||{});
+            else renderStructuredData(output, label, body.data || {});
+          } catch(error) { output.replaceChildren(el('div','map-message',error.message)); }
+        });actions.append(button);
+      });
+      card.append(actions,output);
+      // The hero collection is the most useful detail after the base profile;
+      // load it when opening a player dossier and leave other sections on demand.
+      actions.querySelector('button')?.click();
+    }
+
+    function renderStructuredData(container, title, payload) {
+      container.replaceChildren(el('h3','subsection-title',title));
+      const data=payload && typeof payload==='object' ? payload : {Valeur:payload};
+      const entries=Object.entries(data);
+      const scalar=entries.filter(([,v])=>v===null||['string','number','boolean'].includes(typeof v));
+      const arrays=entries.filter(([,v])=>Array.isArray(v));
+      const objects=entries.filter(([,v])=>v&&typeof v==='object'&&!Array.isArray(v));
+      const summary=el('div','data-summary');
+      scalar.slice(0,12).forEach(([key,value])=>{
+        const chip=el('div','data-chip');
+        chip.append(el('span','',key.replaceAll('_',' ')),el('strong','',value===null?'—':typeof value==='number'?compactNumber(value):String(value)));
+        summary.append(chip);
+      });
+      if(summary.childElementCount)container.append(summary);
+      arrays.forEach(([key,rows])=>{
+        if(!rows.length)return;
+        const section=el('section','profile-table');section.append(el('h3','',`${key.replaceAll('_',' ')} · ${rows.length}`));
+        if(rows.every(v=>v&&typeof v==='object')){
+          const cols=[...new Set(rows.slice(0,12).flatMap(v=>Object.keys(v)))].slice(0,7);
+          const table=document.createElement('table'),thead=document.createElement('thead'),head=document.createElement('tr');
+          cols.forEach(c=>head.append(el('th','',c.replaceAll('_',' '))));thead.append(head);table.append(thead);
+          const tbody=document.createElement('tbody');rows.slice(0,100).forEach(item=>{const tr=document.createElement('tr');cols.forEach(c=>{const v=item[c];tr.append(el('td','',v===undefined||v===null?'—':typeof v==='object'?JSON.stringify(v):String(v)));});tbody.append(tr);});
+          table.append(tbody);section.append(table);
+        } else {
+          const list=el('div','data-list');rows.slice(0,100).forEach((value,i)=>list.append(el('div','data-row',`${i+1}. ${String(value)}`)));section.append(list);
+        }
+        container.append(section);
+      });
+      objects.forEach(([key,value])=>{
+        const details=document.createElement('details');details.className='data-extra';details.append(el('summary','',key.replaceAll('_',' ')));
+        const nested=el('div','data-list');nested.replaceChildren(...Object.entries(value).slice(0,30).map(([k,v])=>{const row=el('div','data-row');row.append(el('span','',k.replaceAll('_',' ')),el('strong','',v===null?'—':typeof v==='object'?JSON.stringify(v):String(v)));return row;}));
+        details.append(nested);container.append(details);
+      });
+      if(!entries.length)container.append(el('div','map-message','Aucune donnée enregistrée pour cette rubrique.'));
+      const raw=document.createElement('details');raw.className='data-extra';raw.append(el('summary','','Voir les données brutes'));raw.append(el('pre','',JSON.stringify(data,null,2)));container.append(raw);
+    }
+
+    function renderHeroSupplement(container,data) {
+      container.replaceChildren(el('h3','subsection-title','Héros & capacités'));
+      const heroes=data.heroes||[];
+      if(heroes.length){
+        const grid=el('div','event-cards');
+        heroes.forEach((hero,index)=>{
+          const card=el('article','event-card');
+          card.append(el('strong','',hero.name||`Héros ${hero.id||index+1}`),el('span','',`Emplacement ${hero.slot??'—'} · Position ${hero.pos??'—'}`),el('span','',`Niveau ${hero.lv??hero.level??'—'} · ${hero.star??hero.stars??'—'} étoiles`));
+          if(hero.exclusive_equip_lv)card.append(el('span','',`Équipement exclusif · niv. ${hero.exclusive_equip_lv}`));
+          if(Array.isArray(hero.equipment)&&hero.equipment.length){const gear=hero.equipment.map(item=>typeof item==='object'?Object.values(item).filter(v=>v!==null&&typeof v!=='object').join(' · '):String(item)).join(' / ');card.append(el('span','',gear));}
+          grid.append(card);
+        });
+        container.append(grid);
+      } else container.append(el('div','map-message','Aucun héros enregistré dans cette fiche.'));
+      const stats=data.stats&&typeof data.stats==='object'?Object.entries(data.stats).map(([name,value])=>({stat:`Stat ${name}`,valeur:value})):[];
+      if(stats.length)container.append(realmPanel('Statistiques de combat',stats));
+      if(data.battle_record&&typeof data.battle_record==='object'){
+        const battle=Object.entries(data.battle_record).map(([name,value])=>({stat:name.replaceAll('_',' '),valeur:value}));
+        container.append(realmPanel('Historique de combat',battle));
+      }
+      if(data.extras) {
+        const extras=document.createElement('details');extras.className='data-extra';extras.append(el('summary','','Éléments complémentaires'));extras.append(el('pre','',JSON.stringify(data.extras,null,2)));container.append(extras);
+      }
+    }
+
+    function recordCard(model, detail = false) {
+      const card = el('article', `record-card${detail && model.type === 'player' ? ' player-dossier' : ''}`);
+      const initials = model.type === 'alliance'
+        ? (model.data.abbr || model.data.alliance?.abbr || model.title).replace(/[\[\]]/g, '').slice(0, 3)
+        : model.type === 'kingdom' ? 'K' : (model.title || 'KS').trim().slice(0, 2).toUpperCase();
+      const avatar = el('div', `record-avatar ${model.type}`, initials);
+      avatar.setAttribute('aria-hidden', 'true');
+      const avatarUrl = model.data.avatar_url || model.data.avatar;
+      if (detail && model.type === 'player' && typeof avatarUrl === 'string' && /^https:\/\//i.test(avatarUrl)) {
+        const image = document.createElement('img'); image.src = avatarUrl; image.alt = ''; image.referrerPolicy = 'no-referrer';
+        avatar.replaceChildren(image);
+      }
+
+      const main = el('div', 'record-main');
+      const kicker = el('div', 'record-kicker', ({ player: 'Gouverneur', alliance: 'Alliance', kingdom: 'Royaume', kingdom_kvk: 'KvK', kingdom_forecast: 'Prévision' })[model.type] || 'Kingshot');
+      main.append(kicker, el('div', 'record-title', model.title), el('div', 'record-subtitle', model.subtitle));
+      if (model.stats?.length) {
+        const metrics = el('div', 'record-stats');
+        model.stats.slice(0, 3).forEach(([label, value]) => {
+          const stat = el('div', 'record-stat');
+          stat.append(el('strong', '', String(value)), el('span', '', label));
+          metrics.append(stat);
+        });
+        main.append(metrics);
+      }
+
+      const aside = el('div', 'record-aside');
+      if (model.fetched_at) {
+        const date = new Date(model.fetched_at);
+        if (!Number.isNaN(date.getTime())) aside.append(el('span', 'record-age', `Mis à jour ${date.toLocaleDateString('fr-FR')}`));
+      }
+      const favorite = el('button', 'record-action', isFavorite(model) ? '★ Enregistré' : '☆ Favori');
+      favorite.type = 'button';
+      favorite.setAttribute('aria-pressed', String(isFavorite(model)));
+      favorite.addEventListener('click', () => toggleFavorite(model));
+      aside.append(favorite);
+      if (detail && model.type === 'player') {
+        const kid = model.data.kingdom?.kid || model.data.kingdom?.id || model.data.kid || model.data.kingdom_id || model.data.kingdom;
+        if (kid && typeof kid !== 'object') {
+          const share=el('button','profile-share','Copier le lien');share.type='button';
+          share.addEventListener('click',async()=>{const url=`${location.origin}/${encodeURIComponent(kid)}/${encodeURIComponent(model.id)}`;try{await navigator.clipboard.writeText(url);share.textContent='Lien copié ✓';}catch{share.textContent=url;}});
+          aside.append(share);
+        }
+      }
+      if (!detail) {
+        const open = el('button', 'record-action', 'Ouvrir ↗');
+        open.type = 'button';
+        open.addEventListener('click', () => openModel(model));
+        aside.append(open);
+      }
+      card.append(avatar, main, aside);
+
+      if (detail) {
+        const data = model.data || {};
+        if (model.type === 'player') {
+          renderPlayerProfile(card, data);
+          renderPlayerSupplements(card, model.id);
+        }
+        const players = data.top_players || data.members || data.roster;
+        const playerList = detailSection(data.top_players ? 'Gouverneurs en tête' : 'Membres', players, {
+          name: (item) => item.name || item.nick_name || item.nickname || `Gouverneur ${item.id || ''}`,
+          value: (item) => compactNumber(item.power || item.total_power || item.rank || '—'),
+        });
+        const allianceList = detailSection('Alliances les plus puissantes', data.alliances, {
+          name: (item) => `${item.abbr ? `[${item.abbr}] ` : ''}${item.name || `Alliance ${item.id || ''}`}`,
+          value: (item) => compactNumber(item.power || item.member_count || '—'),
+        });
+        if (playerList || allianceList) {
+          const grid = el('div', 'detail-grid');
+          if (playerList) grid.append(playerList);
+          if (allianceList) grid.append(allianceList);
+          card.append(grid);
+        }
+        const raw = document.createElement('details');
+        raw.className = 'raw-data';
+        raw.append(el('summary', '', 'Données complètes'));
+        raw.append(el('pre', '', JSON.stringify(data, null, 2)));
+        card.append(raw);
+      }
+      return card;
+    }
+
+    function renderList(container, models, emptyTitle, emptyCopy, detail = false) {
+      container.replaceChildren();
+      if (!models.length) {
+        container.append(emptyCard(emptyTitle, emptyCopy));
+        return;
+      }
+      models.forEach((model) => container.append(recordCard(model, detail)));
+    }
+
+    function renderPersonalPanels() {
+      $('#favoriteCount').textContent = String(state.favorites.length);
+      $('#statFavorites').textContent = String(state.favorites.length);
+      $('#statViewed').textContent = String(state.history.length);
+      $('#statSearches').textContent = String(state.searches.length);
+      const miniRender = (container, models, emptyText) => {
+        container.replaceChildren();
+        if (!models.length) {
+          container.append(el('div', 'panel-empty', emptyText));
+          return;
+        }
+        models.slice(0, 3).forEach((model) => {
+          const item = el('button', 'mini-card');
+          item.type = 'button';
+          const avatar = el('span', 'mini-avatar', model.type === 'kingdom' ? 'K' : model.title.slice(0, 2).toUpperCase());
+          const text = el('span', '');
+          text.append(el('span', 'mini-title', model.title), el('span', 'mini-sub', model.subtitle));
+          item.append(avatar, text, el('span', 'mini-arrow', '↗'));
+          item.addEventListener('click', () => openModel(model));
+          container.append(item);
+        });
+      };
+      miniRender($('#homeRecent'), state.history, 'Vos dernières fiches apparaîtront ici. Ouvrez un royaume ou un profil pour commencer.');
+      miniRender($('#homeFavorites'), state.favorites, 'Appuyez sur ☆ Favori dans une fiche pour la retrouver ici.');
+      renderList($('#favoritesList'), state.favorites, 'Aucun favori pour le moment', 'Ouvrez une fiche et enregistrez-la avec le bouton ☆ Favori.');
+      renderList($('#historyList'), state.history, 'Votre historique est vide', 'Les fiches ouvertes apparaîtront ici automatiquement.');
+      renderSearchHistory();
+      if (activePage === 'explore' && lastResults) renderList($('#results'), lastResults, 'Aucun résultat', 'Essayez un autre nom ou un identifiant.', lastResultsDetail);
+    }
+
+    function renderSearchHistory() {
+      const container = $('#recentSearches');
+      container.replaceChildren();
+      state.searches.forEach((query) => {
+        const button = el('button', 'recent-search', `⌕  ${query}`);
+        button.type = 'button';
+        button.addEventListener('click', () => {
+          $('#search').value = query;
+          showPage('explore');
+          submitSearch();
+        });
+        container.append(button);
+      });
+    }
+
+    function toggleFavorite(model) {
+      const key = modelKey(model);
+      if (isFavorite(model)) state.favorites = state.favorites.filter((item) => modelKey(item) !== key);
+      else state.favorites = [model, ...state.favorites].slice(0, 100);
+      persist();
+    }
+
+    function routeFor(model) {
+      const id = encodeURIComponent(model.id);
+      if (model.type === 'player') {
+        const kid = model.data?.kid || model.data?.kingdom_id;
+        return kid ? `/api/v1/kingdoms/${encodeURIComponent(kid)}/players/${id}?refresh=1` : `/api/v1/players/${id}?refresh=1`;
+      }
+      if (model.type === 'alliance') {
+        const kid = model.data?.kid;
+        return `/api/v1/alliances/${id}${kid ? `?kid=${encodeURIComponent(kid)}` : ''}`;
+      }
+      if (model.type === 'kingdom_kvk') return `/api/v1/kingdoms/${encodeURIComponent(model.data?.kid || id)}?view=kvk`;
+      if (model.type === 'kingdom_forecast') return `/api/v1/kingdoms/${encodeURIComponent(model.data?.kid || id)}?view=forecast`;
+      return `/api/v1/kingdoms/${encodeURIComponent(model.data?.kid || id)}`;
+    }
+
+    function openModel(model) {
+      showPage('explore');
+      const label = model.type === 'player' ? 'Profil du gouverneur' : model.type === 'alliance' ? 'Fiche alliance' : 'Fiche royaume';
+      request(routeFor(model), label, model.type, true);
+    }
+
+    function showPage(page) {
+      activePage = page;
+      $$('.nav-btn').forEach((button) => {
+        if (button.dataset.page === page) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+      $('#exploreView').hidden = page !== 'explore';
+      $('#favoritesView').hidden = page !== 'favorites';
+      $('#historyView').hidden = page !== 'history';
+      $('#compareView').hidden = page !== 'compare';
+      $('#mapView').hidden = page !== 'map';
+      $('#kingdomView').hidden = page !== 'kingdom';
+      $('#transfersView').hidden = page !== 'transfers';
+      $('#syncView').hidden = page !== 'sync';
+      if (page === 'sync') loadSyncStatus();
+      if(page==='kingdom'&&!kingdomDirectoryLoaded) loadKingdomDirectory();
+      if (page === 'explore') {
+        $('#homeDashboard').hidden = Boolean(lastResults);
+        $('#resultArea').hidden = !lastResults;
+      }
+    }
+
+    function showResults(title, models, meta, detail = false) {
+      lastResultsDetail = detail;
+      $('#homeDashboard').hidden = true;
+      $('#resultArea').hidden = false;
+      $('#resultTitle').textContent = title;
+      $('#resultMeta').textContent = meta || '';
+      $('#resultCount').textContent = String(models.length);
+      renderList($('#results'), models, 'Aucun résultat trouvé', 'Un ID exact déclenche une recherche directe. Les recherches par nom portent sur les fiches déjà indexées à partir des royaumes et alliances consultés.', detail);
+      $('#resultArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function mapUrl(refresh = false) {
+      const kid = $('#mapKingdom').value.trim();
+      if (!/^\d+$/.test(kid)) throw new Error('Saisissez un numéro de royaume valide.');
+      const params = new URLSearchParams({ limit: '5000' });
+      const x = $('#mapX').value.trim(), y = $('#mapY').value.trim(), radius = $('#mapRadius').value.trim();
+      if(refresh&&!x&&!y&&!radius) throw new Error('Renseignez X, Y et le rayon pour lancer un scan de zone.');
+      if ([x,y,radius].some(Boolean)) {
+        if (![x,y,radius].every((v) => /^\d+$/.test(v))) throw new Error('Pour scanner une zone, renseignez X, Y et le rayon.');
+        params.set('x', x); params.set('y', y); params.set('r', radius);
+      }
+      if (refresh) params.set('refresh', '1');
+      return `/api/v1/kingdoms/${encodeURIComponent(kid)}/map?${params}`;
+    }
+
+    async function loadMap(refresh = false) {
+      const canvas = $('#mapCanvas');
+      canvas.replaceChildren(el('div', 'map-message', refresh ? 'Scan en cours…' : 'Chargement des données…'));
+      $('#mapStatus').textContent = `Royaume K${$('#mapKingdom').value.trim()} · chargement`;
+      try {
+        const response = await fetch(mapUrl(refresh));
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.message || body.error || `Erreur ${response.status}`);
+        const data = body.data || {};
+        const entities = data.entities || data.items || data.map || [];
+        if (!Array.isArray(entities) || !entities.length) {
+          canvas.replaceChildren(el('div', 'map-message', 'Aucune entité disponible pour ce royaume ou cette zone.'));
+        } else {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '0 0 1200 1200');
+          svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', `Carte du royaume ${data.kid || $('#mapKingdom').value}`);
+          for (let i=0;i<=1200;i+=100) {
+            for (const [x1,y1,x2,y2] of [[i,0,i,1200],[0,i,1200,i]]) {
+              const line = document.createElementNS(svg.namespaceURI,'line');
+              line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);line.setAttribute('class','map-gridline');svg.append(line);
+            }
+          }
+          const edge = document.createElementNS(svg.namespaceURI,'rect'); edge.setAttribute('x','1');edge.setAttribute('y','1');edge.setAttribute('width','1198');edge.setAttribute('height','1198');edge.setAttribute('fill','none');edge.setAttribute('stroke','#91a77d');edge.setAttribute('stroke-opacity','.45');svg.append(edge);
+          entities.forEach((entity,index) => {
+            const x=Number(entity.x), y=Number(entity.y); if (!Number.isFinite(x)||!Number.isFinite(y)) return;
+            const mark=document.createElementNS(svg.namespaceURI,'circle');
+            mark.setAttribute('cx',String(Math.max(0,Math.min(1200,x))));mark.setAttribute('cy',String(1200-Math.max(0,Math.min(1200,y))));
+            mark.setAttribute('data-map-index',String(index));
+            mark.setAttribute('r',entity.type==='city'?'4.5':'7');
+            const type=String(entity.type||'').toLowerCase();mark.setAttribute('class',`map-entity ${type==='city'?'city':type==='camp'?'camp':'structure'}`);
+            const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=`${entity.type||'Structure'} · ${entity.alliance_id ? `Alliance ${entity.alliance_id} · ` : ''}X:${x} Y:${y}`;mark.append(title);svg.append(mark);
+          });
+          canvas.replaceChildren(svg);
+        }
+        activeMapEntities=entities;renderMapEntityList();
+        const when=data.observed_at || data.last_attempt_at || body.fetched_at;
+        $('#mapStatus').textContent = `K${data.kid || $('#mapKingdom').value} · ${entities.length} objets${data.truncated?' · extrait partiel':''}${when ? ` · relevé ${new Date(when).toLocaleString('fr-FR')}` : ''}${data.stale ? ' · données anciennes' : ''}`;
+      } catch (error) {
+        canvas.replaceChildren(el('div','map-message',error.message));
+        $('#mapStatus').textContent='Carte indisponible';
+      }
+    }
+
+    function renderMapEntityList() {
+      const list=$('#mapEntityList'),query=$('#mapEntitySearch').value.trim().toLowerCase();list.replaceChildren();
+      const found=activeMapEntities.map((entity,index)=>({entity,index})).filter(({entity})=>`${entity.type||''} ${entity.alliance_id||''} ${entity.x||''} ${entity.y||''}`.toLowerCase().includes(query));
+      found.slice(0,120).forEach(({entity,index})=>{
+        const button=el('button','map-entity-item',`${entity.type||'Structure'}${entity.alliance_id?` · Alliance ${entity.alliance_id}`:''} · X${entity.x} Y${entity.y}`);button.type='button';
+        button.addEventListener('click',()=>{
+          $$('#mapCanvas [data-map-index]').forEach(node=>{node.setAttribute('r',node.dataset.mapIndex===String(index)?'12':node.classList.contains('city')?'4.5':'7');node.setAttribute('stroke',node.dataset.mapIndex===String(index)?'#fff59c':'#f0f7df');});
+          $('#mapStatus').textContent=`${entity.type||'Structure'}${entity.alliance_id?` · Alliance ${entity.alliance_id}`:''} · X:${entity.x} Y:${entity.y}`;
+        });list.append(button);
+      });
+      if(!found.length&&activeMapEntities.length)list.append(el('div','map-message','Aucune entité ne correspond à ce filtre.'));
+    }
+
+    async function loadKingdomSection(section,boardType=3) {
+      const kid=$('#kingdomId').value.trim();
+      if (!/^\d+$/.test(kid)) return;
+      const routes={overview:`/api/v1/kingdoms/${kid}`,leaderboard:`/api/v1/kingdoms/${kid}/leaderboard?type=${boardType}`,calendar:`/api/v1/kingdoms/${kid}/calendar`,events:`/api/v1/kingdoms/${kid}/events`,kvk:`/api/v1/kingdoms/${kid}?view=kvk`,prep:`/api/v1/kingdoms/${kid}/prep`,forecast:`/api/v1/kingdoms/${kid}?view=forecast`,tyrant:`/api/v1/kingdoms/${kid}/tyrant`};
+      const output=$('#kingdomOutput');output.replaceChildren(el('div','map-message','Chargement des données du royaume…'));
+      try {
+        const response=await fetch(routes[section]);const body=await response.json();
+        if(!response.ok) throw new Error(body.message||body.error||`Erreur ${response.status}`);
+        const data=body.data||{};
+        renderKingdomSection(output,kid,section,data,body);
+      } catch(error) { output.replaceChildren(emptyCard('Données indisponibles',error.message)); }
+    }
+
+    async function loadKingdomDirectory() {
+      const status=$('#directoryStatus');status.textContent='Chargement des groupes de transfert…';
+      try {
+        const response=await fetch('/api/v1/kingdoms/index');const body=await response.json();
+        if(!response.ok)throw new Error(body.message||body.error||`Erreur ${response.status}`);
+        const sourceGroups=body.data?.groups||[];kingdomDirectory=[];
+        sourceGroups.forEach(group=>{
+          const min=Number(group.min_kingdom),max=Number(group.max_kingdom);
+          if(!Number.isInteger(min)||!Number.isInteger(max)||min<1||max<min||max-min>5000)return;
+          for(let kid=min;kid<=max;kid++)kingdomDirectory.push({kid,group:group.group,label:group.label||`Groupe ${group.group}`});
+        });
+        kingdomDirectoryLoaded=true;directoryVisible=120;
+        const select=$('#directoryGroup');select.replaceChildren(new Option('Tous les groupes','all'));
+        sourceGroups.forEach(group=>{const option=new Option(`${group.label||`Groupe ${group.group}`} · K${group.min_kingdom}–${group.max_kingdom}`,String(group.group));select.append(option);});
+        const capturedValue=body.data?.captured_at;const capturedDate=capturedValue?new Date(typeof capturedValue==='number'?capturedValue*1000:capturedValue):null;const captured=capturedDate&&!Number.isNaN(capturedDate.getTime())?capturedDate.toLocaleDateString('fr-FR'):'';
+        status.textContent=`${kingdomDirectory.length.toLocaleString('fr-FR')} numéros dans les groupes de transfert${captured?` · relevé ${captured}`:''}`;
+        renderKingdomDirectory();
+      } catch(error) { status.textContent=`Impossible de charger l’index : ${error.message}`; }
+    }
+
+    function renderKingdomDirectory() {
+      const query=$('#directorySearch').value.trim(),group=$('#directoryGroup').value;
+      const found=kingdomDirectory.filter(item=>(group==='all'||String(item.group)===group)&&(!query||String(item.kid).includes(query)));
+      const grid=$('#kingdomDirectoryGrid');grid.replaceChildren();
+      found.slice(0,directoryVisible).forEach(item=>{
+        const button=el('button','kingdom-id',`K${item.kid}`);button.type='button';button.title=item.label;
+        button.addEventListener('click',()=>{ $('#kingdomId').value=String(item.kid);history.replaceState(null,'',`/kingdom/${item.kid}`);$('#kingdomTools').hidden=false;loadKingdomSection('overview');$('#kingdomForm').scrollIntoView({behavior:'smooth',block:'center'}); });
+        grid.append(button);
+      });
+      $('#directoryCount').textContent=found.length?`Affichés ${Math.min(found.length,directoryVisible)} sur ${found.length}`:'Aucun royaume dans ce filtre';
+      $('#directoryMore').hidden=found.length<=directoryVisible;
+    }
+
+    function realmPanel(title, rows, className='',onSelect=null) {
+      const panel=el('section',`realm-panel${className?' '+className:''}`);panel.append(el('h3','',title));
+      if(Array.isArray(rows)&&rows.length){
+        const table=document.createElement('table');table.className='realm-table';
+        const cols=[...new Set(rows.slice(0,12).flatMap(row=>Object.keys(row)))].filter(k=>!['uid','fetched_at','kingdom_id','_player_id','_alliance_id','_avatar_url'].includes(k)).slice(0,5);
+        const hasAvatars=rows.some(row=>row._avatar_url||row.avatar_url);
+        const thead=document.createElement('thead'),header=document.createElement('tr');if(hasAvatars)header.append(el('th','',''));cols.forEach(c=>header.append(el('th','',c.replaceAll('_',' '))));thead.append(header);table.append(thead);
+        const tbody=document.createElement('tbody');rows.slice(0,10).forEach(row=>{const tr=document.createElement('tr');if(hasAvatars){const td=document.createElement('td'),badge=el('span','list-avatar',(row.name||row.gouverneur||'K').trim().slice(0,2).toUpperCase()),src=row._avatar_url||row.avatar_url;if(src&&/^https:\/\//i.test(src)){const img=document.createElement('img');img.src=src;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';badge.replaceChildren(img);}td.append(badge);tr.append(td);}cols.forEach(c=>{let v=row[c];if(typeof v==='number'&&/power|score|total/i.test(c))v=compactNumber(v);tr.append(el('td','',v===undefined||v===null?'—':typeof v==='object'?JSON.stringify(v):String(v)));});if(onSelect){tr.classList.add('interactive-row');tr.tabIndex=0;tr.addEventListener('click',()=>onSelect(row));tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(row);}});}tbody.append(tr);});table.append(tbody);panel.append(table);
+      } else panel.append(el('div','map-message','Aucune donnée disponible pour le moment.'));
+      return panel;
+    }
+
+    function renderKingdomSection(output,kid,section,data,body) {
+      const root=el('div','realm-dashboard');
+      const title=section==='overview'?'Profil du royaume':section==='leaderboard'?(data.label||'Classement du royaume'):section==='calendar'?'Calendrier du royaume':section==='events'?'Événements récents':section==='kvk'?'Historique KvK':section==='prep'?'Préparation KvK':section==='forecast'?'Prévision KvK':'Flamedragon Tyrant';
+      const banner=el('header','realm-banner');const heading=el('div','');heading.append(el('div','realm-kicker',title),el('h3','',`Royaume ${kid}`));
+      const subtitle=section==='overview'?`${compactNumber(data.tracked_players||0)} gouverneurs indexés · ${data.alliances?.length||0} alliances recensées`:section==='kvk'?`${data.record?.engagements||0} confrontations enregistrées`:body.fetched_at?`Données actualisées ${new Date(body.fetched_at).toLocaleString('fr-FR')}`:'Données communautaires';
+      heading.append(el('p','',subtitle));banner.append(heading);if(section==='overview'&&data.grade)banner.append(el('div','realm-grade',data.grade));root.append(banner);
+      const grid=el('div','realm-grid');
+      if(section==='overview'){
+        const powerStat=(data.stats||[]).find(s=>/power/i.test(s.key||''));
+        const metrics=[['Joueurs indexés',compactNumber(data.tracked_players||0)],['Alliances',compactNumber(data.alliances?.length||0)],['Indice du royaume',data.grade_score??'—'],['Puissance de tête',compactNumber(data.top_players?.[0]?.power||powerStat?.top||0)]];
+        const metricRow=el('div','realm-metrics');metrics.forEach(([label,value])=>{const tile=el('div','realm-metric');tile.append(el('span','',label),el('strong','',String(value)));metricRow.append(tile);});root.append(metricRow);
+        const playerRows=(data.top_players||[]).map((p,i)=>({rang:i+1,gouverneur:p.name||p.id,alliance:p.alliance_abbr||'—',hotel_de_ville:p.town_hall_level||'—',puissance:p.power||0,_player_id:p.id||p.governor_id,_name:p.name,_avatar_url:p.avatar_url}));
+        const allianceRows=(data.alliances||[]).slice(0,10).map((a,i)=>({rang:i+1,alliance:a.abbr||a.name||a.id,membres:a.member_count||'—',puissance:a.power||0,_alliance_id:a.id||a.aid,_name:a.name,_abbr:a.abbr}));
+        grid.append(realmPanel('Gouverneurs les plus puissants',playerRows,'',(row)=>openModel(makeModel('player',row._player_id,{id:row._player_id,name:row._name,kid:Number(kid),kingdom:Number(kid),alliance_abbr:row.alliance},''))),realmPanel('Alliances en tête',allianceRows,'',(row)=>openModel(makeModel('alliance',row._alliance_id,{id:row._alliance_id,kid:Number(kid),name:row._name,abbr:row._abbr},''))));
+        const statRows=(data.stats||[]).map(s=>({classement:s.label||s.key, rang:s.rank?`#${s.rank}`:'—', total:s.total??s.top??'—'}));
+        if(statRows.length)grid.append(realmPanel('Indicateurs du royaume',statRows,'wide'));
+      } else if(section==='leaderboard'){
+        const rows=(data.entries||[]).map((p)=>({rang:p.rank,gouverneur:p.name||p.player_id,alliance:p.alliance||'—',puissance:p.power||p.score||0,_player_id:p.player_id,_name:p.name,_avatar_url:p.avatar_url}));grid.append(realmPanel(data.label||'Classement',rows,'wide',(row)=>openModel(makeModel('player',row._player_id,{id:row._player_id,name:row._name,kid:Number(kid),kingdom:Number(kid)},''))));
+      } else if(section==='calendar'){
+        const now=Date.now()/1000;const items=(data.activities||[]).slice().sort((a,b)=>(a.begin_ts||0)-(b.begin_ts||0));
+        const cards=el('div','event-cards');items.forEach(item=>{const c=el('article','event-card');c.append(el('strong','',item.name||'Événement'),el('span','',`${item.begin_ts?new Date(item.begin_ts*1000).toLocaleString('fr-FR'):'Date inconnue'}${item.end_ts?` · fin ${new Date(item.end_ts*1000).toLocaleString('fr-FR')}`:''}`),el('span','',item.board?'Classement associé':'Calendrier'));cards.append(c);});
+        if(!items.length)cards.append(el('div','map-message',`Pas d’activité à afficher${now?' actuellement.':'.'}`));const panel=el('section','realm-panel wide');panel.append(el('h3','',`${items.length} activités recensées`),cards);grid.append(panel);
+      } else if(section==='events'){
+        const cards=el('div','event-cards');(data.events||[]).forEach(item=>{const c=el('article','event-card');c.append(el('strong','',item.name||'Événement'),el('span','',item.status||''),el('span','',item.board?.count?`${item.board.count} scores capturés`:'Aucun classement associé'));cards.append(c);});
+        const panel=el('section','realm-panel wide');panel.append(el('h3','',`Événements · ${cards.childElementCount}`),cards);grid.append(panel);
+      } else if(section==='kvk'){
+        const r=data.record||{};const metrics=[['Préparations gagnées',r.prep_wins||0],['Batailles gagnées',r.battle_wins||0],['Châteaux pris',r.castles_taken||0],['Adversaires',r.opponents||0]];const row=el('div','realm-metrics');metrics.forEach(([l,v])=>{const x=el('div','realm-metric');x.append(el('span','',l),el('strong','',String(v)));row.append(x);});root.append(row);
+        const matches=(data.matches||[]).map(m=>({date:m.date?new Date(m.date).toLocaleDateString('fr-FR'):'—',adversaire:`K${m.opponent_kingdom_id||'—'}`,préparation:m.prep_winner?`K${m.prep_winner}`:'—',bataille:m.battle_winner?`K${m.battle_winner}`:'—',résultat:m.outcome||'—'}));grid.append(realmPanel('Dernières confrontations',matches,'wide'));
+      } else if(section==='prep'){
+        const panel=el('section','realm-panel wide');renderStructuredData(panel,'Résultats de préparation KvK',data);grid.append(panel);
+      } else if(section==='forecast'){
+        const s=data.self||{};const metrics=[['Saison',data.season||'—'],['Rang mystique',s.mystic_rank?`#${s.mystic_rank}`:'—'],['Jours avant tirage',data.days_until_draw??'—'],['Chance de bye',data.bye_chance!==undefined?`${Math.round(data.bye_chance*100)} %`:'—']];const row=el('div','realm-metrics');metrics.forEach(([l,v])=>{const x=el('div','realm-metric');x.append(el('span','',l),el('strong','',String(v)));row.append(x);});root.append(row);
+        const candidates=(data.candidates||[]).slice(0,10).map((c,i)=>({rang:i+1,royaume:`K${c.kid}`,probabilité:`${Math.round((c.likelihood||0)*1000)/10} %`,puissance_relative:c.muscle_ratio??'—',chance_bataille:`${Math.round((c.battle_expected||0)*100)} %`}));grid.append(realmPanel('Adversaires possibles',candidates,'wide'));
+      } else {
+        const groups=Object.entries(data).filter(([,v])=>Array.isArray(v)).map(([k,v])=>realmPanel(k.replaceAll('_',' '),v));
+        if(groups.length)groups.forEach(p=>grid.append(p));else {const panel=el('section','realm-panel wide');renderStructuredData(panel,'Flamedragon Tyrant',data);grid.append(panel);}
+      }
+      root.append(grid);
+      const raw=document.createElement('details');raw.className='data-extra';raw.append(el('summary','','Données techniques'));raw.append(el('pre','',JSON.stringify(data,null,2)));root.append(raw);
+      output.replaceChildren(root);
+    }
+
+    async function request(url, title, mode = 'search', detail = false) {
+      showPage('explore');
+      const sequence = ++requestSequence;
+      $('#homeDashboard').hidden = true;
+      $('#resultArea').hidden = false;
+      $('#resultTitle').textContent = title;
+      $('#resultMeta').textContent = 'Connexion aux données…';
+      $('#resultCount').textContent = '·';
+      const loading = el('div', 'empty');
+      loading.append(el('div', 'spinner'), el('div', 'empty-title', 'On prépare votre recherche'), el('div', 'empty-copy', 'Les données du royaume sont en cours de récupération.'));
+      $('#results').replaceChildren(loading);
+      try {
+        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.message || body.error || `Erreur ${response.status}`);
+        if (sequence !== requestSequence) return;
+        if (mode === 'search') {
+          const models = (body.results || []).map((item) => makeModel(item.type, item.id, item.data, item.fetched_at));
+          lastResults = models;
+          const query = $('#search').value.trim();
+          state.searches = [query, ...state.searches.filter((item) => item.toLowerCase() !== query.toLowerCase())].slice(0, 8);
+          persist();
+          showResults(`Résultats pour « ${query} »`, models, `${body.count} fiche${body.count === 1 ? '' : 's'} · classement par pertinence`);
+        } else {
+          const requestedId = decodeURIComponent(new URL(url, location.origin).pathname.split('/').pop());
+          const type = mode === 'players' ? 'player' : mode === 'alliances' ? 'alliance' : mode === 'kingdoms' ? 'kingdom' : mode;
+          const model = makeModel(type, requestedId, body.data, body.fetched_at);
+          model.source = body.source;
+          saveHistory(model);
+          lastResults = [model];
+          const stamp = body.fetched_at ? new Date(body.fetched_at).toLocaleString('fr-FR') : '';
+          showResults(title, lastResults, `${body.source === 'local-cache' ? 'En cache' : 'Source actualisée'}${stamp ? ` · ${stamp}` : ''}`, detail);
+        }
+      } catch (error) {
+        if (sequence !== requestSequence) return;
+        lastResults = null;
+        lastResultsDetail = false;
+        const message = el('div', 'empty error');
+        message.append(el('div', 'empty-title', 'La recherche n’a pas abouti'), el('div', 'empty-copy', error.message || 'Impossible de récupérer les données. Réessaie dans un instant.'));
+        $('#results').replaceChildren(message);
+        $('#resultMeta').textContent = 'Erreur de connexion';
+        $('#resultCount').textContent = '!';
+      }
+    }
+
+    function submitSearch() {
+      const value = $('#search').value.trim();
+      if (value.length < 2) return $('#search').focus();
+      if (/^\d{5,16}$/.test(value)) {
+        closeSuggestions();
+        const model = makeModel('player', value, { id: value }, null);
+        openModel(model);
+        return;
+      }
+      const selectedType = $('.chip[aria-pressed="true"]')?.dataset.filter || 'all';
+      const params = new URLSearchParams({ q: value, type: selectedType, limit: '30' });
+      request(`/api/v1/search?${params}`, 'Résultats', 'search');
+    }
+
+    async function loadSyncStatus() {
+      const summary = $('#syncSummary');
+      try {
+        const response = await fetch('/api/v1/sync/status', { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        $('#syncKingdoms').textContent = Number(data.kingdoms || 0).toLocaleString('fr-FR');
+        $('#syncPlayers').textContent = Number(data.players || 0).toLocaleString('fr-FR');
+        $('#syncCompleted').textContent = `${Number(data.completed || 0).toLocaleString('fr-FR')} / ${Number(data.total || 0).toLocaleString('fr-FR')}`;
+        $('#syncDone').textContent = Number(data.synced_today || 0).toLocaleString('fr-FR');
+        $('#syncCalls').textContent = `${Number(data.upstream_calls_today || 0).toLocaleString('fr-FR')} / ${Number(data.daily_budget || 0).toLocaleString('fr-FR')}`;
+        const pct = data.daily_budget ? Math.min(100, 100 * data.upstream_calls_today / data.daily_budget) : 0;
+        $('#syncBudgetBar').style.width = `${pct}%`;
+        $('#syncBudgetLabel').textContent = `${Math.round(pct)} % · ${Number(data.queued || 0).toLocaleString('fr-FR')} fiches en attente`;
+        const next = data.next_due_at ? new Date(data.next_due_at).toLocaleString('fr-FR') : 'aucune tâche planifiée';
+        summary.textContent = data.enabled
+          ? `Synchronisation active · ${Number(data.running || 0).toLocaleString('fr-FR')} tâche(s) en cours · prochaine échéance : ${next}. Chaque fiche connue revient dans la file avec une cible de 24 h.`
+          : 'Synchronisation automatique désactivée sur le serveur.';
+        const errors = $('#syncErrors');
+        errors.replaceChildren();
+        (data.recent_errors || []).forEach((item) => {
+          const row = el('div', 'sync-error', `${item.entity_type} ${item.entity_key} · ${item.last_error}`);
+          errors.append(row);
+        });
+        if (!data.recent_errors?.length) errors.append(el('div', 'directory-meta', 'Aucune erreur récente.'));
+      } catch (error) {
+        summary.textContent = `État de synchronisation indisponible : ${error.message}`;
+      }
+    }
+
+
+    function closeSuggestions() {
+      const box = $('#suggestions');
+      box.hidden = true;
+      $('#search').setAttribute('aria-expanded', 'false');
+      suggestionIndex = -1;
+    }
+
+    function suggestionLabel(item) {
+      const model = makeModel(item.type, item.id, item.data, item.fetched_at);
+      const mark = el('span', `suggestion-mark ${item.type}`, item.type === 'kingdom' ? 'K' : item.type === 'alliance' ? (item.data.abbr || '⚑') : model.title.slice(0, 2).toUpperCase());
+      const text = el('span', '');
+      text.append(el('span', 'suggestion-title', model.title), el('span', 'suggestion-subtitle', model.subtitle || `ID ${item.id}`));
+      const kind = el('span', 'suggestion-kind', item.type === 'player' ? 'Gouverneur' : item.type === 'alliance' ? 'Alliance' : 'Royaume');
+      const button = el('button', 'suggestion-option');
+      button.type = 'button'; button.setAttribute('role', 'option'); button.append(mark, text, kind);
+      button.addEventListener('click', () => { closeSuggestions(); openModel(model); });
+      return button;
+    }
+
+    async function updateSuggestions() {
+      const query = $('#search').value.trim();
+      const box = $('#suggestions');
+      const filter = $('.chip[aria-pressed="true"]')?.dataset.filter || 'all';
+      if (query.length < 2) { closeSuggestions(); return; }
+      if (/^\d{5,16}$/.test(query)) {
+        suggestionItems = [];
+        box.replaceChildren();
+        const heading = el('div', 'suggestion-heading'); heading.append(el('span', '', 'ID détecté'), el('span', '', 'Recherche directe'));
+        box.append(heading, el('div', 'suggestion-empty', 'Appuyez sur Entrée pour interroger directement la source avec cet ID.'));
+        box.hidden = false; $('#search').setAttribute('aria-expanded', 'true'); return;
+      }
+      try {
+        const params = new URLSearchParams({ q: query, type: filter, limit: '6' });
+        const response = await fetch(`/api/v1/search?${params}`, { headers: { Accept: 'application/json' } });
+        const body = await response.json();
+        if ($('#search').value.trim() !== query) return;
+        suggestionItems = body.results || [];
+        box.replaceChildren();
+        const heading = el('div', 'suggestion-heading');
+        heading.append(el('span', '','Suggestions'), el('span', '', `${suggestionItems.length} fiche${suggestionItems.length === 1 ? '' : 's'} indexée${suggestionItems.length === 1 ? '' : 's'}`));
+        box.append(heading);
+        if (suggestionItems.length) {
+          const list = el('div', 'suggestion-list');
+          suggestionItems.forEach((item) => list.append(suggestionLabel(item)));
+          box.append(list);
+        } else {
+          box.append(el('div', 'suggestion-empty', /^\d{5,16}$/.test(query) ? 'Entrée pour interroger directement la source avec cet ID.' : 'Aucune fiche correspondante dans l’index. Ouvrez un royaume ou une alliance pour enrichir les données recherchables.'));
+        }
+        box.append(el('div', 'suggestion-footer', '↑ ↓ pour choisir · Entrée pour rechercher · Échap pour fermer'));
+        box.hidden = false;
+        $('#search').setAttribute('aria-expanded', 'true');
+      } catch { closeSuggestions(); }
+    }
+
+    function moveSuggestion(delta) {
+      const options = $$('.suggestion-option', $('#suggestions'));
+      if (!options.length) return false;
+      suggestionIndex = (suggestionIndex + delta + options.length) % options.length;
+      options.forEach((option, index) => option.setAttribute('aria-selected', String(index === suggestionIndex)));
+      options[suggestionIndex].scrollIntoView({ block: 'nearest' });
+      return true;
+    }
+
+    function compareMetric(profile, keys) {
+      const player = profile?.player || profile?.governor || profile || {};
+      return firstValue([player, profile], keys);
+    }
+
+    function renderCompareProfile(container, body, id) {
+      const profile = body.data || {};
+      const player = profile.player || profile.governor || profile;
+      const model = makeModel('player', id, profile, body.fetched_at);
+      const card = el('article', 'compare-card');
+      card.append(el('h3', '', model.title), el('p', '', `${model.subtitle} · ID ${id}`));
+      const stats = [
+        ['Puissance', compareMetric(profile, ['power', 'total_power', 'governor_power'])],
+        ['Éliminations', compareMetric(profile, ['kills', 'total_kills'])],
+        ['Hôtel de ville', compareMetric(profile, ['town_hall_level', 'town_center_level', 'level'])],
+        ['Royaume', compareMetric(profile, ['kid', 'kingdom_id', 'kingdom'])],
+        ['Alliance', compareMetric(profile, ['alliance_abbr', 'abbr', 'alliance_name'])],
+      ];
+      stats.forEach(([label, value]) => {
+        const row = el('div', 'compare-metric');
+        row.append(el('span', '', label), el('strong', '', value === undefined ? '—' : ['Puissance', 'Éliminations'].includes(label) ? compactNumber(value) : String(value)));
+        card.append(row);
+      });
+      const link = el('button', 'text-button', 'Ouvrir la fiche complète ↗');
+      link.type = 'button'; link.addEventListener('click', () => openModel(model));
+      card.append(link); container.append(card);
+    }
+
+    async function compareGovernors(a, b) {
+      const container = $('#compareResults');
+      container.replaceChildren();
+      const loading = el('div', 'empty'); loading.append(el('div', 'spinner'), el('div', 'empty-title', 'Récupération des profils…'));
+      container.append(loading);
+      try {
+        const responses = await Promise.all([a, b].map((id) => fetch(`/api/v1/players/${encodeURIComponent(id)}`).then(async (response) => {
+          const body = await response.json(); if (!response.ok) throw new Error(body.message || body.error || `Erreur ${response.status}`); return { id, ...body };
+        })));
+        container.replaceChildren(); responses.forEach((body) => renderCompareProfile(container, body, body.id));
+      } catch (error) {
+        container.replaceChildren(emptyCard('Comparaison indisponible', error.message || 'Impossible de récupérer les deux profils.'));
+      }
+    }
+
+    $('#searchForm').addEventListener('submit', (event) => { event.preventDefault(); closeSuggestions(); submitSearch(); });
+    $('#refreshSync').addEventListener('click', loadSyncStatus);
+    $('#search').addEventListener('input', () => { clearTimeout(suggestionTimer); suggestionTimer = setTimeout(updateSuggestions, 250); });
+    $('#search').addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' && !$('#suggestions').hidden) { event.preventDefault(); moveSuggestion(1); }
+      else if (event.key === 'ArrowUp' && !$('#suggestions').hidden) { event.preventDefault(); moveSuggestion(-1); }
+      else if (event.key === 'Escape') closeSuggestions();
+      else if (event.key === 'Enter' && suggestionIndex >= 0 && suggestionItems[suggestionIndex]) { event.preventDefault(); closeSuggestions(); openModel(makeModel(suggestionItems[suggestionIndex].type, suggestionItems[suggestionIndex].id, suggestionItems[suggestionIndex].data, suggestionItems[suggestionIndex].fetched_at)); }
+    });
+    document.addEventListener('click', (event) => { if (!$('#searchWrap').contains(event.target)) closeSuggestions(); });
+    $('#compareForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const a = $('#compareA').value.trim(), b = $('#compareB').value.trim();
+      if (!/^\d+$/.test(a) || !/^\d+$/.test(b)) return;
+      compareGovernors(a, b);
+    });
+    $$('.lookup').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const id = form.elements.id.value.trim();
+        if (!/^\d+$/.test(id)) return form.elements.id.focus();
+        const kind = form.dataset.kind;
+        const title = kind === 'players' ? `Gouverneur ${id}` : kind === 'kingdoms' ? `Royaume K${id}` : `Alliance ${id}`;
+        const kid = form.elements.kid?.value.trim();
+        if (kind === 'players' && kid && !/^\d+$/.test(kid)) return form.elements.kid.focus();
+        if (kind === 'players' && kid) {
+          history.replaceState(null, '', `/${encodeURIComponent(kid)}/${encodeURIComponent(id)}`);
+          request(`/api/v1/kingdoms/${encodeURIComponent(kid)}/players/${encodeURIComponent(id)}?refresh=1`, `${title} · Royaume ${kid}`, kind, true);
+        } else request(`/api/v1/${kind}/${encodeURIComponent(id)}${kind === 'players' ? '?refresh=1' : ''}`, title, kind, true);
+      });
+    });
+    $$('.chip').forEach((button) => button.addEventListener('click', () => {
+      $$('.chip').forEach((chip) => chip.setAttribute('aria-pressed', String(chip === button)));
+      if ($('#search').value.trim().length >= 2) { submitSearch(); updateSuggestions(); }
+    }));
+    $$('.nav-btn').forEach((button) => button.addEventListener('click', () => showPage(button.dataset.page)));
+    $('#mapForm').addEventListener('submit', (event) => { event.preventDefault(); loadMap(false); });
+    $('#refreshMap').addEventListener('click', () => loadMap(true));
+    $('#mapEntitySearch').addEventListener('input',renderMapEntityList);
+    $('#kingdomForm').addEventListener('submit',(event)=>{event.preventDefault();const kid=$('#kingdomId').value.trim();if(!/^\d+$/.test(kid))return;history.replaceState(null,'',`/kingdom/${encodeURIComponent(kid)}`);$('#kingdomTools').hidden=false;loadKingdomSection('overview');});
+    $$('[data-kingdom-section]').forEach((button)=>button.addEventListener('click',()=>loadKingdomSection(button.dataset.kingdomSection)));
+    $$('[data-kingdom-board]').forEach((button)=>button.addEventListener('click',()=>loadKingdomSection('leaderboard',Number(button.dataset.kingdomBoard))));
+    $('#loadDirectory').addEventListener('click',loadKingdomDirectory);
+    $('#directorySearch').addEventListener('input',()=>{directoryVisible=120;renderKingdomDirectory();});
+    $('#directoryGroup').addEventListener('change',()=>{directoryVisible=120;renderKingdomDirectory();});
+    $('#directoryMore').addEventListener('click',()=>{directoryVisible+=120;renderKingdomDirectory();});
+    $('#loadTransfers').addEventListener('click',async()=>{
+      const output=$('#transferOutput');output.replaceChildren(el('div','map-message','Chargement des groupes de transfert…'));
+      try { const response=await fetch('/api/v1/transfer/groups');const body=await response.json();if(!response.ok)throw new Error(body.message||body.error||`Erreur ${response.status}`);renderStructuredData(output,'Transferts en cours',body.data||{}); }
+      catch(error) { output.replaceChildren(emptyCard('Transferts indisponibles',error.message)); }
+    });
+    $$('[data-open-page]').forEach((button) => button.addEventListener('click', () => showPage(button.dataset.openPage)));
+    const sharedPlayer = window.location.pathname.match(/^\/(\d+)\/(\d+)\/?$/);
+    if (sharedPlayer) request(`/api/v1/kingdoms/${sharedPlayer[1]}/players/${sharedPlayer[2]}`, `Gouverneur ${sharedPlayer[2]} · Royaume ${sharedPlayer[1]}`, 'player', true);
+    $('#clearFavorites').addEventListener('click', () => { state.favorites = []; persist(); });
+    $('#clearHistory').addEventListener('click', () => { state.history = []; state.searches = []; persist(); });
+
+    renderPersonalPanels();
+    showPage('explore');
+    const sharedKingdom=window.location.pathname.match(/^\/kingdom\/(\d+)\/?$/);
+    if(sharedKingdom){$('#kingdomId').value=sharedKingdom[1];$('#kingdomTools').hidden=false;showPage('kingdom');loadKingdomSection('overview');}
+  </script>
+</body>
+</html>

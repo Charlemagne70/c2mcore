@@ -1,0 +1,18 @@
+services:
+  c2mcore:
+    build: .
+    container_name: c2mcore
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: "8000"
+      BIND: 0.0.0.0
+      C2MCORE_DB: /app/data/data.sqlite3
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - c2mcore-data:/app/data
+
+volumes:
+  c2mcore-data:

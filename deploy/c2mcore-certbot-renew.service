@@ -1,0 +1,6 @@
+[Unit]
+Description=Renew C2MCore short-lived IPv4 TLS certificate
+
+[Service]
+Type=oneshot
+ExecStart=/opt/certbot/bin/certbot renew --quiet

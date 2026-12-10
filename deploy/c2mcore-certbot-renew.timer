@@ -1,0 +1,10 @@
+[Unit]
+Description=Check C2MCore TLS certificate renewal every six hours
+
+[Timer]
+OnCalendar=*-*-* 00/6:00:00
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target
