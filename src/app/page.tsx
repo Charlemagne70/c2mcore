@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { Crest } from "@/components/crest";
+import { Glyph } from "@/components/glyphs";
 import { Avatar } from "@/components/icons";
 import { Milestones } from "@/components/milestones";
 import { Card, Empty, KingdomBadge, PlayerCell, StatTile, td, th, trow } from "@/components/ui";
@@ -23,24 +25,63 @@ export default async function Home() {
 
   return (
     <div className="space-y-8">
-      <section className="rounded-3xl border border-line bg-gradient-to-br from-elev to-bg p-8 md:p-12">
-        <div className="text-xs font-semibold uppercase tracking-[0.25em] text-gold">Kingshot · stats &amp; renseignement</div>
-        <h1 className="mt-3 max-w-2xl font-[family-name:var(--font-display)] text-4xl font-bold leading-tight md:text-5xl">
-          {SITE.tagline}
-        </h1>
-        <p className="mt-3 max-w-xl text-dim">
-          Gouverneurs, équipement, héros, alliances, transferts et prédictions KvK — tout au même endroit.
-        </p>
-        <div className="mt-6 max-w-2xl">
-          <SearchBox big />
+      <section className="panel relative overflow-hidden px-6 py-10 md:px-12 md:py-14">
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          <div className="absolute -left-24 -top-32 h-80 w-80 rounded-full bg-[#2b4fb3]/30 blur-3xl" />
+          <div className="absolute -bottom-40 right-10 h-96 w-96 rounded-full bg-gold/15 blur-3xl" />
+          <svg className="absolute inset-0 h-full w-full opacity-[0.07]" aria-hidden>
+            <defs>
+              <pattern id="hero-grid" width="44" height="44" patternUnits="userSpaceOnUse">
+                <path d="M44 0H0v44" fill="none" stroke="#e8b84a" strokeWidth="1" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#hero-grid)" />
+          </svg>
+        </div>
+        <div className="relative grid items-center gap-10 md:grid-cols-[1.35fr_1fr]">
+          <div>
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">
+              <span className="h-px w-8 bg-gradient-to-r from-transparent to-gold" aria-hidden />
+              Kingshot · stats &amp; renseignement
+            </div>
+            <h1 className="mt-4 font-[family-name:var(--font-display)] text-4xl font-bold leading-[1.1] tracking-wide md:text-[3.4rem]">
+              <span className="gold-text animate-sheen">{SITE.tagline}</span>
+            </h1>
+            <p className="mt-4 max-w-xl text-lg text-dim">
+              Gouverneurs, héros, alliances, transferts, historique KvK et pronostics — tout le renseignement de ton royaume, au même endroit.
+            </p>
+            <div className="mt-7 max-w-2xl">
+              <SearchBox big />
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2 text-sm">
+              {[
+                ["/kvk", "KvK en direct"],
+                ["/rankings", "Classements"],
+                ["/calendar", "Calendrier"],
+                ["/gift-codes", "Codes cadeaux"],
+              ].map(([href, label]) => (
+                <Link key={href} href={href} className="rounded-full border border-line bg-bg/40 px-3.5 py-1.5 text-dim transition hover:border-gold/60 hover:text-gold">
+                  {label}
+                </Link>
+              ))}
+            </div>
+          </div>
+          <div className="relative mx-auto hidden aspect-square w-full max-w-[320px] md:block" aria-hidden>
+            <div className="absolute inset-0 rounded-full border border-gold/20" />
+            <div className="absolute inset-6 rounded-full border border-dashed border-gold/15 [animation:spin_60s_linear_infinite]" />
+            <div className="absolute inset-12 rounded-full bg-gold/10 blur-2xl" />
+            <div className="absolute inset-0 grid place-items-center animate-float">
+              <Crest className="h-48 w-48 drop-shadow-[0_10px_40px_rgba(232,184,74,0.35)]" />
+            </div>
+          </div>
         </div>
       </section>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label="Gouverneurs suivis" value={nf(stats.players)} />
-        <StatTile label="Alliances" value={nf(stats.alliances)} />
-        <StatTile label="Royaumes" value={nf(stats.kingdoms)} />
-        <StatTile label="KvK archivés" value={nf(stats.matches)} hint={stats.transfers ? `${nf(stats.transfers)} transferts sur 30 j` : undefined} />
+        <StatTile icon={Glyph.users()} label="Gouverneurs suivis" value={nf(stats.players)} />
+        <StatTile icon={Glyph.flag()} label="Alliances" value={nf(stats.alliances)} />
+        <StatTile icon={Glyph.castle()} label="Royaumes" value={nf(stats.kingdoms)} />
+        <StatTile icon={Glyph.swords()} label="KvK archivés" value={nf(stats.matches)} hint={stats.transfers ? `${nf(stats.transfers)} transferts sur 30 j` : undefined} />
       </div>
 
       {milestones.length > 0 && (

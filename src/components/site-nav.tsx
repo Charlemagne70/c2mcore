@@ -13,13 +13,13 @@ const isActive = (path: string, href: string) => path === href || path.startsWit
 export function NavLinks({ items }: { items: readonly NavItem[] }) {
   const path = usePathname();
   return (
-    <nav className="hidden flex-1 gap-1 text-sm lg:flex">
+    <nav className="hidden flex-1 gap-0.5 text-sm lg:flex">
       {items.map(([href, label]) => (
         <Link
           key={href}
           href={href}
           aria-current={isActive(path, href) ? "page" : undefined}
-          className={`whitespace-nowrap rounded-lg px-3 py-2 ${isActive(path, href) ? "bg-elev text-gold" : "text-dim hover:bg-elev hover:text-ink"}`}
+          className={`whitespace-nowrap rounded-lg px-2.5 py-2 transition xl:px-3 ${isActive(path, href) ? "bg-elev text-gold" : "text-dim hover:bg-elev hover:text-ink"}`}
         >
           {label}
         </Link>

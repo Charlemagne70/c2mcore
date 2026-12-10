@@ -119,7 +119,7 @@ export default async function KingdomPage({ params }: { params: Promise<{ id: st
         </Card>
 
         <Card title="Événements du royaume" action={<Link href={`/calendar?kid=${id}`} className="text-xs text-gold">Calendrier →</Link>}>
-          {events.length === 0 ? <Empty>Aucun événement connu pour ce royaume.</Empty> : <KingdomEvents events={events.slice(0, 12)} now={now} />}
+          {events.length === 0 ? <Empty>Aucun événement connu pour ce royaume.</Empty> : <KingdomEvents events={events.slice(0, 10)} now={now} stacked />}
         </Card>
       </div>
 

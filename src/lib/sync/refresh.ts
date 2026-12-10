@@ -18,6 +18,10 @@ export type RefreshOutcome =
 
 // Évite deux rafraîchissements simultanés du même joueur (deux visiteurs).
 const inflight = new Map<string, Promise<RefreshOutcome>>();
+// Fiches sans héros déjà retentées : pas plus d'une tentative toutes les 6 h
+// (certains joueurs masquent leurs héros, inutile de payer à chaque visite).
+const detailTried = new Map<string, number>();
+const DETAIL_RETRY_MS = 6 * 3600_000;
 
 /**
  * Politique « 24 h sauf consultation » : appelé à l'ouverture d'une fiche ou
@@ -28,9 +32,13 @@ export async function ensureFreshPlayer(id: string, opts: { force?: boolean; wai
   if (!/^\d{1,12}$/.test(id)) return "not_found";
   if (!getMightPulse() && !getJeabslist()) return "disabled";
 
-  const existing = await prisma.player.findUnique({ where: { id }, select: { refreshedAt: true } });
+  const existing = await prisma.player.findUnique({ where: { id }, select: { refreshedAt: true, _count: { select: { heroes: true } } } });
   const age = existing?.refreshedAt ? Date.now() - existing.refreshedAt.getTime() : Infinity;
-  if (!opts.force && age < SYNC.staleMs) return "fresh";
+  // La synchro de masse ne lit parfois que le profil de base : une fiche « à
+  // jour » mais sans héros est quand même complétée quand quelqu'un l'ouvre.
+  const missingDetail = !!existing && existing._count.heroes === 0 && Date.now() - (detailTried.get(id) ?? 0) > DETAIL_RETRY_MS;
+  if (!opts.force && age < SYNC.staleMs && !missingDetail) return "fresh";
+  if (missingDetail) detailTried.set(id, Date.now());
 
   const running = inflight.get(id);
   if (running) return running;

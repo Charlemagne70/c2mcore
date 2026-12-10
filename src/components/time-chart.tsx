@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { formatDate, formatPower } from "@/lib/format";
 
 export interface Series {
@@ -9,7 +9,16 @@ export interface Series {
   points: [number, number][];
 }
 
-const COLORS = ["var(--series-a)", "var(--series-b)", "var(--gold)", "#7cc4a4", "#c48ee8"];
+// Ordre fixe validé daltonisme sur la surface sombre (bleu, orange, aqua, jaune, magenta).
+const COLORS = ["var(--series-a)", "var(--series-b)", "var(--series-c)", "var(--series-d)", "var(--series-e)"];
+function formatPowerDigits(v: number, digits: number): string {
+  const abs = Math.abs(v);
+  for (const [size, suffix] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]] as const) {
+    if (abs >= size) return `${(v / size).toFixed(digits)}${suffix}`;
+  }
+  return String(Math.round(v));
+}
+
 const RANGES = [
   { key: "7", label: "7 j", ms: 7 * 86_400_000 },
   { key: "30", label: "30 j", ms: 30 * 86_400_000 },
@@ -39,6 +48,7 @@ export function TimeChart({ series, label, height = 260, unit = "power" }: { ser
   const format = unit === "int" ? (v: number) => Math.round(v).toLocaleString("fr-FR") : formatPower;
   const [range, setRange] = useState<(typeof RANGES)[number]["key"]>("all");
   const [hover, setHover] = useState<number | null>(null);
+  const gid = useId().replace(/:/g, "");
   const svgRef = useRef<SVGSVGElement>(null);
 
   const allT = series.flatMap((s) => s.points.map((p) => p[0]));
@@ -64,7 +74,7 @@ export function TimeChart({ series, label, height = 260, unit = "power" }: { ser
 
   const W = 1000;
   const H = height;
-  const pad = { l: 60, r: 16, t: 14, b: 28 };
+  const pad = { l: 72, r: 16, t: 14, b: 28 };
   const ys = visible.flatMap((s) => s.pts.map((p) => p[1]));
   const yMin = ys.length ? Math.min(...ys) : 0;
   const yMax = ys.length ? Math.max(...ys) : 1;
@@ -76,6 +86,15 @@ export function TimeChart({ series, label, height = 260, unit = "power" }: { ser
   const sx = (t: number) => pad.l + ((t - x0) / (x1 - x0)) * (W - pad.l - pad.r);
   const sy = (v: number) => pad.t + (1 - (v - lo) / (hi - lo || 1)) * (H - pad.t - pad.b);
   const ticks = [lo, lo + (hi - lo) / 3, lo + (2 * (hi - lo)) / 3, hi];
+  // Petits écarts (ex. 12.531B → 12.534B) : on ajoute des décimales jusqu'à ce que les graduations se distinguent.
+  const tickLabel = (() => {
+    if (unit === "int") return format;
+    for (const digits of [2, 3, 4, 5]) {
+      const f = (v: number) => formatPowerDigits(v, digits);
+      if (new Set(ticks.map(f)).size === ticks.length) return f;
+    }
+    return format;
+  })();
 
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const rect = svgRef.current!.getBoundingClientRect();
@@ -99,7 +118,7 @@ export function TimeChart({ series, label, height = 260, unit = "power" }: { ser
             <button
               key={r.key}
               onClick={() => setRange(r.key)}
-              className={`rounded-md px-2 py-1 text-xs ${range === r.key ? "bg-gold-soft text-gold" : "text-dim hover:text-ink"}`}
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${range === r.key ? "bg-gold/15 text-gold shadow-[inset_0_0_0_1px_#e8b84a55]" : "text-dim hover:text-ink"}`}
             >
               {r.label}
             </button>
@@ -127,31 +146,43 @@ export function TimeChart({ series, label, height = 260, unit = "power" }: { ser
           onPointerMove={onMove}
           onPointerLeave={() => setHover(null)}
         >
-          {ticks.map((v) => (
+          <defs>
+            {visible.map((s, i) => (
+              <linearGradient key={s.name} id={`${gid}-area-${i}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={COLORS[i % COLORS.length]} stopOpacity={0.32} />
+                <stop offset="1" stopColor={COLORS[i % COLORS.length]} stopOpacity={0} />
+              </linearGradient>
+            ))}
+          </defs>
+          {ticks.map((v, k) => (
             <g key={v}>
-              <line x1={pad.l} x2={W - pad.r} y1={sy(v)} y2={sy(v)} stroke="var(--line)" strokeWidth={1} />
-              <text x={pad.l - 8} y={sy(v) + 4} textAnchor="end" fontSize={11} fill="var(--text-dim)">{format(v)}</text>
+              <line x1={pad.l} x2={W - pad.r} y1={sy(v)} y2={sy(v)} stroke="var(--line)" strokeOpacity={k === 0 ? 0.9 : 0.5} strokeDasharray={k === 0 ? undefined : "2 4"} strokeWidth={1} />
+              <text x={pad.l - 8} y={sy(v) + 4} textAnchor="end" fontSize={11} fill="var(--text-dim)">{tickLabel(v)}</text>
             </g>
           ))}
           <text x={pad.l} y={H - 8} fontSize={11} fill="var(--text-dim)">{formatDate(new Date(x0))}</text>
           <text x={W - pad.r} y={H - 8} fontSize={11} fill="var(--text-dim)" textAnchor="end">{formatDate(new Date(x1))}</text>
 
-          {visible.map((s, i) =>
-            s.pts.length > 0 ? (
-              <path
-                key={s.name}
-                d={s.pts.map((p, j) => `${j ? "L" : "M"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join("")}
-                fill="none"
-                stroke={COLORS[i % COLORS.length]}
-                strokeWidth={2}
-                strokeLinejoin="round"
-              />
-            ) : null,
-          )}
+          {visible.map((s, i) => {
+            if (s.pts.length === 0) return null;
+            const line = s.pts.map((p, j) => `${j ? "L" : "M"}${sx(p[0]).toFixed(1)},${sy(p[1]).toFixed(1)}`).join("");
+            const last = s.pts[s.pts.length - 1];
+            const color = COLORS[i % COLORS.length];
+            return (
+              <g key={s.name}>
+                {/* Aire dégradée sous la courbe : seulement pour une série seule (pas de superposition). */}
+                {series.length === 1 && s.pts.length > 1 && (
+                  <path d={`${line}L${sx(last[0]).toFixed(1)},${H - pad.b}L${sx(s.pts[0][0]).toFixed(1)},${H - pad.b}Z`} fill={`url(#${gid}-area-${i})`} />
+                )}
+                <path d={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                {hover == null && <circle cx={sx(last[0])} cy={sy(last[1])} r={4.5} fill={color} stroke="var(--bg-elev)" strokeWidth={2} />}
+              </g>
+            );
+          })}
 
           {hx != null && (
             <g>
-              <line x1={hx} x2={hx} y1={pad.t} y2={H - pad.b} stroke="var(--text-dim)" strokeDasharray="3 3" />
+              <line x1={hx} x2={hx} y1={pad.t} y2={H - pad.b} stroke="var(--gold)" strokeOpacity={0.5} strokeDasharray="3 3" />
               {visible.map((s, i) => {
                 const v = valueAt(s.pts, hover!);
                 return v == null ? null : <circle key={s.name} cx={hx} cy={sy(v)} r={4} fill={COLORS[i % COLORS.length]} stroke="var(--bg-elev)" strokeWidth={2} />;
@@ -164,7 +195,7 @@ export function TimeChart({ series, label, height = 260, unit = "power" }: { ser
 
         {hover != null && totalPoints > 0 && (
           <div
-            className="pointer-events-none absolute top-2 z-10 -translate-x-1/2 rounded-lg border border-line bg-elev px-3 py-2 text-xs shadow-xl"
+            className="pointer-events-none absolute top-2 z-10 -translate-x-1/2 rounded-xl border border-gold/30 bg-bg/90 px-3 py-2 text-xs shadow-2xl shadow-black/60 backdrop-blur-md"
             style={{ left: tipLeft }}
           >
             <div className="mb-1 text-dim">{formatDate(new Date(hover))}</div>

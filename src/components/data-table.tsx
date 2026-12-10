@@ -59,7 +59,7 @@ function renderCell(v: Cell, kind: Column["kind"]) {
       return <span className="text-dim">{formatDate(new Date(v as string))}</span>;
     case "kingdom":
       return (
-        <Link href={`/kingdoms/${v}`} className="num inline-flex rounded-md border border-gold/40 bg-gold-soft px-1.5 py-0.5 text-xs font-semibold text-gold hover:border-gold">
+        <Link href={`/kingdoms/${v}`} className="num inline-flex rounded-md border border-gold/35 bg-gradient-to-b from-gold/20 to-gold/5 px-1.5 py-0.5 text-xs font-bold text-gold-hi shadow-[0_0_12px_-4px_var(--gold)] transition hover:border-gold">
           #{v as number}
         </Link>
       );

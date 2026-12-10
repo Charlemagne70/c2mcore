@@ -82,8 +82,9 @@ export function SearchBox({ defaultValue = "", big = false, compact = false }: {
   const showList = open && q.trim().length >= 2 && (visible.length > 0 || !loading);
 
   return (
-    <div ref={boxRef} className={`relative ${compact ? "w-56 lg:w-72" : "w-full"}`}>
-      <form action="/search" className="flex w-full gap-2" role="search">
+    <div ref={boxRef} className={`relative ${compact ? "w-52 xl:w-64" : "w-full"}`}>
+      <form action="/search" className="relative flex w-full gap-2" role="search">
+        <svg viewBox="0 0 24 24" className={`pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-dim ${big ? "h-5 w-5" : "h-4 w-4"}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input
           name="q"
           value={q}
@@ -100,13 +101,13 @@ export function SearchBox({ defaultValue = "", big = false, compact = false }: {
           aria-expanded={showList}
           aria-controls={listId}
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          className={`w-full rounded-xl border border-line bg-bg/70 px-4 text-ink placeholder:text-dim focus:border-gold focus:outline-none ${height}`}
+          className={`w-full rounded-xl border border-line bg-bg/60 pl-11 pr-4 text-ink shadow-[inset_0_1px_0_#ffffff08] placeholder:text-dim/80 transition focus:border-gold/70 focus:bg-bg/80 focus:shadow-[0_0_0_4px_#e8b84a1a] focus:outline-none ${height}`}
         />
-        {!compact && <button className={`rounded-xl bg-gold px-5 font-semibold text-bg hover:brightness-110 ${height}`}>Chercher</button>}
+        {!compact && <button className={`btn-gold hidden rounded-xl px-6 sm:block ${height}`}>Chercher</button>}
       </form>
 
       {showList && (
-        <ul id={listId} role="listbox" className="absolute right-0 z-30 mt-2 max-h-[70vh] w-full min-w-80 overflow-y-auto rounded-xl border border-line bg-elev p-1 shadow-2xl shadow-black/40">
+        <ul id={listId} role="listbox" className="absolute right-0 z-30 mt-2 max-h-[70vh] w-full min-w-80 overflow-y-auto rounded-xl border border-line bg-elev/95 p-1 shadow-2xl shadow-black/50 backdrop-blur-xl">
           {visible.length === 0 ? (
             <li className="px-3 py-2 text-sm text-dim">Rien de déjà indexé. Entrée pour chercher : un Governor ID est demandé aux sources.</li>
           ) : (

@@ -9,6 +9,9 @@ import { SYNC } from "./client";
 const KINGDOM_PAGE_SIZE = 96;
 const big = (v: number | null | undefined) => (v == null ? null : BigInt(Math.round(v)));
 
+// Même coût par joueur avec ou sans héros/équipement (doc MightPulse) : on prend tout.
+const PLAYER_BATCH_INCLUDE = "base,heroes,gov_gear";
+
 export interface DailyReport {
   kingdoms: number;
   players: number;
@@ -115,7 +118,7 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
     const leads = await prisma.playerLead.findMany({ orderBy: { discoveredAt: "asc" }, select: { id: true }, take: 50 });
     if (leads.length === 0) break;
     const ids = leads.map((l) => l.id);
-    const { data } = await client.players(ids, { include: "base" });
+    const { data } = await client.players(ids, { include: PLAYER_BATCH_INCLUDE });
     for (const env of listOf<MpPlayerEnvelope>(data as Record<string, unknown>, "players")) {
       const parsed = playerObservation.safeParse(envelopeToObservation(env));
       if (parsed.success) {
@@ -136,7 +139,7 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
       take: 50,
     });
     if (stale.length === 0) break;
-    const { data } = await client.players(stale.map((p) => p.id), { include: "base" });
+    const { data } = await client.players(stale.map((p) => p.id), { include: PLAYER_BATCH_INCLUDE });
     const seen = new Set<string>();
     for (const env of listOf<MpPlayerEnvelope>(data as Record<string, unknown>, "players")) {
       const parsed = playerObservation.safeParse(envelopeToObservation(env));

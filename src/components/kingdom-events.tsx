@@ -4,7 +4,7 @@ import { formatDateTime } from "@/lib/format";
 type Ev = { id: string; name: string; category: string; beginAt: Date; endAt: Date };
 
 /** Événements d'un royaume : en cours (fin dans…) puis à venir (début dans…). */
-export function KingdomEvents({ events, now = new Date() }: { events: Ev[]; now?: Date }) {
+export function KingdomEvents({ events, now = new Date(), stacked = false }: { events: Ev[]; now?: Date; stacked?: boolean }) {
   const running = events.filter((e) => e.beginAt <= now).sort((a, b) => a.endAt.getTime() - b.endAt.getTime());
   const upcoming = events.filter((e) => e.beginAt > now).sort((a, b) => a.beginAt.getTime() - b.beginAt.getTime());
   const Row = ({ e, at, verb }: { e: Ev; at: Date; verb: string }) => (
@@ -20,7 +20,7 @@ export function KingdomEvents({ events, now = new Date() }: { events: Ev[]; now?
     </li>
   );
   return (
-    <div className="grid gap-6 md:grid-cols-2">
+    <div className={`grid gap-6 ${stacked ? "" : "md:grid-cols-2"}`}>
       <div>
         <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><span className="h-2 w-2 animate-pulse rounded-full bg-good" />En cours ({running.length})</h3>
         {running.length === 0 ? <p className="text-sm text-dim">Aucun événement en cours.</p> : <ul>{running.map((e) => <Row key={e.id} e={e} at={e.endAt} verb="se termine dans" />)}</ul>}

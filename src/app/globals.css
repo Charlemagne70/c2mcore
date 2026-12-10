@@ -1,24 +1,31 @@
 @import "tailwindcss";
 
 /*
- * Identité C2M — « salle des cartes » : fond bleu nuit, accent or royal,
- * contours fins. Les couleurs de données (A = bleu, B = orange) viennent
- * d'une palette validée daltonisme ; ne pas les réutiliser comme déco.
+ * Identité C2M — « salle de guerre royale » : nuit bleu profond, filigrane or,
+ * verre fumé. Les couleurs de données (série 1 à 5) suivent une palette
+ * validée daltonisme sur la surface sombre ; ne pas les réutiliser comme déco.
  */
 :root {
   color-scheme: dark;
-  --bg: #0b1020;
-  --bg-elev: #121a2e;
-  --bg-elev-2: #19233b;
-  --line: #26324d;
-  --text: #e9edf6;
-  --text-dim: #93a0bd;
+  --bg: #070b17;
+  --bg-elev: #0f1628;
+  --bg-elev-2: #162036;
+  --line: #233050;
+  --line-soft: #1a2440;
+  --text: #edf1fa;
+  --text-dim: #8f9cba;
   --gold: #e8b84a;
-  --gold-soft: #e8b84a22;
+  --gold-hi: #ffe2a0;
+  --gold-deep: #a8781f;
+  --gold-soft: #e8b84a1f;
+  /* Séries de données (ordre fixe, jamais recyclé) — validées sur #0f1628/#121a2e. */
   --series-a: #338ced;
   --series-b: #e76624;
-  --good: #0aac23;
-  --critical: #dc3c3d;
+  --series-c: #00a888;
+  --series-d: #d28e05;
+  --series-e: #e24d8b;
+  --good: #22c55e;
+  --critical: #ef4444;
 }
 
 @theme inline {
@@ -26,29 +33,147 @@
   --color-elev: var(--bg-elev);
   --color-elev-2: var(--bg-elev-2);
   --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
   --color-ink: var(--text);
   --color-dim: var(--text-dim);
   --color-gold: var(--gold);
+  --color-gold-hi: var(--gold-hi);
+  --color-gold-deep: var(--gold-deep);
   --color-gold-soft: var(--gold-soft);
   --color-series-a: var(--series-a);
   --color-series-b: var(--series-b);
+  --color-series-c: var(--series-c);
   --color-good: var(--good);
   --color-critical: var(--critical);
-  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  --font-display: "Trebuchet MS", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-cinzel), "Trajan Pro", Georgia, serif;
+  --animate-sheen: sheen 6s linear infinite;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+
+@keyframes sheen {
+  to { background-position: 200% center; }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.8; }
+}
+
+html { scroll-behavior: smooth; }
 
 body {
-  background:
-    radial-gradient(1200px 500px at 10% -10%, #1b2a55 0%, transparent 60%),
-    radial-gradient(900px 400px at 110% 0%, #2a1f3f 0%, transparent 55%),
-    var(--bg);
-  background-attachment: fixed;
+  background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-feature-settings: "tnum";
+  font-feature-settings: "tnum", "cv11";
 }
 
-.num {
-  font-variant-numeric: tabular-nums;
+/* Ciel de nuit : halos bleu et pourpre, voile d'étoiles, vignettage. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(1100px 600px at 12% -8%, #1d3270 0%, transparent 62%),
+    radial-gradient(900px 520px at 100% -4%, #3a2458 0%, transparent 58%),
+    radial-gradient(1200px 700px at 50% 120%, #0f2a3a 0%, transparent 60%),
+    var(--bg);
+}
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 20px 30px, #fff8 50%, transparent 51%),
+    radial-gradient(1px 1px at 140px 90px, #fff6 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 260px 40px, #ffe2a088 50%, transparent 51%),
+    radial-gradient(1px 1px at 330px 160px, #fff5 50%, transparent 51%),
+    radial-gradient(1px 1px at 80px 220px, #fff4 50%, transparent 51%);
+  background-size: 380px 260px;
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 70%);
+  animation: twinkle 9s ease-in-out infinite;
+}
+
+::selection { background: #e8b84a55; color: #fff; }
+
+.num { font-variant-numeric: tabular-nums; }
+
+/* Texte or brossé, avec un reflet qui passe lentement. */
+.gold-text {
+  background: linear-gradient(100deg, var(--gold-deep) 0%, var(--gold) 25%, var(--gold-hi) 45%, var(--gold) 60%, var(--gold-deep) 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Panneau de verre fumé à liseré doré (bordure en dégradé). */
+.panel {
+  position: relative;
+  border-radius: 1.25rem;
+  background:
+    linear-gradient(180deg, #ffffff08, #ffffff02) padding-box,
+    linear-gradient(180deg, var(--bg-elev) 0%, #0c1222 100%) padding-box,
+    linear-gradient(160deg, #e8b84a66 0%, #233050 22%, #233050 78%, #e8b84a33 100%) border-box;
+  border: 1px solid transparent;
+  box-shadow: 0 1px 0 #ffffff0a inset, 0 20px 50px -20px #000c, 0 0 0 1px #00000040;
+  backdrop-filter: blur(6px);
+}
+
+/* Tuile plus discrète, pour les chiffres et listes à l'intérieur d'un panneau. */
+.tile {
+  border-radius: 0.9rem;
+  border: 1px solid var(--line-soft);
+  background: linear-gradient(180deg, #19243d 0%, #121a2e 100%);
+  box-shadow: 0 1px 0 #ffffff0d inset;
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+a.tile:hover, .tile-hover:hover {
+  border-color: #e8b84a80;
+  transform: translateY(-2px);
+  box-shadow: 0 1px 0 #ffffff0d inset, 0 12px 30px -12px #e8b84a40;
+}
+
+/* Filet décoratif : ——◆—— */
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--gold);
+}
+.ornament::before, .ornament::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, #e8b84a99);
+}
+.ornament::after { background: linear-gradient(270deg, transparent, #e8b84a99); }
+
+/* Bouton or principal. */
+.btn-gold {
+  background: linear-gradient(180deg, var(--gold-hi) 0%, var(--gold) 45%, var(--gold-deep) 100%);
+  color: #1a1205;
+  font-weight: 700;
+  box-shadow: 0 1px 0 #fff6 inset, 0 8px 20px -8px #e8b84a99;
+  transition: filter 0.15s, transform 0.15s;
+}
+.btn-gold:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+/* Barres de défilement assorties. */
+* { scrollbar-width: thin; scrollbar-color: #2b3a5e transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

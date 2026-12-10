@@ -9,6 +9,7 @@
  * Chaque source est facultative : le worker utilise celles qui ont une clé.
  * Lancement : npm run worker  |  une seule fois : npm run worker -- --once daily|kvk|kvk-scores|jeabslist
  */
+import { runGiftcodes } from "@/lib/sync/giftcodes";
 import "dotenv/config";
 import { prisma } from "@/lib/db";
 import { getJeabslist, getMightPulse, SYNC } from "@/lib/sync/client";
@@ -39,6 +40,8 @@ function todaysSlot(now = new Date()) {
   return now >= slot ? slot : new Date(slot.getTime() - 24 * 3600_000);
 }
 
+const GIFTCODES_EVERY_MS = (Number(process.env.GIFTCODES_EVERY_HOURS) || 3) * 3600_000;
+
 async function main() {
   const mp = getMightPulse();
   if (mp) mp.interactive = false; // le worker patiente et laisse de la marge au site
@@ -52,6 +55,7 @@ async function main() {
     daily: () => (mp ? logged("daily", () => runDaily(mp), (r) => ({ requests: r.requests, items: r.players + r.rotated + r.leads })) : null),
     kvk: () => (mp ? logged("kvk", () => runKvk(mp), (r) => ({ items: r.matches })) : null),
     "kvk-scores": () => (mp ? logged("kvk-scores", () => runKvk(mp, { withScores: true }), (r) => ({ requests: r.scored + 1, items: r.scored })) : null),
+    giftcodes: () => logged("giftcodes", () => runGiftcodes(), (r) => ({ requests: 1, items: r.listed })),
     jeabslist: () =>
       jl ? logged("jeabslist", () => runJeabslistDaily(jl), (r) => ({ requests: r.requests, items: r.kingdoms + r.players })) : null,
   };
@@ -80,6 +84,9 @@ async function main() {
     busy = true;
     try {
       const slot = todaysSlot();
+      // Codes cadeaux d'abord : une seule requête, et la synchro quotidienne peut durer.
+      const codes = await lastOk("giftcodes");
+      if (!codes || Date.now() - codes.getTime() >= GIFTCODES_EVERY_MS) await run("giftcodes");
       if (mp) {
         const daily = await lastOk("daily");
         if (!daily || daily < slot) await run("daily");

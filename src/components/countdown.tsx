@@ -35,12 +35,18 @@ export function Countdown({ to, done = "maintenant", compact = false }: { to: st
   if (left <= 0) return <span className="text-good">{done}</span>;
   const { d, h, m, s } = parts(left);
   if (compact) return <span className="num">{d > 0 ? `${d} j ${pad(h)} h` : h > 0 ? `${h} h ${pad(m)} min` : `${m} min ${pad(s)} s`}</span>;
+  const cell = (v: string, u: string) => (
+    <span className="flex flex-col items-center">
+      <span className="min-w-[2.6rem] rounded-lg border border-gold/20 bg-gradient-to-b from-[#1b2742] to-[#0d1426] px-1.5 py-1 text-center text-2xl font-bold leading-none text-gold-hi shadow-[inset_0_1px_0_#ffffff12,0_6px_16px_-8px_#000]">{v}</span>
+      <span className="mt-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-dim">{u}</span>
+    </span>
+  );
   return (
-    <span className="num inline-flex items-baseline gap-1" aria-label={`${d} jours ${h} heures ${m} minutes`}>
-      {d > 0 && <><span className="text-2xl font-semibold text-ink">{d}</span><span className="text-xs text-dim">j</span></>}
-      <span className="text-2xl font-semibold text-ink">{pad(h)}</span><span className="text-xs text-dim">h</span>
-      <span className="text-2xl font-semibold text-ink">{pad(m)}</span><span className="text-xs text-dim">min</span>
-      <span className="text-2xl font-semibold text-ink">{pad(s)}</span><span className="text-xs text-dim">s</span>
+    <span className="num inline-flex items-start gap-1.5" aria-label={`${d} jours ${h} heures ${m} minutes`}>
+      {d > 0 && cell(String(d), d > 1 ? "jours" : "jour")}
+      {cell(pad(h), "h")}
+      {cell(pad(m), "min")}
+      {cell(pad(s), "s")}
     </span>
   );
 }

@@ -1,7 +1,15 @@
 import Link from "next/link";
 import { Countdown } from "@/components/countdown";
+import { Glyph } from "@/components/glyphs";
 import { formatDateTime } from "@/lib/format";
 import type { Milestone } from "@/lib/calendar";
+
+const ICON: Record<string, (c?: string) => React.ReactNode> = {
+  draw: Glyph.crown,
+  battle: Glyph.swords,
+  window: Glyph.hourglass,
+  transfer: Glyph.arrows,
+};
 
 /** Tuiles de comptes à rebours des prochaines échéances. */
 export function Milestones({ items }: { items: Milestone[] }) {
@@ -10,18 +18,24 @@ export function Milestones({ items }: { items: Milestone[] }) {
   }
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {items.map((m) => {
+      {items.map((m, i) => {
         const body = (
           <>
-            <div className="text-xs uppercase tracking-wider text-dim">{m.label}</div>
-            <div className="mt-2"><Countdown to={m.at.toISOString()} /></div>
-            <div className="mt-1 text-xs text-dim">{formatDateTime(m.at)}{m.hint && ` · ${m.hint}`}</div>
+            <div className="flex items-center gap-2.5">
+              <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border ${i === 0 ? "border-gold/50 bg-gold/15 text-gold-hi" : "border-line bg-bg/40 text-gold"}`}>
+                {(ICON[m.key] ?? Glyph.hourglass)("h-4 w-4")}
+              </span>
+              <span className="text-xs font-semibold uppercase leading-snug tracking-[0.1em] text-dim">{m.label}</span>
+            </div>
+            <div className="mt-4"><Countdown to={m.at.toISOString()} /></div>
+            <div className="mt-3 text-xs text-dim">{formatDateTime(m.at)}{m.hint && ` · ${m.hint}`}</div>
           </>
         );
+        const cls = `tile relative overflow-hidden px-4 py-4 ${i === 0 ? "border-gold/40 shadow-[0_0_30px_-12px_var(--gold)]" : ""}`;
         return m.href ? (
-          <Link key={m.key} href={m.href} className="rounded-xl border border-line bg-elev-2/70 px-4 py-3 hover:border-gold/60">{body}</Link>
+          <Link key={m.key} href={m.href} className={cls}>{body}</Link>
         ) : (
-          <div key={m.key} className="rounded-xl border border-line bg-elev-2/70 px-4 py-3">{body}</div>
+          <div key={m.key} className={cls}>{body}</div>
         );
       })}
     </div>

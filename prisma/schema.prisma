@@ -287,6 +287,10 @@ model GiftCode {
   rewards   String?
   expiresAt DateTime?
   active    Boolean   @default(true)
+  /// "manual" (ajout admin) ou "feed" (liste publique synchronisée).
+  source    String    @default("manual")
+  /// Dernière fois que la liste publique l'affichait comme actif.
+  seenAt    DateTime?
   createdAt DateTime  @default(now())
 
   redemptions GiftRedemption[]
