@@ -96,7 +96,7 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
       const { data } = await client.alliance(t.kingdomId, t.allianceTag!, { include: "info,members_base", wait: 30 });
       const info = data.alliance;
       for (const m of data.members ?? []) {
-        const obs = baseToObservation({ ...m, kid: m.kid ?? t.kingdomId, alliance: info ? { aid: info.aid, abbr: info.abbr, name: info.name } : undefined });
+        const obs = baseToObservation({ ...m, kid: m.kid ?? t.kingdomId, alliance: info ? { aid: info.aid, abbr: info.abbr, name: info.name, flag_url: info.flag_url } : undefined });
         const parsed = playerObservation.safeParse(obs);
         if (parsed.success) await ingestPlayer(parsed.data, "MIGHTPULSE", { markRefreshed: true });
       }

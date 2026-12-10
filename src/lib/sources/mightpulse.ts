@@ -50,6 +50,7 @@ export interface MpAllianceRef {
   aid: number;
   abbr: string;
   name: string;
+  flag_url?: string | null;
 }
 
 export interface MpPlayerBase {
@@ -72,6 +73,7 @@ export interface MpHero {
   stars?: number;
   quality?: string;
   power?: number | null;
+  icon?: string | null;
 }
 
 export interface MpGovGearItem {
@@ -83,6 +85,7 @@ export interface MpGovGearItem {
   strength_level?: number;
   score?: number;
   combat?: number;
+  icon?: string | null;
 }
 
 export interface MpPlayerEnvelope {
@@ -126,7 +129,7 @@ export interface MpRankRow {
 }
 
 export interface MpRoster {
-  alliance?: { aid: number; name: string; abbr: string; kid: number; power?: number; count?: number };
+  alliance?: { aid: number; name: string; abbr: string; kid: number; power?: number; count?: number; flag_url?: string | null };
   members?: (MpPlayerBase & { alliance_rank?: number })[];
 }
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PowerChart } from "@/components/charts";
-import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, StatTile, td, th, trow } from "@/components/ui";
+import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, PlayerCell, StatTile, td, th, trow } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { formatDate, formatPercent, formatPower } from "@/lib/format";
 import { getEloTable, getRecentTransfers, getTopPlayers } from "@/lib/queries";
@@ -67,7 +67,7 @@ export default async function KingdomPage({ params }: { params: Promise<{ id: st
               <tbody>
                 {alliances.map((a) => (
                   <tr key={a.id} className={trow}>
-                    <td className={td}><AllianceTag id={a.id} tag={a.tag} /> <span className="text-dim">{a.name}</span></td>
+                    <td className={td}><AllianceTag id={a.id} tag={a.tag} flagUrl={a.flagUrl} flag /> <span className="text-dim">{a.name}</span></td>
                     <td className={`${td} num text-right`}>{a._count.members}</td>
                     <td className={`${td} num text-right`}>{formatPower(a.power)}</td>
                     <td className={`${td} num text-right text-dim`}>{latest && latest.totalPower > 0n ? formatPercent(Number(a.power) / Number(latest.totalPower)) : "—"}</td>
@@ -107,7 +107,7 @@ export default async function KingdomPage({ params }: { params: Promise<{ id: st
                 {players.map((p, i) => (
                   <tr key={p.id} className={trow}>
                     <td className={`${td} num w-8 text-dim`}>{i + 1}</td>
-                    <td className={td}>{p.alliance && <><AllianceTag id={p.alliance.id} tag={p.alliance.tag} /> </>}<Link href={`/players/${p.id}`} className="hover:text-gold">{p.nickname}</Link></td>
+                    <td className={td}><PlayerCell p={p} /></td>
                     <td className={`${td} num text-right`}>{formatPower(p.power)}</td>
                   </tr>
                 ))}

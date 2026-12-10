@@ -91,7 +91,7 @@ export async function getKingdomRanking() {
 export async function getRecentTransfers(take = 50, kingdomId?: number) {
   return prisma.transfer.findMany({
     where: kingdomId ? { OR: [{ fromKingdomId: kingdomId }, { toKingdomId: kingdomId }] } : {},
-    include: { player: { select: { id: true, nickname: true, power: true } } },
+    include: { player: { select: { id: true, nickname: true, power: true, avatarUrl: true } } },
     orderBy: { detectedAt: "desc" },
     take,
   });

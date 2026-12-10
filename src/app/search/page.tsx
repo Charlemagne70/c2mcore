@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, td, th, trow } from "@/components/ui";
+import { Card, Empty, KingdomBadge, PageTitle, PlayerCell, td, th, trow } from "@/components/ui";
 import { SearchBox } from "@/components/search-box";
 import { formatPower } from "@/lib/format";
 import { redirect } from "next/navigation";
@@ -34,10 +33,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <tbody>
               {results.map((p) => (
                 <tr key={p.id} className={trow}>
-                  <td className={td}>
-                    {p.alliance && <><AllianceTag id={p.alliance.id} tag={p.alliance.tag} /> </>}
-                    <Link href={`/players/${p.id}`} className="hover:text-gold">{p.nickname}</Link>
-                  </td>
+                  <td className={td}><PlayerCell p={p} /></td>
                   <td className={`${td} num text-dim`}>{p.id}</td>
                   <td className={td}><KingdomBadge id={p.kingdomId} /></td>
                   <td className={`${td} num text-right`}>{formatPower(p.power)}</td>

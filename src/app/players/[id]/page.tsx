@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PowerChart } from "@/components/charts";
+import { Avatar, ItemIcon } from "@/components/icons";
 import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, StatTile, td, th, trow } from "@/components/ui";
 import { formatDate, formatDateTime, formatDelta, formatPower } from "@/lib/format";
 import { POWER_BREAKDOWN, SOURCE_LABELS, TIER_COLORS, gearLabel } from "@/lib/labels";
@@ -42,7 +43,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         kicker={`Gouverneur · ID ${p.id}`}
         title={
           <span className="flex flex-wrap items-center gap-3">
-            {p.alliance && <AllianceTag id={p.alliance.id} tag={p.alliance.tag} />}
+            <Avatar src={p.avatarUrl} name={p.nickname} size="lg" ring />
+            {p.alliance && <AllianceTag id={p.alliance.id} tag={p.alliance.tag} flagUrl={p.alliance.flagUrl} flag />}
             {p.nickname}
             <KingdomBadge id={p.kingdomId} />
           </span>
@@ -105,10 +107,13 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {p.gear.map((g) => (
-                <div key={g.slot} className="rounded-xl border border-line bg-elev-2/70 p-3">
-                  <div className="text-xs uppercase tracking-wider text-dim">{gearLabel(g.slot, g.name)}</div>
-                  <div className={`mt-1 font-semibold capitalize ${TIER_COLORS[g.tier] ?? ""}`}>{g.tier}</div>
-                  <div className="num text-sm text-dim">Niv. {g.level} · {"★".repeat(Math.min(g.stars, 10)) || "—"}</div>
+                <div key={g.slot} className="flex items-center gap-3 rounded-xl border border-line bg-elev-2/70 p-3">
+                  <ItemIcon src={g.iconUrl} label={gearLabel(g.slot, g.name)} rarity={g.tier} />
+                  <div className="min-w-0">
+                    <div className="truncate text-xs uppercase tracking-wider text-dim">{gearLabel(g.slot, g.name)}</div>
+                    <div className={`font-semibold capitalize ${TIER_COLORS[g.tier] ?? ""}`}>{g.tier}</div>
+                    <div className="num text-sm text-dim">Niv. {g.level} · {"★".repeat(Math.min(g.stars, 10)) || "—"}</div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -125,7 +130,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
             <tbody>
               {p.heroes.map((h) => (
                 <tr key={h.heroId} className={trow}>
-                  <td className={`${td} font-medium`}>{h.hero.name}</td>
+                  <td className={td}><span className="flex items-center gap-3"><ItemIcon src={h.hero.iconUrl} label={h.hero.name} rarity={h.hero.rarity} size="sm" /><span className="font-medium">{h.hero.name}</span></span></td>
                   <td className={`${td} capitalize ${TIER_COLORS[h.hero.rarity] ?? "text-dim"}`}>{h.hero.rarity}</td>
                   <td className={`${td} num`}>{h.level}</td>
                   <td className={`${td} text-gold`}>{"★".repeat(Math.min(h.stars, 10)) || "—"}</td>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { AllianceTag, Card, Empty, KingdomBadge, td, th, trow } from "@/components/ui";
+import { Avatar } from "@/components/icons";
+import { Card, Empty, KingdomBadge, PlayerCell, td, th, trow } from "@/components/ui";
 import { SearchBox } from "@/components/search-box";
 import { formatDateTime, formatPower } from "@/lib/format";
 import { getKingdomRanking, getRecentTransfers, getTopPlayers } from "@/lib/queries";
@@ -40,10 +41,7 @@ export default async function Home() {
                 {players.map((p, i) => (
                   <tr key={p.id} className={trow}>
                     <td className={`${td} num text-dim`}>{i + 1}</td>
-                    <td className={td}>
-                      {p.alliance && <><AllianceTag id={p.alliance.id} tag={p.alliance.tag} /> </>}
-                      <Link href={`/players/${p.id}`} className="hover:text-gold">{p.nickname}</Link>
-                    </td>
+                    <td className={td}><PlayerCell p={p} /></td>
                     <td className={td}><KingdomBadge id={p.kingdomId} /></td>
                     <td className={`${td} num text-right`}>{formatPower(p.power)}</td>
                   </tr>
@@ -76,7 +74,10 @@ export default async function Home() {
               <ul className="space-y-2 text-sm">
                 {transfers.map((t) => (
                   <li key={t.id} className="flex items-center justify-between gap-2">
-                    <Link href={`/players/${t.player.id}`} className="truncate hover:text-gold">{t.player.nickname}</Link>
+                    <Link href={`/players/${t.player.id}`} className="flex min-w-0 items-center gap-2 hover:text-gold">
+                      <Avatar src={t.player.avatarUrl} name={t.player.nickname} size="xs" />
+                      <span className="truncate">{t.player.nickname}</span>
+                    </Link>
                     <span className="flex shrink-0 items-center gap-1">
                       <KingdomBadge id={t.fromKingdomId} /><span className="text-dim">→</span><KingdomBadge id={t.toKingdomId} />
                     </span>

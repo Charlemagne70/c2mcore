@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AllianceFlag, Avatar } from "@/components/icons";
 
 export function Card({ title, action, children, className = "" }: {
   title?: ReactNode;
@@ -56,11 +57,24 @@ export function KingdomBadge({ id }: { id: number }) {
   );
 }
 
-export function AllianceTag({ id, tag }: { id: string; tag: string }) {
+export function AllianceTag({ id, tag, flagUrl, flag = false }: { id: string; tag: string; flagUrl?: string | null; flag?: boolean }) {
   return (
-    <Link href={`/alliances/${id}`} className="font-semibold text-ink/80 hover:text-gold">
-      [{tag}]
+    <Link href={`/alliances/${id}`} className="inline-flex items-center gap-1.5 font-semibold text-ink/80 hover:text-gold">
+      {flag && <AllianceFlag src={flagUrl} tag={tag} />}[{tag}]
     </Link>
+  );
+}
+
+/** Cellule « avatar + [TAG] pseudo » des tableaux de joueurs. */
+export function PlayerCell({ p }: { p: { id: string; nickname: string; avatarUrl?: string | null; alliance?: { id: string; tag: string } | null } }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <Avatar src={p.avatarUrl} name={p.nickname} size="sm" />
+      <span className="truncate">
+        {p.alliance && <><AllianceTag id={p.alliance.id} tag={p.alliance.tag} /> </>}
+        <Link href={`/players/${p.id}`} className="hover:text-gold">{p.nickname}</Link>
+      </span>
+    </span>
   );
 }
 

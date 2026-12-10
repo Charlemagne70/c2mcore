@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PowerChart } from "@/components/charts";
-import { Card, Empty, KingdomBadge, PageTitle, StatTile, td, th, trow } from "@/components/ui";
+import { AllianceFlag } from "@/components/icons";
+import { Card, Empty, KingdomBadge, PageTitle, PlayerCell, StatTile, td, th, trow } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { formatDateTime, formatPower } from "@/lib/format";
 
@@ -20,7 +20,7 @@ export default async function AlliancePage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="space-y-6">
-      <PageTitle kicker="Alliance" title={<span className="flex items-center gap-3">[{a.tag}] {a.name} <KingdomBadge id={a.kingdomId} /></span>}>
+      <PageTitle kicker="Alliance" title={<span className="flex items-center gap-3"><AllianceFlag src={a.flagUrl} tag={a.tag} size="md" />[{a.tag}] {a.name} <KingdomBadge id={a.kingdomId} /></span>}>
         <a href={`/alliances/${a.id}/export`} className="text-gold hover:underline">Exporter le roster (CSV)</a>
       </PageTitle>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -40,7 +40,7 @@ export default async function AlliancePage({ params }: { params: Promise<{ id: s
               {a.members.map((m, i) => (
                 <tr key={m.id} className={trow}>
                   <td className={`${td} num text-dim`}>{i + 1}</td>
-                  <td className={td}><Link href={`/players/${m.id}`} className="hover:text-gold">{m.nickname}</Link></td>
+                  <td className={td}><PlayerCell p={m} /></td>
                   <td className={`${td} num`}>{m.castleLevel ?? "—"}</td>
                   <td className={`${td} num text-right`}>{formatPower(m.power)}</td>
                   <td className={`${td} num text-right`}>{formatPower(m.kills)}</td>

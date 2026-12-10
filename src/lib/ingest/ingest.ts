@@ -28,8 +28,8 @@ export async function ingestPlayer(
     if (obs.alliance) {
       const alliance = await tx.alliance.upsert({
         where: { kingdomId_tag: { kingdomId: obs.kingdomId, tag: obs.alliance.tag } },
-        create: { kingdomId: obs.kingdomId, tag: obs.alliance.tag, name: obs.alliance.name },
-        update: { name: obs.alliance.name },
+        create: { kingdomId: obs.kingdomId, tag: obs.alliance.tag, name: obs.alliance.name, flagUrl: obs.alliance.flagUrl ?? null },
+        update: { name: obs.alliance.name, ...(obs.alliance.flagUrl ? { flagUrl: obs.alliance.flagUrl } : {}) },
       });
       allianceId = alliance.id;
     }
@@ -111,8 +111,12 @@ export async function ingestPlayer(
       for (const h of obs.heroes) {
         await tx.hero.upsert({
           where: { id: h.heroId },
-          create: { id: h.heroId, name: h.name ?? h.heroId, rarity: h.rarity ?? "unknown" },
-          update: { ...(h.name ? { name: h.name } : {}), ...(h.rarity ? { rarity: h.rarity } : {}) },
+          create: { id: h.heroId, name: h.name ?? h.heroId, rarity: h.rarity ?? "unknown", iconUrl: h.iconUrl ?? null },
+          update: {
+            ...(h.name ? { name: h.name } : {}),
+            ...(h.rarity ? { rarity: h.rarity } : {}),
+            ...(h.iconUrl ? { iconUrl: h.iconUrl } : {}),
+          },
         });
         await tx.playerHero.upsert({
           where: { playerId_heroId: { playerId: obs.playerId, heroId: h.heroId } },
@@ -126,8 +130,8 @@ export async function ingestPlayer(
       for (const g of obs.gear) {
         await tx.playerGear.upsert({
           where: { playerId_slot: { playerId: obs.playerId, slot: g.slot } },
-          create: { playerId: obs.playerId, ...g, name: g.name ?? null, power: g.power ?? null },
-          update: { name: g.name ?? null, tier: g.tier, level: g.level, stars: g.stars, power: g.power ?? null },
+          create: { playerId: obs.playerId, ...g, name: g.name ?? null, iconUrl: g.iconUrl ?? null, power: g.power ?? null },
+          update: { name: g.name ?? null, iconUrl: g.iconUrl ?? null, tier: g.tier, level: g.level, stars: g.stars, power: g.power ?? null },
         });
       }
     }

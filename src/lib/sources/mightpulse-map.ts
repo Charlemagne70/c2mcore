@@ -3,6 +3,17 @@ import type { MpHero, MpPlayerBase, MpPlayerEnvelope } from "./mightpulse";
 
 const big = (v: number | null | undefined) => (v == null ? null : Math.round(v));
 
+/** URL d'image exploitable (absolue http/https), sinon null. */
+export function imageUrl(u: string | null | undefined): string | null {
+  if (!u) return null;
+  try {
+    const url = new URL(u, "https://mightpulse.com");
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function slugify(s: string) {
   return s
     .normalize("NFD")
@@ -17,6 +28,7 @@ export function heroToObservation(h: MpHero) {
     heroId: slugify(h.name || String(h.id)) || String(h.id),
     name: h.name,
     rarity: h.quality?.toLowerCase(),
+    iconUrl: imageUrl(h.icon),
     level: Math.max(1, h.level || 1),
     stars: Math.max(0, h.stars ?? h.star ?? 0),
     power: big(h.power),
@@ -30,12 +42,12 @@ export function baseToObservation(p: MpPlayerBase, capturedAt = new Date()): Pla
     nickname: p.nick_name || String(p.governor_id),
     kingdomId: p.kid,
     capturedAt,
-    avatarUrl: p.avatar_url || null,
+    avatarUrl: imageUrl(p.avatar_url),
     castleLevel: p.town_center_level || null,
     power: big(p.power),
     kills: big(p.kills),
     // undefined = « inconnu » (ne pas effacer) ; null = « sans alliance ».
-    alliance: p.alliance === undefined ? undefined : p.alliance ? { tag: p.alliance.abbr, name: p.alliance.name } : null,
+    alliance: p.alliance === undefined ? undefined : p.alliance ? { tag: p.alliance.abbr, name: p.alliance.name, flagUrl: imageUrl(p.alliance.flag_url) } : null,
   };
 }
 
@@ -52,6 +64,7 @@ export function envelopeToObservation(env: MpPlayerEnvelope): PlayerObservationI
     obs.gear = env.gov_gear.items.map((g) => ({
       slot: String(g.slot),
       name: g.name ?? null,
+      iconUrl: imageUrl(g.icon),
       tier: (g.quality ?? String(g.tier ?? "unknown")).toLowerCase(),
       level: g.strength_level ?? 0,
       stars: g.star ?? 0,

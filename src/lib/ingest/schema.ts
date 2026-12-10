@@ -11,6 +11,7 @@ export const heroObservation = z.object({
   heroId: z.string().min(1),
   name: z.string().optional(),
   rarity: z.string().optional(),
+  iconUrl: z.string().url().optional().nullable(),
   level: z.number().int().min(1),
   stars: z.number().int().min(0),
   power: optBig,
@@ -19,6 +20,7 @@ export const heroObservation = z.object({
 export const gearObservation = z.object({
   slot: z.string().min(1),
   name: z.string().optional().nullable(),
+  iconUrl: z.string().url().optional().nullable(),
   tier: z.string().min(1),
   level: z.number().int().min(0),
   stars: z.number().int().min(0).default(0),
@@ -36,7 +38,7 @@ export const playerObservation = z.object({
   capturedAt: z.coerce.date().optional(),
   avatarUrl: z.string().url().optional().nullable(),
   alliance: z
-    .object({ tag: z.string().min(1).max(8), name: z.string().min(1) })
+    .object({ tag: z.string().min(1).max(8), name: z.string().min(1), flagUrl: z.string().url().optional().nullable() })
     .optional()
     .nullable(),
   castleLevel: z.number().int().min(1).optional().nullable(),

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CompareTable, PairForm } from "@/components/compare-table";
+import { Avatar, ItemIcon } from "@/components/icons";
 import { Card, Empty, KingdomBadge, PageTitle, td, th, trow } from "@/components/ui";
 import { compareMetrics, scoreboard, type MetricDef } from "@/lib/compare";
 import { POWER_BREAKDOWN, gearLabel } from "@/lib/labels";
@@ -50,8 +51,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           <>
             <Card title={<>Statistiques <span className="num ml-2 normal-case tracking-normal text-ink">{score.a} – {score.b}</span></>}>
               <div className="mb-4 flex justify-between text-sm">
-                <Link href={`/players/${pa.id}`} className="hover:text-gold">{pa.nickname} <KingdomBadge id={pa.kingdomId} /></Link>
-                <Link href={`/players/${pb.id}`} className="hover:text-gold"><KingdomBadge id={pb.kingdomId} /> {pb.nickname}</Link>
+                <Link href={`/players/${pa.id}`} className="flex items-center gap-3 hover:text-gold"><Avatar src={pa.avatarUrl} name={pa.nickname} size="md" /> {pa.nickname} <KingdomBadge id={pa.kingdomId} /></Link>
+                <Link href={`/players/${pb.id}`} className="flex items-center gap-3 hover:text-gold"><KingdomBadge id={pb.kingdomId} /> {pb.nickname} <Avatar src={pb.avatarUrl} name={pb.nickname} size="md" /></Link>
               </div>
               <CompareTable rows={rows} nameA={pa.nickname} nameB={pb.nickname} />
             </Card>
@@ -64,10 +65,10 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                     <tbody>
                       {heroIds.map((id) => {
                         const x = heroA.get(id); const y = heroB.get(id);
-                        const name = (x ?? y)!.hero.name;
+                        const hero = (x ?? y)!.hero;
                         return (
                           <tr key={id} className={trow}>
-                            <td className={td}>{name}</td>
+                            <td className={td}><span className="flex items-center gap-2"><ItemIcon src={hero.iconUrl} label={hero.name} rarity={hero.rarity} size="xs" />{hero.name}</span></td>
                             <td className={`${td} num text-right`}>{x ? `niv. ${x.level} · ${x.stars}★` : "—"}</td>
                             <td className={`${td} num text-right`}>{y ? `niv. ${y.level} · ${y.stars}★` : "—"}</td>
                           </tr>

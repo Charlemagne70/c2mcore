@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { connection } from "next/server";
-import { Card, Empty, KingdomBadge, PageTitle, td, th, trow } from "@/components/ui";
+import { Card, Empty, KingdomBadge, PageTitle, PlayerCell, td, th, trow } from "@/components/ui";
 import { formatDateTime, formatPower } from "@/lib/format";
 import { getRecentTransfers } from "@/lib/queries";
 
@@ -27,7 +26,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
             <tbody>
               {transfers.map((t) => (
                 <tr key={t.id} className={trow}>
-                  <td className={td}><Link href={`/players/${t.player.id}`} className="hover:text-gold">{t.player.nickname}</Link></td>
+                  <td className={td}><PlayerCell p={t.player} /></td>
                   <td className={td}><KingdomBadge id={t.fromKingdomId} /></td>
                   <td className={td}><KingdomBadge id={t.toKingdomId} /></td>
                   <td className={`${td} num text-right`}>{formatPower(t.powerAtTransfer)}</td>
