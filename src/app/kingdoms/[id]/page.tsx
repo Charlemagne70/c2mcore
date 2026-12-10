@@ -79,7 +79,11 @@ export default async function KingdomPage({ params }: { params: Promise<{ id: st
   return (
     <div className="space-y-6">
       <PageTitle kicker="Royaume" title={<>Royaume <span className="text-gold">#{id}</span>{kingdom.name && <span className="text-dim"> · {kingdom.name}</span>}</>}>
-        <Link href={`/kvk/predict?a=${id}`} className="text-gold hover:underline">Simuler un KvK contre…</Link>
+        <span className="mt-1 flex flex-wrap gap-2">
+          <Link href={`/kingdoms/${id}/map`} className="btn-gold rounded-lg px-3.5 py-1.5 text-sm">🗺 Carte live</Link>
+          <Link href={`/kvk/predict?a=${id}`} className="rounded-lg border border-line px-3.5 py-1.5 text-sm text-ink hover:border-gold">Simuler un KvK</Link>
+          <Link href={`/calendar?kid=${id}`} className="rounded-lg border border-line px-3.5 py-1.5 text-sm text-ink hover:border-gold">Calendrier</Link>
+        </span>
       </PageTitle>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

@@ -444,3 +444,14 @@ model KingdomEvent {
   @@unique([kingdomId, name, beginAt])
   @@index([kingdomId, endAt])
 }
+
+/// Carte d'un royaume (Jeabslist get_kingdom_map + avant-postes MightPulse),
+/// gardée en cache pour ne pas refaire ~20 appels à chaque visite.
+model KingdomMap {
+  kingdomId  Int      @id
+  /// Données compactes prêtes pour le client (voir src/lib/map/kingdom-map.ts).
+  data       Json
+  /// Date du relevé côté Jeabslist.
+  observedAt DateTime?
+  fetchedAt  DateTime @default(now())
+}
