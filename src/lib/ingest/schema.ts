@@ -9,13 +9,16 @@ const optBig = bigNum.optional().nullable();
 
 export const heroObservation = z.object({
   heroId: z.string().min(1),
+  name: z.string().optional(),
+  rarity: z.string().optional(),
   level: z.number().int().min(1),
   stars: z.number().int().min(0),
   power: optBig,
 });
 
 export const gearObservation = z.object({
-  slot: z.enum(["HELMET", "ARMOR", "GLOVES", "BOOTS", "RING", "AMULET"]),
+  slot: z.string().min(1),
+  name: z.string().optional().nullable(),
   tier: z.string().min(1),
   level: z.number().int().min(0),
   stars: z.number().int().min(0).default(0),
@@ -55,6 +58,6 @@ export type PlayerObservation = z.infer<typeof playerObservation>;
 export type PlayerObservationInput = z.input<typeof playerObservation>;
 
 export const ingestBatch = z.object({
-  source: z.enum(["GIFTCODE_API", "COMMUNITY", "IMPORT", "MANUAL"]),
+  source: z.enum(["GIFTCODE_API", "COMMUNITY", "IMPORT", "MANUAL", "MIGHTPULSE"]),
   players: z.array(playerObservation).min(1).max(5000),
 });

@@ -14,7 +14,11 @@ export interface IngestResult {
  * Point d'entrée unique de toutes les données joueur : met à jour l'état
  * courant, ajoute un snapshot, et détecte transferts et changements de pseudo.
  */
-export async function ingestPlayer(obs: PlayerObservation, source: DataSource): Promise<IngestResult> {
+export async function ingestPlayer(
+  obs: PlayerObservation,
+  source: DataSource,
+  opts: { markRefreshed?: boolean } = {},
+): Promise<IngestResult> {
   const capturedAt = obs.capturedAt ?? new Date();
 
   return prisma.$transaction(async (tx) => {
@@ -49,6 +53,7 @@ export async function ingestPlayer(obs: PlayerObservation, source: DataSource): 
       ...(obs.power != null ? { power: obs.power } : {}),
       ...(obs.kills != null ? { kills: obs.kills } : {}),
       lastSeenAt: capturedAt,
+      ...(opts.markRefreshed ? { refreshedAt: capturedAt } : {}),
     };
 
     if (!existing) {
@@ -106,8 +111,8 @@ export async function ingestPlayer(obs: PlayerObservation, source: DataSource): 
       for (const h of obs.heroes) {
         await tx.hero.upsert({
           where: { id: h.heroId },
-          create: { id: h.heroId, name: h.heroId, rarity: "unknown" },
-          update: {},
+          create: { id: h.heroId, name: h.name ?? h.heroId, rarity: h.rarity ?? "unknown" },
+          update: { ...(h.name ? { name: h.name } : {}), ...(h.rarity ? { rarity: h.rarity } : {}) },
         });
         await tx.playerHero.upsert({
           where: { playerId_heroId: { playerId: obs.playerId, heroId: h.heroId } },
@@ -121,8 +126,8 @@ export async function ingestPlayer(obs: PlayerObservation, source: DataSource): 
       for (const g of obs.gear) {
         await tx.playerGear.upsert({
           where: { playerId_slot: { playerId: obs.playerId, slot: g.slot } },
-          create: { playerId: obs.playerId, ...g, power: g.power ?? null },
-          update: { tier: g.tier, level: g.level, stars: g.stars, power: g.power ?? null },
+          create: { playerId: obs.playerId, ...g, name: g.name ?? null, power: g.power ?? null },
+          update: { name: g.name ?? null, tier: g.tier, level: g.level, stars: g.stars, power: g.power ?? null },
         });
       }
     }

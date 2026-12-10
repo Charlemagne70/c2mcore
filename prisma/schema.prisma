@@ -19,15 +19,7 @@ enum DataSource {
   IMPORT // import en masse (CSV / JSON) par un admin
   MANUAL // correction manuelle par un admin
   DEMO // données fictives de démonstration (seed)
-}
-
-enum GearSlot {
-  HELMET
-  ARMOR
-  GLOVES
-  BOOTS
-  RING
-  AMULET
+  MIGHTPULSE // API publique MightPulse (api.mightpulse.com)
 }
 
 enum RedemptionStatus {
@@ -68,6 +60,8 @@ model KingdomSnapshot {
   playerCount   Int
   activePlayers Int?
   totalKills    BigInt?
+  powerGain7d   BigInt?
+  allianceCount Int?
   source        DataSource
 
   kingdom Kingdom @relation(fields: [kingdomId], references: [id], onDelete: Cascade)
@@ -200,8 +194,9 @@ model PlayerHero {
 
 model PlayerGear {
   playerId  String
-  slot      GearSlot
-  tier      String // ex. "legendary"
+  slot      String // emplacement tel que donné par la source
+  name      String?
+  tier      String // qualité, ex. "legendary"
   level     Int
   stars     Int      @default(0)
   power     BigInt?
@@ -284,4 +279,30 @@ model GiftRedemption {
   giftCode GiftCode @relation(fields: [code], references: [code], onDelete: Cascade)
 
   @@unique([playerId, code])
+}
+
+/// Journal des synchronisations (planifiées ou à la demande) et de la
+/// consommation du quota de l'API externe.
+model SyncRun {
+  id         String    @id @default(cuid())
+  job        String // "daily" | "on-demand" | ...
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  requests   Int       @default(0)
+  items      Int       @default(0)
+  status     String    @default("running") // running | ok | partial | error
+  message    String?
+
+  @@index([job, startedAt])
+}
+
+/// Royaumes et alliances que la synchro quotidienne doit suivre en priorité
+/// (roster complet chaque jour).
+model TrackedTarget {
+  id          String   @id @default(cuid())
+  kingdomId   Int
+  allianceTag String? // null = tout le royaume (top joueurs)
+  createdAt   DateTime @default(now())
+
+  @@unique([kingdomId, allianceTag])
 }
