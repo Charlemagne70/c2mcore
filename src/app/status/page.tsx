@@ -19,6 +19,22 @@ export default async function StatusPage() {
     jl ? jl.usedToday().catch(() => null) : null,
     prisma.playerLead.count(),
   ]);
+  const [cov] = await prisma.$queryRaw<{ kingdoms: bigint; with_alliances: bigint; war: bigint; events: bigint; with_alliance: bigint; with_heroes: bigint }[]>`
+    SELECT
+      (SELECT count(*) FROM "Kingdom") AS kingdoms,
+      (SELECT count(DISTINCT a."kingdomId") FROM "Alliance" a WHERE EXISTS (SELECT 1 FROM "AllianceSnapshot" s WHERE s."allianceId" = a.id AND s."capturedAt" > now() - interval '3 days')) AS with_alliances,
+      (SELECT count(*) FROM "Kingdom" WHERE "warRecordSyncedAt" IS NOT NULL) AS war,
+      (SELECT count(*) FROM "Kingdom" WHERE "eventsSyncedAt" IS NOT NULL) AS events,
+      (SELECT count(*) FROM "Player" WHERE "allianceId" IS NOT NULL) AS with_alliance,
+      (SELECT count(DISTINCT "playerId") FROM "PlayerHero") AS with_heroes`;
+  const K = Number(cov.kingdoms) || 1;
+  const coverage = [
+    { label: "Royaumes avec alliances à jour", n: Number(cov.with_alliances), of: K },
+    { label: "Royaumes avec historique KvK", n: Number(cov.war), of: K },
+    { label: "Royaumes avec calendrier d'événements", n: Number(cov.events), of: K },
+    { label: "Gouverneurs rattachés à une alliance", n: Number(cov.with_alliance), of: players || 1 },
+    { label: "Gouverneurs avec héros", n: Number(cov.with_heroes), of: players || 1 },
+  ];
   return (
     <div className="space-y-6">
       <PageTitle kicker="Transparence" title="État des données">
@@ -31,6 +47,26 @@ export default async function StatusPage() {
         <StatTile label="Quota Jeabslist restant" value={jl && jlUsed != null ? Math.max(0, jl.limits.perDay - jlUsed).toLocaleString("fr-FR") : "—"} hint={jl ? `sur ${jl.limits.perDay.toLocaleString("fr-FR")}` : "clé non configurée"} />
       </div>
       {leads > 0 && <p className="text-sm text-dim">{leads.toLocaleString("fr-FR")} joueurs découverts par Jeabslist attendent leur fiche MightPulse.</p>}
+      <Card title="Couverture des données">
+        <ul className="space-y-4">
+          {coverage.map((c) => {
+            const pct = Math.min(1, c.n / c.of);
+            return (
+              <li key={c.label}>
+                <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+                  <span>{c.label}</span>
+                  <span className="num text-dim"><span className="font-semibold text-ink">{c.n.toLocaleString("fr-FR")}</span> / {c.of.toLocaleString("fr-FR")} · {Math.round(pct * 100)} %</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-elev-2" role="img" aria-label={`${c.label} : ${Math.round(pct * 100)} %`}>
+                  <div className="h-full rounded-full bg-gradient-to-r from-gold-deep to-gold" style={{ width: `${Math.max(pct * 100, pct > 0 ? 1 : 0)}%` }} />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-4 text-xs text-dim">Chaque jour : toutes les alliances (MightPulse), 550 historiques KvK (Jeabslist), et les fiches les plus anciennes. Une fiche ouverte est complétée tout de suite.</p>
+      </Card>
+
       <Card title="Dernières synchros">
         {runs.length === 0 ? <Empty>Aucune synchro pour l&apos;instant.</Empty> : (
           <table className="w-full text-sm">

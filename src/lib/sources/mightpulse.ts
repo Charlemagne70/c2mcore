@@ -294,6 +294,11 @@ export class MightPulseClient {
     return this.get<{ kingdom?: MpKingdom } & MpKingdom>(`/kingdoms/${kid}`);
   }
 
+  /** Fiche royaume avec tous ses classements (top 100) : une seule requête. */
+  kingdomBoards(kid: number, limit = 100) {
+    return this.get<Record<string, unknown>>(`/kingdoms/${kid}`, { include: "boards", limit });
+  }
+
   kingdomRanks(kid: number, board = "personal_power", limit = 100) {
     return this.get<{ rows?: MpRankRow[]; ranks?: MpRankRow[]; boards?: { key?: string; rows?: MpRankRow[] }[] }>(`/kingdoms/${kid}/ranks`, { board, limit });
   }
@@ -335,6 +340,35 @@ export function rankRows(body: { rows?: MpRankRow[]; ranks?: MpRankRow[]; boards
     return b.rows ?? [];
   }
   return body.rows ?? body.ranks ?? [];
+}
+
+/**
+ * Un classement précis dans une réponse `include=boards`, sans repli sur un
+ * autre tableau (contrairement à `rankRows`). Accepte une liste de tableaux
+ * identifiés par key/board/slug/type/name, ou un objet indexé par slug.
+ * `undefined` si le tableau est absent.
+ */
+export function findBoard(body: unknown, slug: string): MpRankRow[] | undefined {
+  const root = (body as { kingdom?: unknown })?.kingdom && typeof (body as { kingdom?: unknown }).kingdom === "object" && (body as { boards?: unknown }).boards === undefined
+    ? (body as { kingdom: Record<string, unknown> }).kingdom
+    : (body as Record<string, unknown>);
+  const boards = root?.boards;
+  const rowsOf = (b: unknown): MpRankRow[] | undefined =>
+    Array.isArray(b) ? (b as MpRankRow[]) : b && typeof b === "object" ? ((b as { rows?: MpRankRow[] }).rows ?? (b as { ranks?: MpRankRow[] }).ranks) : undefined;
+  if (Array.isArray(boards)) {
+    const hit = boards.find((x) => x && [x.key, x.board, x.slug, x.type, x.name].includes(slug));
+    return hit ? rowsOf(hit) : undefined;
+  }
+  if (boards && typeof boards === "object") return rowsOf((boards as Record<string, unknown>)[slug]);
+  return undefined;
+}
+
+/** Noms des tableaux présents (journal de diagnostic). */
+export function boardNames(body: unknown): string[] {
+  const b = (body as { boards?: unknown; kingdom?: { boards?: unknown } })?.boards ?? (body as { kingdom?: { boards?: unknown } })?.kingdom?.boards;
+  if (Array.isArray(b)) return b.map((x) => String(x?.key ?? x?.board ?? x?.slug ?? x?.type ?? x?.name ?? "?"));
+  if (b && typeof b === "object") return Object.keys(b);
+  return [];
 }
 
 /** Les listes MightPulse arrivent sous des clés variables selon l'endpoint. */

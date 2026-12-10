@@ -41,3 +41,31 @@ describe("MightPulseClient et quota minute", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
+
+import { boardNames, findBoard } from "./mightpulse";
+
+describe("findBoard (include=boards)", () => {
+  const players = [{ governor_id: 1, nick_name: "A", score: 10 }];
+  const alliances = [{ aid: 7, abbr: "ABC", name: "Alpha", score: 99 }];
+
+  it("trouve un tableau dans une liste identifiée par key, board ou type", () => {
+    expect(findBoard({ boards: [{ key: "alliance_power", rows: alliances }, { key: "personal_power", rows: players }] }, "personal_power")).toEqual(players);
+    expect(findBoard({ boards: [{ board: "alliance_power", rows: alliances }] }, "alliance_power")).toEqual(alliances);
+    expect(findBoard({ boards: [{ type: "personal_power", ranks: players }] }, "personal_power")).toEqual(players);
+  });
+
+  it("accepte un objet indexé par slug et une enveloppe { kingdom }", () => {
+    expect(findBoard({ boards: { personal_power: players } }, "personal_power")).toEqual(players);
+    expect(findBoard({ kingdom: { boards: { alliance_power: { rows: alliances } } } }, "alliance_power")).toEqual(alliances);
+  });
+
+  it("ne se rabat jamais sur un autre tableau", () => {
+    expect(findBoard({ boards: [{ key: "kills", rows: players }] }, "personal_power")).toBeUndefined();
+    expect(findBoard({ kid: 1 }, "personal_power")).toBeUndefined();
+  });
+
+  it("liste les tableaux présents", () => {
+    expect(boardNames({ boards: [{ key: "a" }, { board: "b" }] })).toEqual(["a", "b"]);
+    expect(boardNames({ boards: { x: [], y: [] } })).toEqual(["x", "y"]);
+  });
+});

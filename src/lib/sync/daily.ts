@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { ingestPlayer } from "@/lib/ingest/ingest";
 import { playerObservation } from "@/lib/ingest/schema";
-import { listOf, rankRows, type MightPulseClient, type MpKingdom, type MpPlayerEnvelope } from "@/lib/sources/mightpulse";
+import { boardNames, findBoard, listOf, rankRows, type MightPulseClient, type MpKingdom, type MpPlayerEnvelope, type MpRankRow } from "@/lib/sources/mightpulse";
 import { baseToObservation, envelopeToObservation } from "@/lib/sources/mightpulse-map";
 import { snapshotAlliances } from "./aggregate";
 import { SYNC } from "./client";
@@ -14,6 +14,7 @@ const PLAYER_BATCH_INCLUDE = "base,heroes,gov_gear";
 
 export interface DailyReport {
   kingdoms: number;
+  alliances: number;
   players: number;
   rosters: number;
   rotated: number;
@@ -39,10 +40,12 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
   const remaining = () => client.lastRate?.remainingDay ?? startRemaining;
   const spent = () => startRemaining - remaining();
   const canSpend = (n = 1) => remaining() - n >= SYNC.onDemandReserve;
-  const report: DailyReport = { kingdoms: 0, players: 0, rosters: 0, rotated: 0, leads: 0, requests: 0, stoppedForBudget: false };
+  const report: DailyReport = { kingdoms: 0, alliances: 0, players: 0, rosters: 0, rotated: 0, leads: 0, requests: 0, stoppedForBudget: false };
   log(`[daily] budget ${budget} requêtes (réserve ${SYNC.onDemandReserve})`);
 
   // 1. Royaumes
+  let useBoards = process.env.MIGHTPULSE_KINGDOM_BOARDS !== "0";
+  let boardsChecked = false;
   const kingdoms: MpKingdom[] = [];
   for (let page = 1; page < 500 && canSpend(); page++) {
     // L'API refuse les pages de plus de 96 royaumes (HTTP 422).
@@ -63,15 +66,68 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
       update: { name: k.name ?? undefined, openedAt: k.opened_on ? new Date(k.opened_on) : undefined },
     });
 
-    const { data } = await client.kingdomRanks(k.kid, "personal_power", 100);
-    const rows = rankRows(data, "personal_power");
+    // Une requête par royaume : top 100 joueurs ET classement des alliances
+    // (include=boards). Si le format n'est pas celui attendu, on revient au
+    // seul classement des joueurs pour le reste de la synchro.
+    let rows: MpRankRow[] = [];
+    let allianceRows: MpRankRow[] = [];
+    if (useBoards) {
+      try {
+        const { data } = await client.kingdomBoards(k.kid, 100);
+        const personal = findBoard(data, "personal_power");
+        if (!boardsChecked) {
+          log(`[daily] tableaux include=boards : ${boardNames(data).join(", ") || "aucun"}`);
+          boardsChecked = true;
+          if (!personal) useBoards = false;
+        }
+        rows = personal ?? [];
+        allianceRows = findBoard(data, "alliance_power") ?? [];
+      } catch (e) {
+        log(`[daily] include=boards ${k.kid} : ${(e as Error).message}`);
+      }
+    }
+    if (!useBoards || rows.length === 0) {
+      const { data } = await client.kingdomRanks(k.kid, "personal_power", 100);
+      rows = rankRows(data, "personal_power");
+    }
     const now = new Date();
+
+    // Alliances du royaume : fiche + photographie de puissance.
+    const allianceNames = new Map<number, { abbr: string; name: string }>();
+    for (const a of allianceRows) {
+      if (!a.abbr || a.abbr.length > 8 || a.score == null) continue;
+      allianceNames.set(a.aid ?? -1, { abbr: a.abbr, name: a.name || a.abbr });
+      const alliance = await prisma.alliance.upsert({
+        where: { kingdomId_tag: { kingdomId: k.kid, tag: a.abbr } },
+        create: { kingdomId: k.kid, tag: a.abbr, name: a.name || a.abbr },
+        update: { name: a.name || a.abbr },
+      });
+      await prisma.allianceSnapshot.create({
+        data: { allianceId: alliance.id, capturedAt: now, power: BigInt(Math.round(a.score)), memberCount: 0, source: "MIGHTPULSE" },
+      });
+      report.alliances++;
+    }
+
     let top100 = 0;
     for (const r of rows) {
       top100 += r.score ?? 0;
       if (!r.governor_id) continue;
+      const known = r.aid != null ? allianceNames.get(r.aid) : undefined;
+      const tag = r.alliance_abbr ?? known?.abbr;
       const parsed = playerObservation.safeParse(
-        baseToObservation({ uid: r.uid ?? 0, governor_id: r.governor_id, nick_name: r.nick_name ?? "", kid: k.kid, power: r.score, avatar_url: r.avatar_url }, now),
+        baseToObservation(
+          {
+            uid: r.uid ?? 0,
+            governor_id: r.governor_id,
+            nick_name: r.nick_name ?? "",
+            kid: k.kid,
+            power: r.score,
+            avatar_url: r.avatar_url,
+            // Classement : l'alliance n'y figure pas toujours ; absente = inconnue (on n'efface rien).
+            ...(tag ? { alliance: { aid: r.aid ?? 0, abbr: tag, name: known?.name ?? tag } } : {}),
+          },
+          now,
+        ),
       );
       if (parsed.success) {
         await ingestPlayer(parsed.data, "MIGHTPULSE");

@@ -88,12 +88,14 @@ async function main() {
       const codes = await lastOk("giftcodes");
       if (!codes || Date.now() - codes.getTime() >= GIFTCODES_EVERY_MS) await run("giftcodes");
       if (mp) {
-        const daily = await lastOk("daily");
-        if (!daily || daily < slot) await run("daily");
+        // Affiches KvK d'abord (quelques requêtes) : la synchro quotidienne peut
+        // occuper le worker plus d'une heure.
         const scores = await lastOk("kvk-scores");
         const kvk = await lastOk("kvk");
         if (!scores || Date.now() - scores.getTime() >= KVK_SCORES_EVERY_MS) await run("kvk-scores");
         else if (!kvk || Date.now() - kvk.getTime() >= KVK_EVERY_MS) await run("kvk");
+        const daily = await lastOk("daily");
+        if (!daily || daily < slot) await run("daily");
       }
       // Après MightPulse : les vainqueurs KvK portent sur les affiches à jour.
       if (jl) {
