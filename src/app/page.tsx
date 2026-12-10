@@ -2,21 +2,24 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Avatar } from "@/components/icons";
 import { Milestones } from "@/components/milestones";
-import { Card, Empty, KingdomBadge, PlayerCell, td, th, trow } from "@/components/ui";
+import { Card, Empty, KingdomBadge, PlayerCell, StatTile, td, th, trow } from "@/components/ui";
 import { SearchBox } from "@/components/search-box";
-import { formatDateTime, formatPower } from "@/lib/format";
+import { formatDateTime, formatPercent, formatPower } from "@/lib/format";
 import { getMilestones } from "@/lib/calendar";
-import { getKingdomRanking, getRecentTransfers, getTopPlayers } from "@/lib/queries";
+import { getKingdomGrowth, getKingdomRanking, getRecentTransfers, getSiteStats, getTopPlayers } from "@/lib/queries";
 import { SITE } from "@/lib/site";
 
 export default async function Home() {
   await connection();
-  const [players, kingdoms, transfers, milestones] = await Promise.all([
+  const [players, kingdoms, transfers, milestones, stats, growth] = await Promise.all([
     getTopPlayers(15),
     getKingdomRanking(),
     getRecentTransfers(8),
     getMilestones(),
+    getSiteStats(),
+    getKingdomGrowth(8),
   ]);
+  const nf = (n: number) => n.toLocaleString("fr-FR");
 
   return (
     <div className="space-y-8">
@@ -33,6 +36,13 @@ export default async function Home() {
         </div>
       </section>
 
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile label="Gouverneurs suivis" value={nf(stats.players)} />
+        <StatTile label="Alliances" value={nf(stats.alliances)} />
+        <StatTile label="Royaumes" value={nf(stats.kingdoms)} />
+        <StatTile label="KvK archivés" value={nf(stats.matches)} hint={stats.transfers ? `${nf(stats.transfers)} transferts sur 30 j` : undefined} />
+      </div>
+
       {milestones.length > 0 && (
         <Card title="Prochains rendez-vous" action={<Link href="/calendar" className="text-xs text-gold">Calendrier →</Link>}>
           <Milestones items={milestones} />
@@ -40,7 +50,7 @@ export default async function Home() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <Card title="Top gouverneurs" className="lg:col-span-3">
+        <Card title="Top gouverneurs" className="lg:col-span-3" action={<Link href="/rankings" className="text-xs text-gold">Classements →</Link>}>
           {players.length === 0 ? (
             <Empty>Aucun joueur indexé pour l&apos;instant.</Empty>
           ) : (
@@ -70,6 +80,20 @@ export default async function Home() {
                   <li key={k.kingdomId} className="flex items-center justify-between">
                     <span className="flex items-center gap-3"><span className="num w-5 text-dim">{i + 1}</span><KingdomBadge id={k.kingdomId} /></span>
                     <span className="num">{formatPower(k.totalPower)}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+
+          <Card title="En forte progression · 7 j">
+            {growth.length === 0 ? <Empty>Pas encore assez d&apos;historique.</Empty> : (
+              <ol className="space-y-2 text-sm">
+                {growth.map((g) => (
+                  <li key={g.kingdomId} className="flex items-center justify-between gap-2">
+                    <KingdomBadge id={g.kingdomId} />
+                    <span className="num text-good">+{formatPower(g.gain)}</span>
+                    <span className="num w-14 text-right text-xs text-dim">{g.pct != null ? `+${formatPercent(g.pct)}` : ""}</span>
                   </li>
                 ))}
               </ol>

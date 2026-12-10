@@ -6,6 +6,7 @@ import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, StatTile, td, th, tr
 import { formatDate, formatDateTime, formatDelta, formatPower } from "@/lib/format";
 import { POWER_BREAKDOWN, SOURCE_LABELS, TIER_COLORS, gearLabel } from "@/lib/labels";
 import { getPlayerFull } from "@/lib/queries";
+import { within } from "@/lib/sync/budget";
 import { ensureFreshPlayer, type RefreshOutcome } from "@/lib/sync/refresh";
 
 const DAY = 24 * 3600 * 1000;
@@ -26,7 +27,7 @@ const REFRESH_NOTE: Partial<Record<RefreshOutcome, string>> = {
 export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // Politique de fraîcheur : 24 h, sauf quand quelqu'un ouvre la fiche.
-  const outcome = await ensureFreshPlayer(id);
+  const outcome = await within(ensureFreshPlayer(id), 10_000, "pending" as RefreshOutcome);
   const p = await getPlayerFull(id);
   if (!p) notFound();
 

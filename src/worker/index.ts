@@ -41,6 +41,7 @@ function todaysSlot(now = new Date()) {
 
 async function main() {
   const mp = getMightPulse();
+  if (mp) mp.interactive = false; // le worker patiente et laisse de la marge au site
   const jl = getJeabslist();
   if (!mp && !jl) {
     console.error("Ni MIGHTPULSE_API_KEY ni JEABSLIST_API_KEY : worker arrêté.");

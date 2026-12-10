@@ -130,9 +130,10 @@ export function DataTable({
         const t = (v as PlayerRef).allianceTag;
         if (t) values.set(t, t);
       } else if (col?.kind === "alliance") values.set((v as AllianceRef).tag, `[${(v as AllianceRef).tag}] ${(v as AllianceRef).name}`);
-      else values.set(String(v), String(v));
+      else values.set(String(v), col?.kind === "kingdom" ? `#${v}` : String(v));
     }
-    return [...values.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    const numeric = col?.kind === "kingdom" || col?.kind === "int";
+    return [...values.entries()].sort((a, b) => (numeric ? Number(a[0]) - Number(b[0]) : a[1].localeCompare(b[1])));
   }, [rows, facet, columns]);
 
   const filtered = useMemo(() => {

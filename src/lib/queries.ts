@@ -157,3 +157,79 @@ export async function getLatestSeason() {
     include: { matches: true },
   });
 }
+
+/** Classement mondial des gouverneurs par puissance ou par kills. */
+export async function getPlayerRanking(by: "power" | "kills", take = 500) {
+  return prisma.player.findMany({
+    where: { [by]: { not: null } },
+    include: { alliance: { select: { id: true, tag: true } } },
+    orderBy: { [by]: "desc" },
+    take,
+  });
+}
+
+/** Classement des alliances d'après leur dernier relevé. */
+export async function getAllianceRanking(take = 300) {
+  return prisma.$queryRaw<
+    { id: string; tag: string; name: string; kingdomId: number; flagUrl: string | null; power: bigint; kills: bigint | null; memberCount: number }[]
+  >`
+    SELECT a.id, a.tag, a.name, a."kingdomId", a."flagUrl", s.power, s.kills, s."memberCount"
+    FROM "Alliance" a
+    JOIN LATERAL (
+      SELECT power, kills, "memberCount" FROM "AllianceSnapshot"
+      WHERE "allianceId" = a.id ORDER BY "capturedAt" DESC LIMIT 1
+    ) s ON true
+    ORDER BY s.power DESC
+    LIMIT ${take}`;
+}
+
+/** Chiffres clés de l'accueil. */
+export async function getSiteStats() {
+  const [row] = await prisma.$queryRaw<{ players: bigint; alliances: bigint; kingdoms: bigint; matches: bigint; transfers: bigint }[]>`
+    SELECT
+      (SELECT count(*) FROM "Player") AS players,
+      (SELECT count(*) FROM "Alliance") AS alliances,
+      (SELECT count(DISTINCT "kingdomId") FROM "KingdomSnapshot") AS kingdoms,
+      (SELECT count(*) FROM "KvkMatch" WHERE "winnerKingdomId" IS NOT NULL) AS matches,
+      (SELECT count(*) FROM "Transfer" WHERE "detectedAt" > now() - interval '30 days') AS transfers`;
+  return Object.fromEntries(Object.entries(row).map(([k, v]) => [k, Number(v)])) as Record<keyof typeof row, number>;
+}
+
+/** Royaumes qui ont le plus gagné de puissance sur 7 jours (d'après MightPulse). */
+export async function getKingdomGrowth(take = 8) {
+  const rows = await prisma.$queryRaw<{ kingdomId: number; totalPower: bigint; gain: bigint }[]>`
+    SELECT * FROM (
+      SELECT DISTINCT ON ("kingdomId") "kingdomId", "totalPower", "powerGain7d" AS gain
+      FROM "KingdomSnapshot"
+      WHERE "powerGain7d" IS NOT NULL AND "capturedAt" > now() - interval '3 days'
+      ORDER BY "kingdomId", "capturedAt" DESC
+    ) k
+    ORDER BY gain DESC
+    LIMIT ${take}`;
+  return rows.map((r) => ({ ...r, pct: r.totalPower > r.gain ? Number(r.gain) / Number(r.totalPower - r.gain) : null }));
+}
+
+/** Bilan des transferts par royaume sur une période : entrées, sorties, solde. */
+export async function getTransferFlows(days = 30, take = 10) {
+  const rows = await prisma.$queryRaw<{ kingdomId: number; incoming: bigint; outgoing: bigint; powerIn: bigint | null; powerOut: bigint | null }[]>`
+    SELECT k AS "kingdomId",
+      count(*) FILTER (WHERE dir = 1) AS incoming,
+      count(*) FILTER (WHERE dir = -1) AS outgoing,
+      sum(p) FILTER (WHERE dir = 1) AS "powerIn",
+      sum(p) FILTER (WHERE dir = -1) AS "powerOut"
+    FROM (
+      SELECT "toKingdomId" AS k, 1 AS dir, "powerAtTransfer" AS p FROM "Transfer" WHERE "detectedAt" > now() - make_interval(days => ${days})
+      UNION ALL
+      SELECT "fromKingdomId", -1, "powerAtTransfer" FROM "Transfer" WHERE "detectedAt" > now() - make_interval(days => ${days})
+    ) t
+    GROUP BY k`;
+  const flows = rows.map((r) => ({
+    kingdomId: r.kingdomId,
+    incoming: Number(r.incoming),
+    outgoing: Number(r.outgoing),
+    net: Number(r.incoming) - Number(r.outgoing),
+    netPower: Number(r.powerIn ?? 0n) - Number(r.powerOut ?? 0n),
+  }));
+  const byPower = [...flows].sort((a, b) => b.netPower - a.netPower);
+  return { gainers: byPower.filter((f) => f.netPower > 0).slice(0, take), losers: byPower.filter((f) => f.netPower < 0).reverse().slice(0, take) };
+}

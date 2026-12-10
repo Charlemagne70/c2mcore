@@ -1,5 +1,6 @@
 import { apiRoute, fail, ok } from "@/lib/api";
 import { getPlayerFull } from "@/lib/queries";
+import { within } from "@/lib/sync/budget";
 import { ensureFreshPlayer } from "@/lib/sync/refresh";
 
 /**
@@ -9,7 +10,7 @@ import { ensureFreshPlayer } from "@/lib/sync/refresh";
 export const GET = apiRoute(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const { id } = await ctx.params;
   if (!/^\d{1,12}$/.test(id)) return fail("bad_request", 400, "Governor ID numérique attendu");
-  const refresh = new URL(req.url).searchParams.get("refresh") === "0" ? "skipped" : await ensureFreshPlayer(id);
+  const refresh = new URL(req.url).searchParams.get("refresh") === "0" ? "skipped" : await within(ensureFreshPlayer(id), 20_000, "pending");
   const p = await getPlayerFull(id);
   if (!p) return fail("not_found", 404);
   const { snapshots, heroes, ...player } = p;

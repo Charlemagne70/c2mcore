@@ -39,6 +39,8 @@ export class MightPulseError extends Error {
 
 export interface RateInfo {
   remainingMinute: number | null;
+  /** Fin de la minute en cours côté MightPulse (epoch secondes). */
+  resetMinute: number | null;
   remainingDay: number | null;
   limitDay: number | null;
   freeFollowup: boolean;
@@ -174,6 +176,13 @@ export class MightPulseClient {
   /** Requêtes comptées pendant la vie du client (pour le journal SyncRun). */
   public counted = 0;
   public lastRate: RateInfo | null = null;
+  /**
+   * Site web (par défaut) : une page n'attend jamais un quota épuisé, elle
+   * échoue tout de suite et se rabat sur Jeabslist ou les données en base.
+   * Worker (false) : patiente, et laisse `minuteHeadroom` requêtes/min au site.
+   */
+  public interactive = true;
+  public minuteHeadroom = Number(process.env.MIGHTPULSE_MINUTE_HEADROOM) || 60;
 
   constructor(private readonly cfg: MightPulseConfig) {}
 
@@ -182,6 +191,17 @@ export class MightPulseClient {
     for (;;) {
       const now = Date.now();
       this.window = this.window.filter((t) => now - t < 60_000);
+      // Le quota minute est partagé par tout le compte (site + worker) : on suit
+      // aussi le compteur du serveur, pas seulement nos propres appels.
+      const r = this.lastRate;
+      if (!this.interactive && r?.remainingMinute != null && r.resetMinute && r.remainingMinute <= this.minuteHeadroom) {
+        const until = r.resetMinute * 1000 + 250;
+        if (until > now) {
+          await sleep(Math.min(until - now, 61_000));
+          this.lastRate = { ...r, remainingMinute: null };
+          continue;
+        }
+      }
       if (this.window.length < limit) {
         this.window.push(now);
         return;
@@ -206,7 +226,7 @@ export class MightPulseClient {
       });
     } catch (e) {
       clearTimeout(timer);
-      if (attempt < 2) {
+      if (!this.interactive && attempt < 2) {
         await sleep(1500 * (attempt + 1));
         return this.get<T>(path, query, attempt + 1);
       }
@@ -220,13 +240,13 @@ export class MightPulseClient {
 
     const retryAfter = Number(res.headers.get("retry-after")) || undefined;
     if (res.status === 429) {
-      if (attempt < 3) {
+      if (!this.interactive && attempt < 3) {
         await sleep((retryAfter ?? 10) * 1000);
         return this.get<T>(path, query, attempt + 1);
       }
       throw new MightPulseError(429, "rate_limited", "Quota MightPulse dépassé", retryAfter);
     }
-    if (res.status >= 500 && attempt < 2) {
+    if (res.status >= 500 && attempt < (this.interactive ? 1 : 2)) {
       await sleep(2000 * (attempt + 1));
       return this.get<T>(path, query, attempt + 1);
     }
@@ -297,6 +317,7 @@ function readRate(h: Headers): RateInfo {
   const num = (k: string) => (h.get(k) != null ? Number(h.get(k)) : null);
   return {
     remainingMinute: num("x-ratelimit-remaining-minute"),
+    resetMinute: num("x-ratelimit-reset-minute"),
     remainingDay: num("x-ratelimit-remaining-day"),
     limitDay: num("x-ratelimit-limit-day"),
     freeFollowup: h.get("x-free-followup") === "1",

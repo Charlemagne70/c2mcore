@@ -3,6 +3,7 @@ import { SearchBox } from "@/components/search-box";
 import { formatPower } from "@/lib/format";
 import { redirect } from "next/navigation";
 import { searchPlayers } from "@/lib/queries";
+import { within } from "@/lib/sync/budget";
 import { ensureFreshPlayer } from "@/lib/sync/refresh";
 
 export const metadata = { title: "Recherche" };
@@ -13,7 +14,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   // Un Governor ID précis (au moins 6 chiffres) : on va le chercher à la source
   // s'il est inconnu ou vieux de plus de 24 h, puis on ouvre directement sa fiche.
   if (/^\d{6,12}$/.test(term)) {
-    const outcome = await ensureFreshPlayer(term);
+    const outcome = await within(ensureFreshPlayer(term), 12_000, "pending" as const);
     if (outcome !== "not_found" && outcome !== "disabled") {
       const found = await searchPlayers(term, 1);
       if (found[0]?.id === term) redirect(`/players/${term}`);

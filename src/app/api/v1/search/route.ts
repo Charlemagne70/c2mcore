@@ -1,6 +1,7 @@
 import { apiRoute, fail, intParam, ok } from "@/lib/api";
 import { prisma } from "@/lib/db";
 import { searchPlayers } from "@/lib/queries";
+import { within } from "@/lib/sync/budget";
 import { ensureFreshPlayer } from "@/lib/sync/refresh";
 
 /**
@@ -16,7 +17,7 @@ export const GET = apiRoute(async (req: Request) => {
   let players = await searchPlayers(q, limit);
   let lookup: string | undefined;
   if (/^\d{6,12}$/.test(q) && !players.some((p) => p.id === q)) {
-    lookup = await ensureFreshPlayer(q);
+    lookup = await within(ensureFreshPlayer(q), 20_000, "pending");
     players = await searchPlayers(q, limit);
   }
   const alliances = await prisma.alliance.findMany({

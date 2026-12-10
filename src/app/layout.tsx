@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SearchBox } from "@/components/search-box";
+import { MobileMenu, NavLinks } from "@/components/site-nav";
 import { UserMenu } from "@/components/user-menu";
 import { SITE } from "@/lib/site";
 import "./globals.css";
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
+  ["/rankings", "Classements"],
   ["/kingdoms", "Royaumes"],
   ["/kvk", "KvK"],
   ["/calendar", "Calendrier"],
@@ -33,7 +35,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="fr">
       <body className="min-h-screen antialiased">
         <header className="sticky top-0 z-20 border-b border-line/80 bg-bg/80 backdrop-blur">
-          <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4">
+          <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 lg:gap-6">
             <Link href="/" className="flex items-center gap-2">
               <Crest />
               <span className="font-[family-name:var(--font-display)] text-lg font-bold tracking-tight">
@@ -41,17 +43,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <span className="text-gold"> Core</span>
               </span>
             </Link>
-            <nav className="flex flex-1 gap-1 overflow-x-auto text-sm">
-              {NAV.map(([href, label]) => (
-                <Link key={href} href={href} className="whitespace-nowrap rounded-lg px-3 py-2 text-dim hover:bg-elev hover:text-ink">
-                  {label}
-                </Link>
-              ))}
-            </nav>
+            <NavLinks items={NAV} />
+            <div className="flex-1 lg:hidden" />
             <div className="hidden md:block">
               <SearchBox compact />
             </div>
             <UserMenu />
+            <MobileMenu items={NAV} />
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>

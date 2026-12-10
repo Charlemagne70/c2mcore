@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { CompareTable, PairForm } from "@/components/compare-table";
+import { TimeChart } from "@/components/time-chart";
 import { Avatar, ItemIcon } from "@/components/icons";
 import { Card, Empty, KingdomBadge, PageTitle, td, th, trow } from "@/components/ui";
 import { compareMetrics, scoreboard, type MetricDef } from "@/lib/compare";
 import { POWER_BREAKDOWN, gearLabel } from "@/lib/labels";
 import { getPlayerFull, type PlayerFull } from "@/lib/queries";
+import { within } from "@/lib/sync/budget";
 import { ensureFreshPlayer } from "@/lib/sync/refresh";
 
 export const metadata = { title: "Comparer deux joueurs" };
@@ -27,7 +29,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const { a = "", b = "" } = await searchParams;
   const ida = a.trim();
   const idb = b.trim();
-  await Promise.all([ida && ensureFreshPlayer(ida), idb && ensureFreshPlayer(idb)]);
+  await Promise.all([ida && within(ensureFreshPlayer(ida), 10_000, null), idb && within(ensureFreshPlayer(idb), 10_000, null)]);
   const [pa, pb] = await Promise.all([ida ? getPlayerFull(ida) : null, idb ? getPlayerFull(idb) : null]);
 
   return (
@@ -55,6 +57,16 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                 <Link href={`/players/${pb.id}`} className="flex items-center gap-3 hover:text-gold"><KingdomBadge id={pb.kingdomId} /> {pb.nickname} <Avatar src={pb.avatarUrl} name={pb.nickname} size="md" /></Link>
               </div>
               <CompareTable rows={rows} nameA={pa.nickname} nameB={pb.nickname} />
+            </Card>
+
+            <Card title="Évolution de la puissance">
+              <TimeChart
+                label={`Puissance de ${pa.nickname} et ${pb.nickname}`}
+                series={[pa, pb].map((p) => ({
+                  name: p.nickname,
+                  points: p.snapshots.filter((s) => s.power != null).map((s) => [s.capturedAt.getTime(), Number(s.power)] as [number, number]),
+                }))}
+              />
             </Card>
 
             <div className="grid gap-6 lg:grid-cols-2">
