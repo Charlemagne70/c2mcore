@@ -32,10 +32,13 @@ export interface DailyReport {
  */
 export async function runDaily(client: MightPulseClient, log: (m: string) => void = console.log): Promise<DailyReport> {
   const usage = await client.usage();
-  const budget = Math.max(0, usage.data.daily.remaining - SYNC.onDemandReserve);
-  const start = client.counted;
-  const spent = () => client.counted - start;
-  const canSpend = (n = 1) => spent() + n <= budget;
+  const startRemaining = usage.data.daily.remaining;
+  const budget = Math.max(0, startRemaining - SYNC.onDemandReserve);
+  // Le compteur qui fait foi est celui de MightPulse (en-tête de chaque réponse) :
+  // un lot de 50 joueurs coûte 50 requêtes, un roster une par membre.
+  const remaining = () => client.lastRate?.remainingDay ?? startRemaining;
+  const spent = () => startRemaining - remaining();
+  const canSpend = (n = 1) => remaining() - n >= SYNC.onDemandReserve;
   const report: DailyReport = { kingdoms: 0, players: 0, rosters: 0, rotated: 0, leads: 0, requests: 0, stoppedForBudget: false };
   log(`[daily] budget ${budget} requêtes (réserve ${SYNC.onDemandReserve})`);
 
