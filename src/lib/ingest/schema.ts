@@ -1,0 +1,60 @@
+import { z } from "zod";
+
+/** Nombre ou chaîne numérique (les exports tableur mettent souvent des strings). */
+const bigNum = z
+  .union([z.number(), z.string().regex(/^\d+$/), z.bigint()])
+  .transform((v) => BigInt(v));
+
+const optBig = bigNum.optional().nullable();
+
+export const heroObservation = z.object({
+  heroId: z.string().min(1),
+  level: z.number().int().min(1),
+  stars: z.number().int().min(0),
+  power: optBig,
+});
+
+export const gearObservation = z.object({
+  slot: z.enum(["HELMET", "ARMOR", "GLOVES", "BOOTS", "RING", "AMULET"]),
+  tier: z.string().min(1),
+  level: z.number().int().min(0),
+  stars: z.number().int().min(0).default(0),
+  power: optBig,
+});
+
+/**
+ * Une observation de joueur, quelle que soit sa source. Seuls l'ID, le pseudo
+ * et le royaume sont obligatoires ; tout le reste enrichit le profil s'il est là.
+ */
+export const playerObservation = z.object({
+  playerId: z.string().regex(/^\d+$/, "Governor ID numérique attendu"),
+  nickname: z.string().min(1),
+  kingdomId: z.number().int().positive(),
+  capturedAt: z.coerce.date().optional(),
+  avatarUrl: z.string().url().optional().nullable(),
+  alliance: z
+    .object({ tag: z.string().min(1).max(8), name: z.string().min(1) })
+    .optional()
+    .nullable(),
+  castleLevel: z.number().int().min(1).optional().nullable(),
+  power: optBig,
+  kills: optBig,
+  deaths: optBig,
+  troopPower: optBig,
+  heroPower: optBig,
+  buildingPower: optBig,
+  researchPower: optBig,
+  gearPower: optBig,
+  charmPower: optBig,
+  petPower: optBig,
+  heroes: z.array(heroObservation).optional(),
+  gear: z.array(gearObservation).optional(),
+});
+
+export type PlayerObservation = z.infer<typeof playerObservation>;
+export type PlayerObservationInput = z.input<typeof playerObservation>;
+
+export const ingestBatch = z.object({
+  source: z.enum(["GIFTCODE_API", "COMMUNITY", "IMPORT", "MANUAL"]),
+  players: z.array(playerObservation).min(1).max(5000),
+});

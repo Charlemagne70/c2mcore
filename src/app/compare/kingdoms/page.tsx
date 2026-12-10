@@ -1,0 +1,44 @@
+import Link from "next/link";
+import { WinGauge } from "@/components/charts";
+import { CompareTable, PairForm } from "@/components/compare-table";
+import { Card, Empty, PageTitle } from "@/components/ui";
+import { compareMetrics, type MetricDef } from "@/lib/compare";
+import { predictKvk, type KingdomStrength } from "@/lib/kvk/predict";
+import { getEloTable, getKingdomStrength } from "@/lib/queries";
+
+export const metadata = { title: "Comparer deux royaumes" };
+
+const METRICS: MetricDef<KingdomStrength>[] = [
+  { key: "total", label: "Puissance totale", get: (k) => k.totalPower },
+  { key: "top100", label: "Top 100", get: (k) => k.top100Power },
+  { key: "active", label: "Puissance active", get: (k) => k.activePower },
+  { key: "growth", label: "Croissance 7 j (‰)", get: (k) => (k.growth7d == null ? null : Math.round(k.growth7d * 1000)) },
+  { key: "elo", label: "Elo KvK", get: (k) => (k.elo ? Math.round(k.elo.rating) : null) },
+];
+
+export default async function CompareKingdomsPage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
+  const { a = "", b = "" } = await searchParams;
+  const elo = await getEloTable();
+  const [ka, kb] = await Promise.all([
+    /^\d+$/.test(a) ? getKingdomStrength(Number(a), elo) : null,
+    /^\d+$/.test(b) ? getKingdomStrength(Number(b), elo) : null,
+  ]);
+  return (
+    <div className="space-y-6">
+      <PageTitle kicker="Face à face" title="Comparer deux royaumes" />
+      <PairForm action="/compare/kingdoms" a={a} b={b} placeholder="N° de royaume" />
+      {(a && !ka) || (b && !kb) ? <Empty>Royaume sans données : {[a && !ka && a, b && !kb && b].filter(Boolean).join(", ")}</Empty> : null}
+      {ka && kb && (
+        <>
+          <Card title="Pronostic KvK si ces royaumes s'affrontaient">
+            <WinGauge probA={predictKvk(ka, kb).probA} labelA={`#${ka.kingdomId}`} labelB={`#${kb.kingdomId}`} />
+            <Link href={`/kvk/predict?a=${ka.kingdomId}&b=${kb.kingdomId}`} className="mt-3 inline-block text-sm text-gold hover:underline">Détail du modèle →</Link>
+          </Card>
+          <Card title="Statistiques">
+            <CompareTable rows={compareMetrics(ka, kb, METRICS)} nameA={`Royaume #${ka.kingdomId}`} nameB={`Royaume #${kb.kingdomId}`} />
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

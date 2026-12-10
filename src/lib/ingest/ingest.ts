@@ -1,0 +1,132 @@
+import { prisma } from "@/lib/db";
+import type { DataSource } from "@/generated/prisma/client";
+import type { PlayerObservation } from "./schema";
+import { detectTransfer } from "./transfers";
+
+export interface IngestResult {
+  playerId: string;
+  created: boolean;
+  transfer: { from: number; to: number } | null;
+  renamed: { from: string; to: string } | null;
+}
+
+/**
+ * Point d'entrée unique de toutes les données joueur : met à jour l'état
+ * courant, ajoute un snapshot, et détecte transferts et changements de pseudo.
+ */
+export async function ingestPlayer(obs: PlayerObservation, source: DataSource): Promise<IngestResult> {
+  const capturedAt = obs.capturedAt ?? new Date();
+
+  return prisma.$transaction(async (tx) => {
+    await tx.kingdom.upsert({ where: { id: obs.kingdomId }, create: { id: obs.kingdomId }, update: {} });
+
+    let allianceId: string | null = null;
+    if (obs.alliance) {
+      const alliance = await tx.alliance.upsert({
+        where: { kingdomId_tag: { kingdomId: obs.kingdomId, tag: obs.alliance.tag } },
+        create: { kingdomId: obs.kingdomId, tag: obs.alliance.tag, name: obs.alliance.name },
+        update: { name: obs.alliance.name },
+      });
+      allianceId = alliance.id;
+    }
+
+    const existing = await tx.player.findUnique({ where: { id: obs.playerId } });
+    const lastSnapshot = await tx.playerSnapshot.findFirst({
+      where: { playerId: obs.playerId },
+      orderBy: { capturedAt: "desc" },
+      select: { kingdomId: true, capturedAt: true },
+    });
+    const isLatest = !lastSnapshot || capturedAt >= lastSnapshot.capturedAt;
+
+    const current = {
+      nickname: obs.nickname,
+      kingdomId: obs.kingdomId,
+      // Une source sans alliance (ex. API codes cadeaux) ne doit pas effacer
+      // l'alliance connue : on ne la touche que si l'observation la fournit.
+      ...(obs.alliance !== undefined ? { allianceId } : {}),
+      ...(obs.avatarUrl ? { avatarUrl: obs.avatarUrl } : {}),
+      ...(obs.castleLevel ? { castleLevel: obs.castleLevel } : {}),
+      ...(obs.power != null ? { power: obs.power } : {}),
+      ...(obs.kills != null ? { kills: obs.kills } : {}),
+      lastSeenAt: capturedAt,
+    };
+
+    if (!existing) {
+      await tx.player.create({ data: { id: obs.playerId, ...current, allianceId } });
+    } else if (isLatest) {
+      await tx.player.update({ where: { id: obs.playerId }, data: current });
+    }
+
+    await tx.playerSnapshot.create({
+      data: {
+        playerId: obs.playerId,
+        capturedAt,
+        nickname: obs.nickname,
+        kingdomId: obs.kingdomId,
+        allianceId: obs.alliance !== undefined ? allianceId : (existing?.allianceId ?? null),
+        castleLevel: obs.castleLevel ?? null,
+        power: obs.power ?? null,
+        kills: obs.kills ?? null,
+        deaths: obs.deaths ?? null,
+        troopPower: obs.troopPower ?? null,
+        heroPower: obs.heroPower ?? null,
+        buildingPower: obs.buildingPower ?? null,
+        researchPower: obs.researchPower ?? null,
+        gearPower: obs.gearPower ?? null,
+        charmPower: obs.charmPower ?? null,
+        petPower: obs.petPower ?? null,
+        source,
+      },
+    });
+
+    let transfer: IngestResult["transfer"] = null;
+    const t = detectTransfer(lastSnapshot, { kingdomId: obs.kingdomId, capturedAt });
+    if (t) {
+      await tx.transfer.create({
+        data: {
+          playerId: obs.playerId,
+          fromKingdomId: t.fromKingdomId,
+          toKingdomId: t.toKingdomId,
+          detectedAt: t.detectedAt,
+          powerAtTransfer: obs.power ?? existing?.power ?? null,
+        },
+      });
+      transfer = { from: t.fromKingdomId, to: t.toKingdomId };
+    }
+
+    let renamed: IngestResult["renamed"] = null;
+    if (existing && isLatest && existing.nickname !== obs.nickname) {
+      await tx.playerNameChange.create({
+        data: { playerId: obs.playerId, oldName: existing.nickname, newName: obs.nickname, detectedAt: capturedAt },
+      });
+      renamed = { from: existing.nickname, to: obs.nickname };
+    }
+
+    if (isLatest && obs.heroes) {
+      for (const h of obs.heroes) {
+        await tx.hero.upsert({
+          where: { id: h.heroId },
+          create: { id: h.heroId, name: h.heroId, rarity: "unknown" },
+          update: {},
+        });
+        await tx.playerHero.upsert({
+          where: { playerId_heroId: { playerId: obs.playerId, heroId: h.heroId } },
+          create: { playerId: obs.playerId, heroId: h.heroId, level: h.level, stars: h.stars, power: h.power ?? null },
+          update: { level: h.level, stars: h.stars, power: h.power ?? null },
+        });
+      }
+    }
+
+    if (isLatest && obs.gear) {
+      for (const g of obs.gear) {
+        await tx.playerGear.upsert({
+          where: { playerId_slot: { playerId: obs.playerId, slot: g.slot } },
+          create: { playerId: obs.playerId, ...g, power: g.power ?? null },
+          update: { tier: g.tier, level: g.level, stars: g.stars, power: g.power ?? null },
+        });
+      }
+    }
+
+    return { playerId: obs.playerId, created: !existing, transfer, renamed };
+  });
+}

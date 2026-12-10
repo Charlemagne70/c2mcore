@@ -1,0 +1,287 @@
+// Schéma de données c2mcore — tracker de stats Kingshot.
+// Principe : les entités (Player, Alliance, Kingdom) portent l'état courant,
+// les *Snapshot portent l'historique horodaté. Toute stat affichée dans le
+// temps (courbes, deltas 7j, transferts) est dérivée des snapshots.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Provenance d'une donnée : utile pour pondérer la confiance et auditer.
+enum DataSource {
+  GIFTCODE_API // endpoint public du site de codes cadeaux (infos de base)
+  COMMUNITY // saisie / capture soumise par un utilisateur
+  IMPORT // import en masse (CSV / JSON) par un admin
+  MANUAL // correction manuelle par un admin
+  DEMO // données fictives de démonstration (seed)
+}
+
+enum GearSlot {
+  HELMET
+  ARMOR
+  GLOVES
+  BOOTS
+  RING
+  AMULET
+}
+
+enum RedemptionStatus {
+  PENDING
+  SUCCESS
+  ALREADY_REDEEMED
+  EXPIRED
+  INVALID
+  ERROR
+}
+
+model Kingdom {
+  id        Int       @id // numéro du royaume (ex. 1234)
+  name      String?
+  openedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  players   Player[]
+  alliances Alliance[]
+  snapshots KingdomSnapshot[]
+
+  transfersOut Transfer[] @relation("TransferFrom")
+  transfersIn  Transfer[] @relation("TransferTo")
+
+  kvkAsA KvkMatch[] @relation("KvkSideA")
+  kvkAsB KvkMatch[] @relation("KvkSideB")
+  kvkWon KvkMatch[] @relation("KvkWinner")
+}
+
+model KingdomSnapshot {
+  id            String     @id @default(cuid())
+  kingdomId     Int
+  capturedAt    DateTime   @default(now())
+  totalPower    BigInt
+  activePower   BigInt? // puissance des joueurs actifs sur 7 jours
+  top100Power   BigInt? // somme des 100 plus gros joueurs : pèse le plus en KvK
+  playerCount   Int
+  activePlayers Int?
+  totalKills    BigInt?
+  source        DataSource
+
+  kingdom Kingdom @relation(fields: [kingdomId], references: [id], onDelete: Cascade)
+
+  @@index([kingdomId, capturedAt])
+}
+
+model Alliance {
+  id        String   @id @default(cuid())
+  tag       String // ex. "ABC"
+  name      String
+  kingdomId Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  kingdom   Kingdom            @relation(fields: [kingdomId], references: [id])
+  members   Player[]
+  snapshots AllianceSnapshot[]
+
+  @@unique([kingdomId, tag])
+  @@index([name])
+}
+
+model AllianceSnapshot {
+  id          String     @id @default(cuid())
+  allianceId  String
+  capturedAt  DateTime   @default(now())
+  power       BigInt
+  kills       BigInt?
+  memberCount Int
+  source      DataSource
+
+  alliance Alliance @relation(fields: [allianceId], references: [id], onDelete: Cascade)
+
+  @@index([allianceId, capturedAt])
+}
+
+model Player {
+  id          String   @id // Governor ID (fid) du jeu
+  nickname    String
+  avatarUrl   String?
+  kingdomId   Int
+  allianceId  String?
+  castleLevel Int?
+  // Dernières valeurs connues, dénormalisées pour les classements rapides.
+  power       BigInt?
+  kills       BigInt?
+  lastSeenAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  kingdom     Kingdom            @relation(fields: [kingdomId], references: [id])
+  alliance    Alliance?          @relation(fields: [allianceId], references: [id], onDelete: SetNull)
+  snapshots   PlayerSnapshot[]
+  heroes      PlayerHero[]
+  gear        PlayerGear[]
+  transfers   Transfer[]
+  redemptions GiftRedemption[]
+  nameHistory PlayerNameChange[]
+
+  @@index([kingdomId, power(sort: Desc)])
+  @@index([allianceId])
+  @@index([nickname])
+}
+
+model PlayerNameChange {
+  id         String   @id @default(cuid())
+  playerId   String
+  oldName    String
+  newName    String
+  detectedAt DateTime @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, detectedAt])
+}
+
+/// Photo complète d'un joueur à un instant t. Les champs détaillés sont
+/// optionnels : la source GIFTCODE_API ne donne que pseudo / royaume / château.
+model PlayerSnapshot {
+  id            String     @id @default(cuid())
+  playerId      String
+  capturedAt    DateTime   @default(now())
+  nickname      String
+  kingdomId     Int
+  allianceId    String?
+  castleLevel   Int?
+  power         BigInt?
+  kills         BigInt?
+  deaths        BigInt?
+  troopPower    BigInt?
+  heroPower     BigInt?
+  buildingPower BigInt?
+  researchPower BigInt?
+  gearPower     BigInt?
+  charmPower    BigInt?
+  petPower      BigInt?
+  source        DataSource
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, capturedAt])
+  @@index([capturedAt])
+}
+
+/// Catalogue des héros du jeu.
+model Hero {
+  id         String  @id // slug, ex. "amadeus"
+  name       String
+  rarity     String // "rare" | "epic" | "mythic"
+  generation Int     @default(1)
+  troopType  String? // "infantry" | "cavalry" | "archer"
+
+  owners PlayerHero[]
+}
+
+model PlayerHero {
+  playerId  String
+  heroId    String
+  level     Int
+  stars     Int
+  power     BigInt?
+  updatedAt DateTime @updatedAt
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  hero   Hero   @relation(fields: [heroId], references: [id])
+
+  @@id([playerId, heroId])
+}
+
+model PlayerGear {
+  playerId  String
+  slot      GearSlot
+  tier      String // ex. "legendary"
+  level     Int
+  stars     Int      @default(0)
+  power     BigInt?
+  updatedAt DateTime @updatedAt
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, slot])
+}
+
+/// Transfert détecté automatiquement quand deux snapshots successifs d'un
+/// joueur n'ont pas le même royaume.
+model Transfer {
+  id              String   @id @default(cuid())
+  playerId        String
+  fromKingdomId   Int
+  toKingdomId     Int
+  detectedAt      DateTime @default(now())
+  powerAtTransfer BigInt?
+
+  player      Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  fromKingdom Kingdom @relation("TransferFrom", fields: [fromKingdomId], references: [id])
+  toKingdom   Kingdom @relation("TransferTo", fields: [toKingdomId], references: [id])
+
+  @@index([detectedAt])
+  @@index([fromKingdomId, detectedAt])
+  @@index([toKingdomId, detectedAt])
+}
+
+model KvkSeason {
+  id       Int       @id @default(autoincrement())
+  number   Int       @unique
+  startsAt DateTime
+  endsAt   DateTime?
+
+  matches KvkMatch[]
+}
+
+model KvkMatch {
+  id              String    @id @default(cuid())
+  seasonId        Int
+  kingdomAId      Int
+  kingdomBId      Int
+  winnerKingdomId Int?
+  scoreA          BigInt?
+  scoreB          BigInt?
+  // Prédiction figée au moment de l'annonce du matchup, pour mesurer
+  // a posteriori la précision du modèle.
+  predictedProbA  Float?
+  predictedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  season   KvkSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  kingdomA Kingdom   @relation("KvkSideA", fields: [kingdomAId], references: [id])
+  kingdomB Kingdom   @relation("KvkSideB", fields: [kingdomBId], references: [id])
+  winner   Kingdom?  @relation("KvkWinner", fields: [winnerKingdomId], references: [id])
+
+  @@unique([seasonId, kingdomAId, kingdomBId])
+}
+
+model GiftCode {
+  code      String    @id
+  rewards   String?
+  expiresAt DateTime?
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+
+  redemptions GiftRedemption[]
+}
+
+model GiftRedemption {
+  id         String           @id @default(cuid())
+  playerId   String
+  code       String
+  status     RedemptionStatus @default(PENDING)
+  message    String?
+  redeemedAt DateTime         @default(now())
+
+  player   Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  giftCode GiftCode @relation(fields: [code], references: [code], onDelete: Cascade)
+
+  @@unique([playerId, code])
+}

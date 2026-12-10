@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/*
+ * Identité C2M — « salle des cartes » : fond bleu nuit, accent or royal,
+ * contours fins. Les couleurs de données (A = bleu, B = orange) viennent
+ * d'une palette validée daltonisme ; ne pas les réutiliser comme déco.
+ */
+:root {
+  color-scheme: dark;
+  --bg: #0b1020;
+  --bg-elev: #121a2e;
+  --bg-elev-2: #19233b;
+  --line: #26324d;
+  --text: #e9edf6;
+  --text-dim: #93a0bd;
+  --gold: #e8b84a;
+  --gold-soft: #e8b84a22;
+  --series-a: #338ced;
+  --series-b: #e76624;
+  --good: #0aac23;
+  --critical: #dc3c3d;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-elev: var(--bg-elev);
+  --color-elev-2: var(--bg-elev-2);
+  --color-line: var(--line);
+  --color-ink: var(--text);
+  --color-dim: var(--text-dim);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-series-a: var(--series-a);
+  --color-series-b: var(--series-b);
+  --color-good: var(--good);
+  --color-critical: var(--critical);
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-display: "Trebuchet MS", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background:
+    radial-gradient(1200px 500px at 10% -10%, #1b2a55 0%, transparent 60%),
+    radial-gradient(900px 400px at 110% 0%, #2a1f3f 0%, transparent 55%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum";
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}

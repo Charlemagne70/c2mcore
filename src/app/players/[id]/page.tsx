@@ -1,0 +1,164 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PowerChart } from "@/components/charts";
+import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, StatTile, td, th, trow } from "@/components/ui";
+import { formatDate, formatDateTime, formatDelta, formatPower } from "@/lib/format";
+import { GEAR_LABELS, GEAR_ORDER, POWER_BREAKDOWN, SOURCE_LABELS, TIER_COLORS } from "@/lib/labels";
+import { getPlayerFull } from "@/lib/queries";
+
+const DAY = 24 * 3600 * 1000;
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const p = await getPlayerFull(id);
+  return { title: p ? `${p.nickname} (#${p.kingdomId})` : "Joueur introuvable" };
+}
+
+export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const p = await getPlayerFull(id);
+  if (!p) notFound();
+
+  const withPower = p.snapshots.filter((s) => s.power != null);
+  const latest = p.snapshots.at(-1);
+  const now = latest?.capturedAt.getTime() ?? 0;
+  const weekAgo = [...withPower].reverse().find((s) => s.capturedAt.getTime() <= now - 7 * DAY);
+  const delta7d = latest?.power != null && weekAgo?.power != null ? Number(latest.power - weekAgo.power) : null;
+  const detailed = [...p.snapshots].reverse().find((s) => s.troopPower != null || s.heroPower != null);
+  const gearBySlot = new Map(p.gear.map((g) => [g.slot, g]));
+
+  return (
+    <div className="space-y-6">
+      <PageTitle
+        kicker={`Gouverneur · ID ${p.id}`}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {p.alliance && <AllianceTag id={p.alliance.id} tag={p.alliance.tag} />}
+            {p.nickname}
+            <KingdomBadge id={p.kingdomId} />
+          </span>
+        }
+      >
+        Vu pour la dernière fois le {formatDateTime(p.lastSeenAt)}
+        {latest && <> · source : {SOURCE_LABELS[latest.source]}</>}
+        {" · "}
+        <Link href={`/compare?a=${p.id}`} className="text-gold hover:underline">Comparer avec…</Link>
+      </PageTitle>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile label="Puissance" value={formatPower(p.power)} hint={delta7d != null ? `${formatDelta(delta7d)} sur 7 j` : undefined} />
+        <StatTile label="Kills" value={formatPower(p.kills)} />
+        <StatTile label="Château" value={p.castleLevel ?? "—"} />
+        <StatTile label="Transferts" value={p.transfers.length} />
+      </div>
+
+      <Card title="Évolution de la puissance">
+        <PowerChart
+          label={`Puissance de ${p.nickname} dans le temps`}
+          points={withPower.map((s) => ({ t: s.capturedAt, v: Number(s.power) }))}
+        />
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card title="Répartition de la puissance">
+          {!detailed ? (
+            <Empty>Pas de détail de puissance pour ce joueur.</Empty>
+          ) : (
+            <table className="w-full text-sm">
+              <tbody>
+                {POWER_BREAKDOWN.map(([key, label]) => {
+                  const v = detailed[key];
+                  const share = v != null && detailed.power ? Number(v) / Number(detailed.power) : null;
+                  return (
+                    <tr key={key} className={trow}>
+                      <td className={td}>{label}</td>
+                      <td className={`${td} w-1/2`}>
+                        {share != null && (
+                          <div className="h-1.5 rounded-full bg-line">
+                            <div className="h-1.5 rounded-full bg-series-a" style={{ width: `${Math.min(100, share * 100)}%` }} />
+                          </div>
+                        )}
+                      </td>
+                      <td className={`${td} num text-right`}>{formatPower(v)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </Card>
+
+        <Card title="Équipement du gouverneur">
+          {p.gear.length === 0 ? (
+            <Empty>Équipement non renseigné.</Empty>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {GEAR_ORDER.map((slot) => {
+                const g = gearBySlot.get(slot);
+                return (
+                  <div key={slot} className="rounded-xl border border-line bg-elev-2/70 p-3">
+                    <div className="text-xs uppercase tracking-wider text-dim">{GEAR_LABELS[slot]}</div>
+                    {g ? (
+                      <>
+                        <div className={`mt-1 font-semibold capitalize ${TIER_COLORS[g.tier] ?? ""}`}>{g.tier}</div>
+                        <div className="num text-sm text-dim">Niv. {g.level} · {"★".repeat(g.stars) || "—"}</div>
+                      </>
+                    ) : (
+                      <div className="mt-1 text-dim">—</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      <Card title="Héros">
+        {p.heroes.length === 0 ? (
+          <Empty>Héros non renseignés.</Empty>
+        ) : (
+          <table className="w-full text-sm">
+            <thead><tr><th className={th}>Héros</th><th className={th}>Rareté</th><th className={th}>Niveau</th><th className={th}>Étoiles</th><th className={`${th} text-right`}>Puissance</th></tr></thead>
+            <tbody>
+              {p.heroes.map((h) => (
+                <tr key={h.heroId} className={trow}>
+                  <td className={`${td} font-medium`}>{h.hero.name}</td>
+                  <td className={`${td} capitalize ${TIER_COLORS[h.hero.rarity] ?? "text-dim"}`}>{h.hero.rarity}</td>
+                  <td className={`${td} num`}>{h.level}</td>
+                  <td className={`${td} text-gold`}>{"★".repeat(h.stars) || "—"}</td>
+                  <td className={`${td} num text-right`}>{formatPower(h.power)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card title="Historique des transferts">
+          {p.transfers.length === 0 ? <Empty>Aucun transfert détecté.</Empty> : (
+            <ul className="space-y-2 text-sm">
+              {p.transfers.map((t) => (
+                <li key={t.id} className="flex items-center justify-between">
+                  <span className="flex items-center gap-1"><KingdomBadge id={t.fromKingdomId} /><span className="text-dim">→</span><KingdomBadge id={t.toKingdomId} /></span>
+                  <span className="num text-dim">{formatPower(t.powerAtTransfer)}</span>
+                  <span className="text-dim">{formatDate(t.detectedAt)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Anciens pseudos">
+          {p.nameHistory.length === 0 ? <Empty>Aucun changement de pseudo.</Empty> : (
+            <ul className="space-y-2 text-sm">
+              {p.nameHistory.map((n) => (
+                <li key={n.id} className="flex justify-between"><span>{n.oldName} <span className="text-dim">→</span> {n.newName}</span><span className="text-dim">{formatDate(n.detectedAt)}</span></li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

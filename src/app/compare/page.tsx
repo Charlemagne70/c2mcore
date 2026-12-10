@@ -1,0 +1,99 @@
+import Link from "next/link";
+import { CompareTable, PairForm } from "@/components/compare-table";
+import { Card, Empty, KingdomBadge, PageTitle, td, th, trow } from "@/components/ui";
+import { compareMetrics, scoreboard, type MetricDef } from "@/lib/compare";
+import { GEAR_LABELS, GEAR_ORDER, POWER_BREAKDOWN } from "@/lib/labels";
+import { getPlayerFull, type PlayerFull } from "@/lib/queries";
+
+export const metadata = { title: "Comparer deux joueurs" };
+
+function latestDetailed(p: PlayerFull) {
+  return [...p.snapshots].reverse().find((s) => s.power != null) ?? p.snapshots.at(-1) ?? null;
+}
+
+const n = (v: bigint | null | undefined) => (v == null ? null : Number(v));
+
+const METRICS: MetricDef<PlayerFull>[] = [
+  { key: "power", label: "Puissance", get: (p) => n(p.power) },
+  { key: "kills", label: "Kills", get: (p) => n(p.kills) },
+  { key: "deaths", label: "Pertes", get: (p) => n(latestDetailed(p)?.deaths), lowerIsBetter: true },
+  ...POWER_BREAKDOWN.map(([key, label]) => ({ key, label, get: (p: PlayerFull) => n(latestDetailed(p)?.[key]) })),
+  { key: "castle", label: "Château", get: (p) => p.castleLevel },
+];
+
+export default async function ComparePage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
+  const { a = "", b = "" } = await searchParams;
+  const [pa, pb] = await Promise.all([a ? getPlayerFull(a.trim()) : null, b ? getPlayerFull(b.trim()) : null]);
+
+  return (
+    <div className="space-y-6">
+      <PageTitle kicker="Face à face" title="Comparer deux gouverneurs">
+        Entre deux Governor ID. Pour les royaumes : <Link href="/compare/kingdoms" className="text-gold hover:underline">comparer deux royaumes</Link>.
+      </PageTitle>
+      <PairForm action="/compare" a={a} b={b} placeholder="Governor ID" />
+
+      {(a && !pa) || (b && !pb) ? <Empty>Joueur introuvable : {[a && !pa && a, b && !pb && b].filter(Boolean).join(", ")}</Empty> : null}
+
+      {pa && pb && (() => {
+        const rows = compareMetrics(pa, pb, METRICS);
+        const score = scoreboard(rows);
+        const heroIds = Array.from(new Set([...pa.heroes, ...pb.heroes].map((h) => h.heroId)));
+        const heroA = new Map(pa.heroes.map((h) => [h.heroId, h]));
+        const heroB = new Map(pb.heroes.map((h) => [h.heroId, h]));
+        const gearA = new Map(pa.gear.map((g) => [g.slot, g]));
+        const gearB = new Map(pb.gear.map((g) => [g.slot, g]));
+        return (
+          <>
+            <Card title={<>Statistiques <span className="num ml-2 normal-case tracking-normal text-ink">{score.a} – {score.b}</span></>}>
+              <div className="mb-4 flex justify-between text-sm">
+                <Link href={`/players/${pa.id}`} className="hover:text-gold">{pa.nickname} <KingdomBadge id={pa.kingdomId} /></Link>
+                <Link href={`/players/${pb.id}`} className="hover:text-gold"><KingdomBadge id={pb.kingdomId} /> {pb.nickname}</Link>
+              </div>
+              <CompareTable rows={rows} nameA={pa.nickname} nameB={pb.nickname} />
+            </Card>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Card title="Héros">
+                {heroIds.length === 0 ? <Empty>Pas de héros renseignés.</Empty> : (
+                  <table className="w-full text-sm">
+                    <thead><tr><th className={th}>Héros</th><th className={`${th} text-right`}>{pa.nickname}</th><th className={`${th} text-right`}>{pb.nickname}</th></tr></thead>
+                    <tbody>
+                      {heroIds.map((id) => {
+                        const x = heroA.get(id); const y = heroB.get(id);
+                        const name = (x ?? y)!.hero.name;
+                        return (
+                          <tr key={id} className={trow}>
+                            <td className={td}>{name}</td>
+                            <td className={`${td} num text-right`}>{x ? `niv. ${x.level} · ${x.stars}★` : "—"}</td>
+                            <td className={`${td} num text-right`}>{y ? `niv. ${y.level} · ${y.stars}★` : "—"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </Card>
+              <Card title="Équipement">
+                <table className="w-full text-sm">
+                  <thead><tr><th className={th}>Pièce</th><th className={`${th} text-right`}>{pa.nickname}</th><th className={`${th} text-right`}>{pb.nickname}</th></tr></thead>
+                  <tbody>
+                    {GEAR_ORDER.map((slot) => {
+                      const x = gearA.get(slot); const y = gearB.get(slot);
+                      return (
+                        <tr key={slot} className={trow}>
+                          <td className={td}>{GEAR_LABELS[slot]}</td>
+                          <td className={`${td} text-right capitalize`}>{x ? `${x.tier} ${x.level}` : "—"}</td>
+                          <td className={`${td} text-right capitalize`}>{y ? `${y.tier} ${y.level}` : "—"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </Card>
+            </div>
+          </>
+        );
+      })()}
+    </div>
+  );
+}
