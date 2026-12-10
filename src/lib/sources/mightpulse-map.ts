@@ -1,5 +1,5 @@
 import type { PlayerObservationInput } from "@/lib/ingest/schema";
-import type { MpHero, MpPlayerBase, MpPlayerEnvelope } from "./mightpulse";
+import type { MpGovGearItem, MpHero, MpPlayerBase, MpPlayerEnvelope } from "./mightpulse";
 
 const big = (v: number | null | undefined) => (v == null ? null : Math.round(v));
 
@@ -51,6 +51,17 @@ export function baseToObservation(p: MpPlayerBase, capturedAt = new Date()): Pla
   };
 }
 
+// Qualité numérique MightPulse -> clé de couleur (5 = « mythic », comme son quality_key).
+const QUALITY_KEYS: Record<number, string> = { 1: "common", 2: "uncommon", 3: "rare", 4: "epic", 5: "mythic", 6: "legendary" };
+
+/** Qualité d'un équipement : la source la donne en texte, en nombre ou seulement en palier (« Gold T1 »). */
+export function gearTier(g: MpGovGearItem): string {
+  if (g.quality_key) return String(g.quality_key).toLowerCase();
+  if (typeof g.quality === "string" && g.quality) return g.quality.toLowerCase();
+  if (typeof g.quality === "number" && QUALITY_KEYS[g.quality]) return QUALITY_KEYS[g.quality];
+  return g.tier != null && g.tier !== "" ? String(g.tier).toLowerCase() : "unknown";
+}
+
 /** Profil complet (base + héros + équipement) -> observation d'ingestion. */
 export function envelopeToObservation(env: MpPlayerEnvelope): PlayerObservationInput {
   const capturedAt = env.cached_at ? new Date(env.cached_at * 1000) : new Date();
@@ -65,9 +76,9 @@ export function envelopeToObservation(env: MpPlayerEnvelope): PlayerObservationI
       slot: String(g.slot),
       name: g.name ?? null,
       iconUrl: imageUrl(g.icon),
-      tier: (g.quality ?? String(g.tier ?? "unknown")).toLowerCase(),
+      tier: gearTier(g),
       level: g.strength_level ?? 0,
-      stars: g.star ?? 0,
+      stars: g.star ?? 0, // null pour les charmes
       power: big(g.combat ?? g.score),
     }));
   }

@@ -41,6 +41,18 @@ export async function ingestPlayer(
       select: { kingdomId: true, capturedAt: true },
     });
     const isLatest = !lastSnapshot || capturedAt >= lastSnapshot.capturedAt;
+    // Héros et équipement ne viennent que de certaines sources : on les compare
+    // aux observations de la même source, sinon une fiche plus récente mais sans
+    // héros (ex. Jeabslist) empêcherait d'enregistrer ceux de MightPulse.
+    const detailed = Boolean(obs.heroes?.length || obs.gear?.length);
+    const lastSameSource = detailed
+      ? await tx.playerSnapshot.findFirst({
+          where: { playerId: obs.playerId, source },
+          orderBy: { capturedAt: "desc" },
+          select: { capturedAt: true },
+        })
+      : null;
+    const isLatestDetail = isLatest || !lastSameSource || capturedAt >= lastSameSource.capturedAt;
 
     const current = {
       nickname: obs.nickname,
@@ -107,7 +119,7 @@ export async function ingestPlayer(
       renamed = { from: existing.nickname, to: obs.nickname };
     }
 
-    if (isLatest && obs.heroes) {
+    if (isLatestDetail && obs.heroes) {
       for (const h of obs.heroes) {
         await tx.hero.upsert({
           where: { id: h.heroId },
@@ -126,7 +138,7 @@ export async function ingestPlayer(
       }
     }
 
-    if (isLatest && obs.gear) {
+    if (isLatestDetail && obs.gear) {
       for (const g of obs.gear) {
         await tx.playerGear.upsert({
           where: { playerId_slot: { playerId: obs.playerId, slot: g.slot } },

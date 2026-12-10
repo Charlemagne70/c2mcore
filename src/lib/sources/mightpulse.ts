@@ -79,9 +79,11 @@ export interface MpHero {
 export interface MpGovGearItem {
   slot: string | number;
   name?: string;
-  quality?: string;
+  /** Nombre (5) dans les réponses réelles ; texte accepté par prudence. */
+  quality?: string | number | null;
+  quality_key?: string | null;
   tier?: number | string;
-  star?: number;
+  star?: number | null;
   strength_level?: number;
   score?: number;
   combat?: number;
@@ -122,6 +124,8 @@ export interface MpRankRow {
   governor_id?: number | null;
   uid?: number;
   nick_name?: string;
+  avatar_url?: string | null;
+  alliance_abbr?: string | null;
   aid?: number;
   abbr?: string;
   name?: string;
@@ -263,7 +267,7 @@ export class MightPulseClient {
   }
 
   kingdomRanks(kid: number, board = "personal_power", limit = 100) {
-    return this.get<{ rows?: MpRankRow[]; ranks?: MpRankRow[] }>(`/kingdoms/${kid}/ranks`, { board, limit });
+    return this.get<{ rows?: MpRankRow[]; ranks?: MpRankRow[]; boards?: { key?: string; rows?: MpRankRow[] }[] }>(`/kingdoms/${kid}/ranks`, { board, limit });
   }
 
   // ---- Mighty uniquement ----
@@ -288,6 +292,15 @@ function readRate(h: Headers): RateInfo {
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+/** Lignes d'un classement : `boards[].rows` (réponse réelle) ou `rows` / `ranks` à plat. */
+export function rankRows(body: { rows?: MpRankRow[]; ranks?: MpRankRow[]; boards?: { key?: string; rows?: MpRankRow[] }[] }, board?: string): MpRankRow[] {
+  if (Array.isArray(body.boards) && body.boards.length) {
+    const b = body.boards.find((x) => x.key === board) ?? body.boards[0];
+    return b.rows ?? [];
+  }
+  return body.rows ?? body.ranks ?? [];
 }
 
 /** Les listes MightPulse arrivent sous des clés variables selon l'endpoint. */

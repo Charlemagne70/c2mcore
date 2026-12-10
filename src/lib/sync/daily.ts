@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { ingestPlayer } from "@/lib/ingest/ingest";
 import { playerObservation } from "@/lib/ingest/schema";
-import { listOf, type MightPulseClient, type MpKingdom, type MpRankRow, type MpPlayerEnvelope } from "@/lib/sources/mightpulse";
+import { listOf, rankRows, type MightPulseClient, type MpKingdom, type MpPlayerEnvelope } from "@/lib/sources/mightpulse";
 import { baseToObservation, envelopeToObservation } from "@/lib/sources/mightpulse-map";
 import { snapshotAlliances } from "./aggregate";
 import { SYNC } from "./client";
@@ -56,14 +56,14 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
     });
 
     const { data } = await client.kingdomRanks(k.kid, "personal_power", 100);
-    const rows = listOf<MpRankRow>(data as Record<string, unknown>, "rows", "ranks", "items");
+    const rows = rankRows(data, "personal_power");
     const now = new Date();
     let top100 = 0;
     for (const r of rows) {
       top100 += r.score ?? 0;
       if (!r.governor_id) continue;
       const parsed = playerObservation.safeParse(
-        baseToObservation({ uid: r.uid ?? 0, governor_id: r.governor_id, nick_name: r.nick_name ?? "", kid: k.kid, power: r.score }, now),
+        baseToObservation({ uid: r.uid ?? 0, governor_id: r.governor_id, nick_name: r.nick_name ?? "", kid: k.kid, power: r.score, avatar_url: r.avatar_url }, now),
       );
       if (parsed.success) {
         await ingestPlayer(parsed.data, "MIGHTPULSE");
