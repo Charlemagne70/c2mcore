@@ -109,6 +109,9 @@ export function baseToObservation(p: MpPlayerBase, capturedAt = new Date()): Pla
     vip: p.vip ?? undefined,
     allianceRank: p.alliance?.rank && p.alliance.rank >= 1 && p.alliance.rank <= 5 ? p.alliance.rank : undefined,
     lastActiveAt: p.last_active_at ? new Date(p.last_active_at * 1000) : undefined,
+    ...(typeof p.x === "number" && typeof p.y === "number" && p.x >= 0 && p.y >= 0 ? { x: Math.round(p.x), y: Math.round(p.y) } : {}),
+    ...("shield_endtime" in p ? { shieldEndsAt: p.shield_endtime ? new Date(p.shield_endtime * 1000) : null } : {}),
+    ...("burn_endtime" in p ? { burnEndsAt: p.burn_endtime ? new Date(p.burn_endtime * 1000) : null } : {}),
     // undefined = « inconnu » (ne pas effacer) ; null = « sans alliance ».
     alliance: p.alliance === undefined ? undefined : p.alliance ? { tag: p.alliance.abbr, name: p.alliance.name, flagUrl: imageUrl(p.alliance.flag_url) } : null,
   };

@@ -70,6 +70,11 @@ export interface MpPlayerBase {
   vip?: number | null;
   /** Secondes Unix. */
   last_active_at?: number | null;
+  x?: number | null;
+  y?: number | null;
+  /** Secondes Unix ; null = aucun. */
+  shield_endtime?: number | null;
+  burn_endtime?: number | null;
 }
 
 export interface MpHero {

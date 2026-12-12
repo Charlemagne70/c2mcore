@@ -73,6 +73,7 @@ export function jlPlayerToObservation(
     // Tag hors format (> 8 caractères) : on l'ignore plutôt que de rejeter le joueur.
     alliance: alliance && alliance.tag.length > 8 ? undefined : alliance,
     ...(heroes.length ? { heroes: heroes.map((h) => jlHeroToObservation(h, opts.heroNames)) } : {}),
+    ...(p.vip != null && p.vip > 0 ? { vip: p.vip } : {}),
   };
 }
 

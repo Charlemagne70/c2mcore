@@ -125,6 +125,14 @@ model Player {
   /// Rang dans l'alliance (1 à 5 : R1 à R5).
   allianceRank Int?
   lastActiveAt DateTime?
+  /// Dernier import de l'historique du joueur (pseudos, royaumes, puissance) depuis Jeabslist.
+  historyImportedAt DateTime?
+  /// Position de la ville (cases du royaume) et date du relevé.
+  x            Int?
+  y            Int?
+  coordsAt     DateTime?
+  shieldEndsAt DateTime?
+  burnEndsAt   DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

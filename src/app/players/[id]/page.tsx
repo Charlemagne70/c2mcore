@@ -2,14 +2,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TimeChart } from "@/components/time-chart";
 import { Avatar, ItemIcon } from "@/components/icons";
-import { AllianceTag, Card, Empty, KingdomBadge, PageTitle, StatTile, td, trow } from "@/components/ui";
+import { CopyButton } from "@/components/copy-button";
+import { HashTabs } from "@/components/player/hash-tabs";
+import { PowerBreakdown, type PowerPart } from "@/components/player/power-breakdown";
+import { PlayerLocator } from "@/components/player/player-locator";
+import { RankBoard, type RankRow } from "@/components/player/rank-board";
+import { AllianceTag, Card, Empty, KingdomBadge } from "@/components/ui";
 import { BOARDS, BOARD_GROUPS, POWER_PARTS } from "@/lib/boards";
-import { formatDate, formatDateTime, formatDelta, formatPercent, formatPower } from "@/lib/format";
-import { GOV_TONE, TIER_COLORS, decodeCharm, gearRank, govTier, heroGearDisplay, slotLabel } from "@/lib/labels";
+import { formatCount, formatDate, formatDateTime, formatDelta, formatPower } from "@/lib/format";
+import { GOV_TONE, TIER_COLORS, decodeCharm, gearRank, govTier, heroGearDisplay, slotLabel, tierLabel } from "@/lib/labels";
 import type { HeroGearPiece } from "@/lib/ingest/schema";
 import { charmIconUrl, exclusiveIconUrl } from "@/lib/sources/mightpulse-map";
 import { getHeroUsage, getPlayerFull } from "@/lib/queries";
 import { within } from "@/lib/sync/budget";
+import { ensurePlayerHistory } from "@/lib/sync/player-history";
 import { ensureFreshPlayer, type RefreshOutcome } from "@/lib/sync/refresh";
 
 const DAY = 24 * 3600 * 1000;
@@ -32,6 +38,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   // Politique de fraîcheur : 24 h, sauf quand quelqu'un ouvre la fiche.
   const outcome = await within(ensureFreshPlayer(id), 10_000, "pending" as RefreshOutcome);
+  // Historique (anciens pseudos, transferts, puissance passée) : une fois, puis chaque semaine.
+  await within(ensurePlayerHistory(id), 8_000, null);
   const p = await getPlayerFull(id);
   if (!p) notFound();
 
@@ -58,10 +66,6 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const rest = p.power != null && parts.length ? Number(p.power) - partsSum : null;
   const missingParts = parts.length ? POWER_PARTS.filter((m) => !parts.some((x) => x.meta.key === m.key)).map((m) => m.label) : [];
   const heroPowerTotal = rankMap.get("hero_total")?.score ?? detailed?.heroPower ?? null;
-  const rankHint = (board: string) => {
-    const r = rankMap.get(board);
-    return r ? (r.rank ? `#${r.rank} du royaume` : "hors top 100") : undefined;
-  };
   const heroUsage = p.heroes.length ? await getHeroUsage() : { total: 0, byHero: new Map<string, number>() };
   // Sans puissance par héros, on trie par étoiles puis niveau.
   const heroes = [...p.heroes].sort((a, b) =>
@@ -77,47 +81,63 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     : null;
   const heroesUpdated = p.heroes.reduce((m, h) => (h.updatedAt > m ? h.updatedAt : m), p.heroes[0]?.updatedAt ?? p.lastSeenAt);
 
-  return (
-    <div className="space-y-6">
-      <PageTitle
-        kicker={`Gouverneur · ID ${p.id}`}
-        title={
-          <span className="flex flex-wrap items-center gap-3">
-            <Avatar src={p.avatarUrl} name={p.nickname} size="lg" ring />
-            {p.alliance && <AllianceTag id={p.alliance.id} tag={p.alliance.tag} flagUrl={p.alliance.flagUrl} flag />}
-            {p.alliance && p.allianceRank && (
-              <span className="rounded-md border border-line px-1.5 py-0.5 text-xs font-semibold tracking-normal text-dim">R{p.allianceRank}</span>
-            )}
-            {p.nickname}
-            <KingdomBadge id={p.kingdomId} />
-          </span>
-        }
-      >
-        Données du {formatDateTime(p.lastSeenAt)}
-        {p.lastActiveAt && <> · Dernière activité le {formatDate(p.lastActiveAt)}</>}
-        {p.transfers.length > 0 && <> · {p.transfers.length} transfert{p.transfers.length > 1 ? "s" : ""}</>}
-        {" · "}
-        <Link href={`/compare?a=${p.id}`} className="text-gold hover:underline">Comparer avec…</Link>
-      </PageTitle>
+  const powerParts: PowerPart[] = parts.map(({ meta, r, share }) => ({
+    key: meta.key,
+    label: meta.label,
+    value: Number(r.score),
+    share,
+    rank: r.rank,
+    sub: meta.key === "hero_total" && rankMap.get("hero_equip")?.score != null
+      ? `dont équipement ${formatPower(rankMap.get("hero_equip")!.score)}`
+      : undefined,
+  }));
+  const rankRows: RankRow[] = BOARDS.filter((b) => rankMap.has(b.key)).map((b) => {
+    const r = rankMap.get(b.key)!;
+    const old = rankAt && rankAt.getTime() - r.capturedAt.getTime() > 2 * DAY;
+    return {
+      key: b.key,
+      label: b.label,
+      group: b.group,
+      value: r.scoreLabel ?? (b.group === "power" ? formatPower(r.score) : formatCount(r.score)),
+      rank: r.rank,
+      heroName: r.heroName,
+      oldDate: old ? formatDate(r.capturedAt) : null,
+    };
+  });
+  const bestRanks = [...rankRows].filter((r) => r.rank).sort((a, b) => a.rank! - b.rank!).slice(0, 4);
+  const headStats = [
+    { label: "Puissance", value: formatPower(p.power), board: "personal_power", hint: delta7d != null ? `${formatDelta(delta7d)} sur 7 j` : null },
+    { label: "Tués", value: formatPower(p.kills), board: "kills", hint: null },
+    { label: "Épreuve mystique", value: formatCount(rankMap.get("mystic_trial")?.score), board: "mystic_trial", hint: "étape" },
+    { label: "Score de transfert", value: formatPower(rankMap.get("migrant_score")?.score), board: "migrant_score", hint: null },
+  ];
 
-      {REFRESH_NOTE[outcome] && <p className="-mt-3 text-sm text-dim">{REFRESH_NOTE[outcome]}</p>}
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-        <StatTile label="Puissance" value={formatPower(p.power)}
-          hint={[rankHint("personal_power"), delta7d != null ? `${formatDelta(delta7d)} sur 7 j` : null].filter(Boolean).join(" · ") || undefined} />
-        <StatTile label="Kills" value={formatPower(p.kills)} hint={rankHint("kills")} />
-        <StatTile label="Centre-ville" value={p.castleLevel ?? "—"} hint={rankHint("town_center")} />
-        <StatTile label="VIP" value={p.vip ?? "—"} />
-        <StatTile label="Épreuve mystique" value={rankMap.get("mystic_trial")?.score != null ? formatCount(rankMap.get("mystic_trial")!.score) : "—"}
-          hint={rankHint("mystic_trial")} />
+  const overview = (
+    <>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <Card title="Évolution de la puissance">
+          <TimeChart
+            label={`Puissance de ${p.nickname} dans le temps`}
+            series={[{ name: "Puissance", points: withPower.map((s) => [s.capturedAt.getTime(), Number(s.power)]) }]}
+          />
+        </Card>
+        <Card title="Points forts">
+          {bestRanks.length === 0 ? <Empty>Aucun classement top 100 connu.</Empty> : (
+            <ul className="space-y-2.5">
+              {bestRanks.map((r, i) => (
+                <li key={r.key} className="flex items-center gap-3 rounded-xl border border-line bg-elev-2/60 px-3 py-2.5">
+                  <span className={`num inline-flex h-9 w-12 items-center justify-center rounded-lg text-sm font-black ${i === 0 ? "bg-gold text-bg" : "border border-gold/40 text-gold"}`}>#{r.rank}</span>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-semibold text-ink">{r.label}{r.heroName && <span className="text-gold"> · {r.heroName}</span>}</div>
+                    <div className="num text-xs text-dim">{r.value}</div>
+                  </div>
+                </li>
+              ))}
+              <li><a href="#classements" className="text-xs text-gold hover:underline">Tous les classements →</a></li>
+            </ul>
+          )}
+        </Card>
       </div>
-
-      <Card title="Évolution de la puissance">
-        <TimeChart
-          label={`Puissance de ${p.nickname} dans le temps`}
-          series={[{ name: "Puissance", points: withPower.map((s) => [s.capturedAt.getTime(), Number(s.power)]) }]}
-        />
-      </Card>
 
       <Card
         title="Répartition de la puissance"
@@ -127,239 +147,294 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
           <Empty>Ce joueur n&apos;apparaît dans aucun classement détaillé (top 100) de son royaume.</Empty>
         ) : (
           <>
-            <table className="w-full text-sm">
-              <tbody>
-                {parts.map(({ meta, r, share }) => (
-                  <tr key={meta.key} className={trow}>
-                    <td className={td}>
-                      <div className="font-medium text-ink">{meta.label}</div>
-                      {meta.key === "hero_total" && rankMap.get("hero_equip")?.score != null && (
-                        <div className="text-xs text-dim">dont équipement {formatPower(rankMap.get("hero_equip")!.score)}</div>
-                      )}
-                    </td>
-                    <td className={`${td} w-2/5`}>
-                      {share != null && (
-                        <div className="flex items-center gap-2">
-                          <div className="h-1.5 flex-1 rounded-full bg-line">
-                            <div className="h-1.5 rounded-full bg-series-a" style={{ width: `${Math.min(100, share * 100)}%` }} />
-                          </div>
-                          <span className="num w-10 text-right text-xs text-dim">{formatPercent(share, share < 0.1 ? 1 : 0)}</span>
-                        </div>
-                      )}
-                    </td>
-                    <td className={`${td} num text-right font-semibold`}>{formatPower(r.score)}</td>
-                    <td className={`${td} num w-16 text-right text-xs text-dim`}>{r.rank ? `#${r.rank}` : "100+"}</td>
-                  </tr>
-                ))}
-                {rest != null && rest > 0 && (
-                  <tr className={trow}>
-                    <td className={`${td} text-dim`}>Non détaillé</td>
-                    <td className={td}>
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 flex-1 rounded-full bg-line">
-                          <div className="h-1.5 rounded-full bg-dim/50" style={{ width: `${Math.min(100, (rest / Number(p.power)) * 100)}%` }} />
-                        </div>
-                        <span className="num w-10 text-right text-xs text-dim">{formatPercent(rest / Number(p.power), rest / Number(p.power) < 0.1 ? 1 : 0)}</span>
-                      </div>
-                    </td>
-                    <td className={`${td} num text-right text-dim`}>{formatPower(rest)}</td>
-                    <td className={td} />
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            <p className="mt-3 text-xs text-dim">
+            <PowerBreakdown parts={powerParts} rest={rest} total={p.power != null ? Number(p.power) : null} />
+            <p className="mt-4 text-xs text-dim">
               D&apos;après les classements top 100 du royaume : une part n&apos;apparaît que si le joueur figure dans ce classement.
               {missingParts.length > 0 && <> Hors top 100 : {missingParts.join(", ").toLowerCase()}.</>}
             </p>
           </>
         )}
       </Card>
+    </>
+  );
 
-      <Card title={`Classements dans le royaume #${p.kingdomId}`}>
-        {rankMap.size === 0 ? (
-          <Empty>Aucun classement connu pour ce joueur.</Empty>
-        ) : (
-          <div className="grid gap-x-8 gap-y-6 lg:grid-cols-3">
-            {BOARD_GROUPS.map(({ group, label }) => {
-              const rows = BOARDS.filter((b) => b.group === group && rankMap.has(b.key));
-              if (rows.length === 0) return null;
-              return (
-                <div key={group}>
-                  <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-dim">{label}</h3>
-                  <ul className="divide-y divide-line/60">
-                    {rows.map((b) => {
-                      const r = rankMap.get(b.key)!;
-                      const old = rankAt && rankAt.getTime() - r.capturedAt.getTime() > 2 * DAY;
-                      return (
-                        <li key={b.key} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
-                          <span className="min-w-0 truncate text-dim" title={old ? `au ${formatDate(r.capturedAt)}` : undefined}>
-                            {b.label}
-                            {r.heroName && <span className="text-ink"> · {r.heroName}</span>}
-                            {old && <span className="text-xs"> ({formatDate(r.capturedAt)})</span>}
-                          </span>
-                          <span className="flex shrink-0 items-baseline gap-3">
-                            <span className="num font-semibold text-ink">{r.scoreLabel ?? (b.group === "power" ? formatPower(r.score) : formatCount(r.score))}</span>
-                            <span className={`num w-12 text-right text-xs ${r.rank && r.rank <= 10 ? "font-bold text-gold" : "text-dim"}`}>{r.rank ? `#${r.rank}` : "100+"}</span>
-                          </span>
-                        </li>
+  const govGear = (
+    <Card
+      title="Équipement du gouverneur"
+      action={gear.length > 0 && <span className="text-xs text-dim">{[gearSummary, charmSummary].filter(Boolean).join(" · ")}</span>}
+    >
+      {gear.length === 0 ? (
+        <Empty>Équipement non renseigné (ou masqué par le joueur).</Empty>
+      ) : (
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
+          {gear.map((g) => {
+            const t = govTier(g.tier);
+            return (
+              <li key={g.slot} className="group flex min-w-0 flex-col items-center text-center">
+                <div title={t.label}
+                  className={`relative h-24 w-24 rounded-2xl border-2 shadow-lg shadow-black/30 transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-105 ${GOV_TONE[t.color] ?? "border-line bg-elev-2"}`}>
+                  {g.iconUrl && <img src={g.iconUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain p-2.5" />}
+                  <div className="absolute left-1.5 top-1 flex flex-col items-start leading-none">
+                    {t.t != null && <span className="num text-xs font-black text-ink drop-shadow">T{t.t}</span>}
+                    {g.stars > 0 && (
+                      <span className="flex flex-col text-[10px] leading-[11px] text-gold drop-shadow" aria-label={`${g.stars} étoiles`}>
+                        {Array.from({ length: Math.min(g.stars, 5) }, (_, i) => <span key={i}>★</span>)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {g.charms.length > 0 && (
+                  <div className="mt-2.5 flex gap-1">
+                    {g.charms.map((code, i) => {
+                      const c = decodeCharm(code);
+                      const icon = charmIconUrl(code);
+                      return c ? (
+                        <span key={i} title={`Charme${c.troop ? ` ${c.troop.toLowerCase()}` : ""} · niveau ${c.level}`} className="relative inline-flex h-8 w-8 items-center justify-center transition-transform hover:scale-110">
+                          {icon && <img src={icon} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-8 w-8 object-contain" />}
+                          <span className="num absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded bg-bg/90 px-1 text-[10px] font-bold leading-tight text-gold">{c.level}</span>
+                        </span>
+                      ) : (
+                        <span key={i} title="Emplacement de charme vide" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-dashed border-line text-[11px] text-dim">—</span>
                       );
                     })}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
-
-      <Card
-        title="Équipement du gouverneur"
-        action={gear.length > 0 && <span className="text-xs text-dim">{[gearSummary, charmSummary].filter(Boolean).join(" · ")}</span>}
-      >
-        {gear.length === 0 ? (
-          <Empty>Équipement non renseigné.</Empty>
-        ) : (
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
-            {gear.map((g) => {
-              const t = govTier(g.tier);
-              return (
-                <li key={g.slot} className="flex min-w-0 flex-col items-center text-center">
-                  <div title={t.label}
-                    className={`relative h-20 w-20 rounded-xl border-2 ${GOV_TONE[t.color] ?? "border-line bg-elev-2"}`}>
-                    {g.iconUrl && <img src={g.iconUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain p-2" />}
-                    <div className="absolute left-1 top-0.5 flex flex-col items-start leading-none">
-                      {t.t != null && <span className="num text-[11px] font-black text-ink drop-shadow">T{t.t}</span>}
-                      {g.stars > 0 && (
-                        <span className="flex flex-col text-[9px] leading-[10px] text-gold drop-shadow" aria-label={`${g.stars} étoiles`}>
-                          {Array.from({ length: Math.min(g.stars, 5) }, (_, i) => <span key={i}>★</span>)}
-                        </span>
-                      )}
-                    </div>
                   </div>
-                  {g.charms.length > 0 && (
-                    <div className="mt-2 flex gap-1">
-                      {g.charms.map((code, i) => {
-                        const c = decodeCharm(code);
-                        const icon = charmIconUrl(code);
-                        return c ? (
-                          <span key={i} title={`Charme${c.troop ? ` ${c.troop.toLowerCase()}` : ""} · niveau ${c.level}`} className="relative inline-flex h-8 w-8 items-center justify-center">
-                            {icon && <img src={icon} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-8 w-8 object-contain" />}
-                            <span className="num absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded bg-bg/90 px-1 text-[10px] font-bold leading-tight text-gold">{c.level}</span>
-                          </span>
-                        ) : (
-                          <span key={i} title="Emplacement de charme vide" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-dashed border-line text-[11px] text-dim">—</span>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <div className="mt-2.5 text-[11px] uppercase tracking-wider text-dim">{slotLabel(g.slot)}</div>
-                  {g.name && <div className="w-full truncate text-sm font-semibold text-ink" title={g.name}>{g.name}</div>}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+                )}
+                <div className="mt-3 text-[11px] uppercase tracking-wider text-dim">{slotLabel(g.slot)}</div>
+                {g.name && <div className="w-full truncate text-sm font-semibold text-ink" title={g.name}>{g.name}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
 
-      <Card
-        title="Héros & équipement"
-        action={p.heroes.length > 0 && (
-          <span className="text-xs text-dim">
-            {heroPowerTotal != null && <>Puissance héros <span className="num font-semibold text-ink">{formatPower(heroPowerTotal)}</span> · </>}
-            maj {formatDate(heroesUpdated)}
-          </span>
-        )}
-      >
-        {p.heroes.length === 0 ? (
-          <Empty>Héros non renseignés.</Empty>
-        ) : (
-          <ul className="grid gap-x-6 lg:grid-cols-2">
-            {heroes.map((h) => {
-              const share = heroUsage.total ? (heroUsage.byHero.get(h.heroId) ?? 0) / heroUsage.total : null;
-              const rarity = h.hero.rarity !== "unknown" ? h.hero.rarity : null;
-              const stars = Math.max(0, Math.min(5, h.stars));
-              const pieces = gearOf(h.gear);
-              return (
-                <li key={h.heroId} className="flex gap-4 border-b border-line/60 py-4 last:border-0">
-                  <div className="flex w-24 shrink-0 flex-col items-center gap-1.5">
-                    <div className="relative">
-                      <ItemIcon src={h.hero.iconUrl} label={h.hero.name} rarity={h.hero.rarity} size="lg" />
-                      <span className={`num absolute -left-1.5 -top-1.5 rounded-md border border-line bg-bg px-1.5 text-[11px] font-bold ${h.level >= HERO_MAX_LEVEL ? "text-gold" : "text-ink"}`}>
-                        Nv {h.level}
-                      </span>
-                    </div>
-                    <div className="text-xs tracking-wider" aria-label={`${stars} étoiles sur 5`}>
-                      <span className="text-gold">{"★".repeat(stars)}</span>
-                      <span className="text-line">{"★".repeat(5 - stars)}</span>
-                    </div>
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                      <span className="font-semibold text-ink">
-                        {h.hero.name}
-                        {rarity && <span className={`ml-2 text-xs capitalize ${TIER_COLORS[rarity] ?? "text-dim"}`}>{rarity}</span>}
-                      </span>
-                      {h.skillLevels.length > 0 && (
-                        <span className="text-xs text-dim">
-                          Compétences <span className="num font-semibold text-ink">{h.skillLevels.join(" · ")}</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {(h.exclusiveLevel != null || pieces.length > 0) && (
-                      <div className="grid grid-cols-5 gap-1.5">
-                        {h.exclusiveLevel != null && (
-                          <GearTile label="Exclusive" title={`${h.exclusiveName ?? "Arme exclusive"} — niveau ${h.exclusiveLevel}`} top="★" lvl={h.exclusiveLevel} tone="mythic" icon={exclusiveIconUrl(h.hero.iconUrl)} />
+  const heroCard = (
+    <Card
+      title="Héros (équipe de défense)"
+      action={p.heroes.length > 0 && (
+        <span className="text-xs text-dim">
+          {heroPowerTotal != null && <>Puissance héros <span className="num font-semibold text-ink">{formatPower(heroPowerTotal)}</span> · </>}
+          maj {formatDate(heroesUpdated)}
+        </span>
+      )}
+    >
+      {p.heroes.length === 0 ? (
+        <Empty>Héros non renseignés.</Empty>
+      ) : (
+        <ul className="grid gap-3 lg:grid-cols-2">
+          {heroes.map((h) => {
+            const share = heroUsage.total ? (heroUsage.byHero.get(h.heroId) ?? 0) / heroUsage.total : null;
+            const rarity = h.hero.rarity !== "unknown" ? h.hero.rarity : null;
+            const stars = Math.max(0, Math.min(5, h.stars));
+            const pieces = gearOf(h.gear);
+            return (
+              <li key={h.heroId}>
+                <details className="group rounded-2xl border border-line bg-elev-2/50 transition-colors open:border-gold/40 open:bg-elev-2/80 hover:border-gold/30">
+                  <summary className="flex cursor-pointer list-none gap-4 p-3 [&::-webkit-details-marker]:hidden">
+                    <div className="flex w-24 shrink-0 flex-col items-center gap-1.5">
+                      <div className="relative">
+                        <ItemIcon src={h.hero.iconUrl} label={h.hero.name} rarity={h.hero.rarity} size="lg" />
+                        {h.position != null && (
+                          <span className="num absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-gold text-[11px] font-black text-bg">{h.position}</span>
                         )}
+                        <span className={`num absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-md border border-line bg-bg px-1.5 text-[11px] font-bold ${h.level >= HERO_MAX_LEVEL ? "text-gold" : "text-ink"}`}>
+                          Nv {h.level}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-xs tracking-wider" aria-label={`${stars} étoiles sur 5`}>
+                        <span className="text-gold">{"★".repeat(stars)}</span>
+                        <span className="text-line">{"★".repeat(5 - stars)}</span>
+                      </div>
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="truncate font-semibold text-ink">
+                          {h.hero.name}
+                          {rarity && <span className={`ml-2 text-xs capitalize ${TIER_COLORS[rarity] ?? "text-dim"}`}>{rarity}</span>}
+                        </span>
+                        <span className="shrink-0 text-xs text-dim transition-transform group-open:rotate-180" aria-hidden>▾</span>
+                      </div>
+                      {(h.exclusiveLevel != null || pieces.length > 0) && (
+                        <div className="grid grid-cols-5 gap-1.5">
+                          {h.exclusiveLevel != null && (
+                            <GearTile label="Exclusive" title={`${h.exclusiveName ?? "Arme exclusive"} — niveau ${h.exclusiveLevel}`} top="★" lvl={h.exclusiveLevel} tone="mythic" icon={exclusiveIconUrl(h.hero.iconUrl)} />
+                          )}
+                          {pieces.map((g) => {
+                            const d = heroGearDisplay(g);
+                            return (
+                              <GearTile key={g.slot} label={slotLabel(g.slot)} title={`${g.name ?? slotLabel(g.slot)} — amélioration ${g.level}, raffinage ${g.refine}`}
+                                top={`+${d.plus}`} lvl={d.lvl} tone={g.quality} icon={g.iconUrl} />
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </summary>
+
+                  <div className="space-y-3 border-t border-line/60 px-4 pb-4 pt-3 text-sm">
+                    <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
+                      {h.skillLevels.length > 0 && (<><dt className="text-dim">Compétences</dt><dd className="num text-right font-semibold">{h.skillLevels.join(" · ")}</dd></>)}
+                      {h.exclusiveLevel != null && (<><dt className="text-dim">Arme exclusive</dt><dd className="truncate text-right font-semibold">{h.exclusiveName ?? "—"} · niv. {h.exclusiveLevel}</dd></>)}
+                      {share != null && (<><dt className="text-dim">Popularité</dt><dd className="text-right">{Math.round(share * 100)} % des gouverneurs suivis</dd></>)}
+                    </dl>
+                    {pieces.length > 0 && (
+                      <ul className="divide-y divide-line/50 rounded-xl border border-line/60">
                         {pieces.map((g) => {
                           const d = heroGearDisplay(g);
                           return (
-                            <GearTile key={g.slot} label={slotLabel(g.slot)} title={`${g.name ?? slotLabel(g.slot)} — amélioration ${g.level}, raffinage ${g.refine}`}
-                              top={`+${d.plus}`} lvl={d.lvl} tone={g.quality} icon={g.iconUrl} />
+                            <li key={g.slot} className="flex items-center gap-3 px-3 py-1.5">
+                              {g.iconUrl && <img src={g.iconUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-7 w-7 object-contain" />}
+                              <span className="min-w-0 flex-1 truncate">
+                                <span className="text-dim">{slotLabel(g.slot)}</span> · {g.name ?? "—"}
+                              </span>
+                              <span className={`text-xs ${d.red ? "text-rose-300" : "text-gold"}`}>{d.red ? "Rouge" : tierLabel(g.quality ?? "")}</span>
+                              <span className="num w-24 text-right text-xs"><b>+{d.plus}</b> · Nv {d.lvl}</span>
+                            </li>
                           );
                         })}
-                      </div>
-                    )}
-
-                    {share != null && (
-                      <div className="text-[11px] text-dim" title="Part des gouverneurs suivis qui alignent ce héros en défense">
-                        Aligné par {Math.round(share * 100)} % des gouverneurs suivis
-                      </div>
+                      </ul>
                     )}
                   </div>
-                </li>
-              );
-            })}
-          </ul>
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+
+  const history = (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <Card title="Historique des transferts">
+        {p.transfers.length === 0 ? <Empty>Aucun transfert détecté.</Empty> : (
+          <ol className="relative space-y-4 border-l border-line pl-5">
+            {p.transfers.map((t) => (
+              <li key={t.id} className="relative">
+                <span className="absolute -left-[26px] top-1.5 h-2.5 w-2.5 rounded-full bg-gold ring-4 ring-elev" aria-hidden />
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <KingdomBadge id={t.fromKingdomId} /><span className="text-dim">→</span><KingdomBadge id={t.toKingdomId} />
+                </div>
+                <div className="mt-0.5 text-xs text-dim">{formatDate(t.detectedAt)} · puissance {formatPower(t.powerAtTransfer)}</div>
+              </li>
+            ))}
+          </ol>
         )}
       </Card>
+      <Card title="Anciens pseudos">
+        {p.nameHistory.length === 0 ? <Empty>Aucun changement de pseudo.</Empty> : (
+          <ol className="relative space-y-4 border-l border-line pl-5">
+            {p.nameHistory.map((n) => (
+              <li key={n.id} className="relative">
+                <span className="absolute -left-[26px] top-1.5 h-2.5 w-2.5 rounded-full bg-series-a ring-4 ring-elev" aria-hidden />
+                <div className="text-sm">{n.oldName} <span className="text-dim">→</span> <span className="font-semibold">{n.newName}</span></div>
+                <div className="mt-0.5 text-xs text-dim">{formatDate(n.detectedAt)}</div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
+    </div>
+  );
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Historique des transferts">
-          {p.transfers.length === 0 ? <Empty>Aucun transfert détecté.</Empty> : (
-            <ul className="space-y-2 text-sm">
-              {p.transfers.map((t) => (
-                <li key={t.id} className="flex items-center justify-between">
-                  <span className="flex items-center gap-1"><KingdomBadge id={t.fromKingdomId} /><span className="text-dim">→</span><KingdomBadge id={t.toKingdomId} /></span>
-                  <span className="num text-dim">{formatPower(t.powerAtTransfer)}</span>
-                  <span className="text-dim">{formatDate(t.detectedAt)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card title="Anciens pseudos">
-          {p.nameHistory.length === 0 ? <Empty>Aucun changement de pseudo.</Empty> : (
-            <ul className="space-y-2 text-sm">
-              {p.nameHistory.map((n) => (
-                <li key={n.id} className="flex justify-between"><span>{n.oldName} <span className="text-dim">→</span> {n.newName}</span><span className="text-dim">{formatDate(n.detectedAt)}</span></li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+  return (
+    <div className="space-y-6">
+      <section className="panel relative overflow-hidden p-5 md:p-7">
+        {p.avatarUrl && (
+          <div aria-hidden className="pointer-events-none absolute -inset-10 bg-cover bg-center opacity-25 blur-3xl saturate-150" style={{ backgroundImage: `url("${p.avatarUrl}")` }} />
+        )}
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-gold/10 via-transparent to-bg/80" />
+
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-5">
+            <div className="relative shrink-0">
+              <Avatar src={p.avatarUrl} name={p.nickname} size="lg" ring />
+              {!!p.vip && (
+                <span className="num absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-gold/60 bg-bg px-2 text-[11px] font-black text-gold">VIP {p.vip}</span>
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.28em] text-gold">Gouverneur</div>
+              <h1 className="mt-1 truncate font-[family-name:var(--font-display)] text-3xl font-bold tracking-wide md:text-4xl">{p.nickname}</h1>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                {p.alliance && <AllianceTag id={p.alliance.id} tag={p.alliance.tag} flagUrl={p.alliance.flagUrl} flag />}
+                {p.alliance && <span className="text-dim">{p.alliance.name}</span>}
+                {p.alliance && p.allianceRank && (
+                  <span className="rounded-md border border-gold/40 bg-gold/10 px-1.5 text-xs font-bold text-gold">R{p.allianceRank}</span>
+                )}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                <KingdomBadge id={p.kingdomId} />
+                {p.castleLevel && <span className="rounded-full border border-line bg-bg/50 px-2.5 py-1">Centre-ville {p.castleLevel}</span>}
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-bg/50 px-2.5 py-1">
+                  ID <span className="num font-semibold">{p.id}</span>
+                </span>
+                <CopyButton text={p.id} label="Copier l'ID" />
+              </div>
+            </div>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:w-[34rem]">
+            {headStats.map((s) => {
+              const r = rankMap.get(s.board);
+              return (
+                <div key={s.label} className="rounded-xl border border-line bg-bg/50 px-3 py-2.5 backdrop-blur">
+                  <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">{s.label}</dt>
+                  <dd className="mt-1 text-xl font-bold leading-none text-ink">{s.value}</dd>
+                  <dd className="mt-1.5 text-[11px] text-dim">
+                    {r ? <span className={r.rank && r.rank <= 10 ? "font-bold text-gold" : ""}>{r.rank ? `#${r.rank} du royaume` : "hors top 100"}</span> : (s.hint ?? "\u00a0")}
+                    {r && s.hint && s.board === "personal_power" && <> · {s.hint}</>}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+
+        <div className="relative mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/60 pt-3 text-xs text-dim">
+          <span>Données du {formatDateTime(p.lastSeenAt)}</span>
+          {p.lastActiveAt && <span>· Dernière activité le {formatDate(p.lastActiveAt)}</span>}
+          {REFRESH_NOTE[outcome] && <span>· {REFRESH_NOTE[outcome]}</span>}
+          <a href="#carte" className="ml-auto inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/10 px-3 py-1 font-semibold text-gold hover:bg-gold/20">
+            📍 Trouver le joueur{p.x != null && p.y != null && <span className="num font-normal text-ink/80"> · X {p.x} Y {p.y}</span>}
+          </a>
+          <Link href={`/compare?a=${p.id}`} className="font-semibold text-gold hover:underline">Comparer avec…</Link>
+        </div>
+      </section>
+
+      <HashTabs
+        tabs={[
+          { key: "apercu", label: "Aperçu" },
+          { key: "heros", label: "Héros & équipement", badge: p.heroes.length || undefined },
+          { key: "classements", label: "Classements", badge: rankRows.length || undefined },
+          { key: "historique", label: "Historique", badge: p.transfers.length + p.nameHistory.length || undefined },
+          { key: "carte", label: "📍 Localisation" },
+        ]}
+        panels={[
+          overview,
+          <>{heroCard}{govGear}</>,
+          <Card key="r" title={`Classements dans le royaume #${p.kingdomId}`}>
+            {rankRows.length === 0 ? <Empty>Aucun classement connu pour ce joueur.</Empty> : <RankBoard rows={rankRows} groups={BOARD_GROUPS} />}
+          </Card>,
+          history,
+          <Card key="c" title="Trouver le joueur">
+            <PlayerLocator
+              id={p.id}
+              nickname={p.nickname}
+              initial={{
+                kingdomId: p.kingdomId,
+                x: p.x,
+                y: p.y,
+                coordsAt: p.coordsAt?.toISOString() ?? null,
+                shieldEndsAt: p.shieldEndsAt?.toISOString() ?? null,
+                burnEndsAt: p.burnEndsAt?.toISOString() ?? null,
+              }}
+            />
+          </Card>,
+        ]}
+      />
     </div>
   );
 }
@@ -394,7 +469,3 @@ function GearTile({ label, title, top, lvl, tone, icon }: {
   );
 }
 
-/** Nombre entier lisible (2 654, 1 847 255). */
-function formatCount(v: bigint | number | null | undefined): string {
-  return v == null ? "—" : Number(v).toLocaleString("fr-FR");
-}

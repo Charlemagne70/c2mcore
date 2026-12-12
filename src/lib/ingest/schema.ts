@@ -82,6 +82,11 @@ export const playerObservation = z.object({
   vip: z.number().int().min(0).optional().nullable(),
   allianceRank: z.number().int().min(1).max(5).optional().nullable(),
   lastActiveAt: z.coerce.date().optional().nullable(),
+  x: z.number().int().min(0).optional().nullable(),
+  y: z.number().int().min(0).optional().nullable(),
+  /** undefined = inconnu ; null = pas de bouclier / pas en feu. */
+  shieldEndsAt: z.coerce.date().optional().nullable(),
+  burnEndsAt: z.coerce.date().optional().nullable(),
   ranks: z.array(rankObservation).optional(),
 });
 

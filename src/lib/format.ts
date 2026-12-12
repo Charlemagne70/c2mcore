@@ -21,6 +21,11 @@ export function formatDelta(value: number | null | undefined): string {
   return `${sign}${formatPower(Math.abs(value))}`;
 }
 
+/** Nombre entier lisible (2 654, 1 847 255). */
+export function formatCount(v: bigint | number | null | undefined): string {
+  return v == null ? "—" : Number(v).toLocaleString("fr-FR");
+}
+
 export function formatPercent(p: number, digits = 0): string {
   return `${(p * 100).toFixed(digits)} %`;
 }

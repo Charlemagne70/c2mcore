@@ -41,13 +41,20 @@ function ago(iso: string | null) {
  * bâtiments stratégiques et avant-postes. Zoom molette / pincement, glisser
  * pour se déplacer, survol pour le détail, légende cliquable pour isoler.
  */
-export function KingdomMap({ kid }: { kid: number }) {
+export interface MapTarget { x: number; y: number; label: string }
+const TARGET_ZOOM = 6;
+/** Vue centrée sur une case (carte de 1200 cases par défaut, ajustée ensuite). */
+const centeredOn = (t: MapTarget, zoom: number, size: number, bound: number) =>
+  clampView({ zoom, x: t.x - bound / zoom / 2, y: t.y - bound / zoom / 2 }, size, bound);
+
+export function KingdomMap({ kid, target }: { kid: number; target?: MapTarget | null }) {
   const [data, setData] = useState<KingdomMapData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [layers, setLayers] = useState<Record<Layer, boolean>>({ territory: true, mines: true, cities: true, structures: true, outposts: true });
   const [focus, setFocus] = useState<number | null>(null);
   const [hit, setHit] = useState<Hit | null>(null);
-  const [view, setView] = useState({ zoom: 1, x: 0, y: 0 }); // x,y : coin haut-gauche en cases
+  // x,y : coin haut-gauche en cases. Avec un joueur ciblé, on part zoomé sur lui.
+  const [view, setView] = useState(() => (target ? centeredOn(target, TARGET_ZOOM, 600, 1200) : { zoom: 1, x: 0, y: 0 }));
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const terrRef = useRef<HTMLCanvasElement | null>(null);
@@ -383,6 +390,11 @@ export function KingdomMap({ kid }: { kid: number }) {
           <span className="ml-auto flex gap-1">
             <button type="button" onClick={() => zoomAt(1.5, size / 2, size / 2)} className="h-8 w-8 rounded-lg border border-line text-ink hover:border-gold" aria-label="Zoomer">+</button>
             <button type="button" onClick={() => zoomAt(1 / 1.5, size / 2, size / 2)} className="h-8 w-8 rounded-lg border border-line text-ink hover:border-gold" aria-label="Dézoomer">−</button>
+            {target && (
+              <button type="button" onClick={() => setView(centeredOn(target, Math.max(view.zoom, TARGET_ZOOM), size, bound))} className="h-8 rounded-lg border border-gold/60 bg-gold/15 px-2 font-semibold text-gold hover:bg-gold/25">
+                Centrer sur {target.label}
+              </button>
+            )}
             <button type="button" onClick={() => setView({ zoom: 1, x: 0, y: 0 })} className="h-8 rounded-lg border border-line px-2 text-dim hover:border-gold hover:text-ink">Vue entière</button>
           </span>
         </div>
@@ -410,6 +422,19 @@ export function KingdomMap({ kid }: { kid: number }) {
               )}
             </div>
           )}
+          {target && (() => {
+            const [tx, ty] = toScreen(target.x, target.y);
+            if (tx < -20 || ty < -20 || tx > size + 20 || ty > size + 20) return null;
+            return (
+              <div className="pointer-events-none absolute z-[5]" style={{ left: tx, top: ty }} aria-hidden>
+                <span className="absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full border-2 border-gold" />
+                <span className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gold shadow-[0_0_16px_var(--gold)] ring-4 ring-[#070b17]" />
+                <span className="absolute -translate-x-1/2 -translate-y-[2.6rem] whitespace-nowrap rounded-md border border-gold/50 bg-bg/90 px-2 py-0.5 text-[11px] font-semibold text-gold">
+                  {target.label} · X {target.x} Y {target.y}
+                </span>
+              </div>
+            );
+          })()}
           {hit && (
             <div
               className="pointer-events-none absolute z-10 min-w-40 -translate-x-1/2 -translate-y-full rounded-xl border border-gold/30 bg-bg/95 px-3 py-2 text-xs shadow-2xl backdrop-blur-md"

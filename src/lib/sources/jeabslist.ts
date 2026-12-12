@@ -61,8 +61,20 @@ export interface JlPlayer {
   alliance?: JlAllianceRef | null;
   alliance_abbr?: string | null;
   updated_at?: string | null;
+  vip?: number | null;
   /** Équipe de défense, renvoyée par get_player (et get_player_hero_gear). */
   hero_gear?: { heroes?: JlHero[] | null } | null;
+}
+
+/** Relevé de l'historique d'un joueur (get_player_history), du plus récent au plus ancien. */
+export interface JlHistoryEntry {
+  recorded_at: string;
+  name?: string | null;
+  kingdom?: number | null;
+  town_hall_level?: number | null;
+  power?: number | null;
+  kills?: number | null;
+  alliance?: { id?: number; abbr?: string | null; name?: string | null } | null;
 }
 
 export interface JlHero {
@@ -205,8 +217,16 @@ export class JeabslistClient {
     return parseToolReply<T>(await res.text());
   }
 
-  player(id: string, priority?: Priority) {
-    return this.call<JlPlayer>("get_player", { id, cached: false }, priority);
+  player(id: string, priority?: Priority, opts: { cached?: boolean } = {}) {
+    return this.call<JlPlayer>("get_player", { id, cached: opts.cached ?? false }, priority);
+  }
+
+  history(id: string, opts: { since?: number; priority?: Priority } = {}) {
+    return this.call<{ history?: JlHistoryEntry[]; has_more?: boolean }>(
+      "get_player_history",
+      { id, limit: 500, ...(opts.since ? { since: opts.since } : {}) },
+      opts.priority,
+    );
   }
 
   kingdom(kid: number, priority?: Priority) {

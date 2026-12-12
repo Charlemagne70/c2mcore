@@ -32,11 +32,12 @@ export async function ensureFreshPlayer(id: string, opts: { force?: boolean; wai
   if (!/^\d{1,12}$/.test(id)) return "not_found";
   if (!getMightPulse() && !getJeabslist()) return "disabled";
 
-  const existing = await prisma.player.findUnique({ where: { id }, select: { refreshedAt: true, _count: { select: { heroes: true } } } });
+  const existing = await prisma.player.findUnique({ where: { id }, select: { refreshedAt: true, vip: true, _count: { select: { heroes: true } } } });
   const age = existing?.refreshedAt ? Date.now() - existing.refreshedAt.getTime() : Infinity;
   // La synchro de masse ne lit parfois que le profil de base : une fiche « à
   // jour » mais sans héros est quand même complétée quand quelqu'un l'ouvre.
-  const missingDetail = !!existing && existing._count.heroes === 0 && Date.now() - (detailTried.get(id) ?? 0) > DETAIL_RETRY_MS;
+  // Idem pour le VIP, absent des classements : seule la fiche complète le donne.
+  const missingDetail = !!existing && (existing._count.heroes === 0 || existing.vip == null) && Date.now() - (detailTried.get(id) ?? 0) > DETAIL_RETRY_MS;
   if (!opts.force && age < SYNC.staleMs && !missingDetail) return "fresh";
   if (missingDetail) detailTried.set(id, Date.now());
 
@@ -47,7 +48,10 @@ export async function ensureFreshPlayer(id: string, opts: { force?: boolean; wai
       const mp = await fromMightPulse(id, opts.waitSeconds);
       // MightPulse d'abord (héros, équipement) ; Jeabslist si MightPulse n'a
       // rien donné, ou s'il met à jour en arrière-plan une fiche encore inconnue.
-      if (mp === "refreshed" || mp === "fresh" || (mp === "pending" && existing)) return mp;
+      if (mp === "refreshed" || mp === "fresh" || (mp === "pending" && existing)) {
+        await vipFromJeabslist(id);
+        return mp;
+      }
       const jl = await fromJeabslist(id);
       if (jl === "refreshed") return jl;
       if (jl === "disabled") return mp;
@@ -93,6 +97,23 @@ async function fromJeabslist(id: string): Promise<RefreshOutcome> {
     if (e instanceof JeabslistError && e.code === "quota") return "no_budget";
     console.error("[refresh] joueur (Jeabslist)", id, e);
     return "error";
+  }
+}
+
+/**
+ * MightPulse ne donne pas le VIP d'environ un joueur sur deux : on le complète
+ * depuis Jeabslist (données stockées, 1 appel). VIP 0 = masqué, on ne l'écrit pas.
+ */
+async function vipFromJeabslist(id: string): Promise<void> {
+  const client = getJeabslist();
+  if (!client) return;
+  const player = await prisma.player.findUnique({ where: { id }, select: { vip: true } });
+  if (!player || player.vip != null) return;
+  try {
+    const vip = (await client.player(id, "on-demand", { cached: true })).vip;
+    if (vip != null && vip > 0) await prisma.player.update({ where: { id }, data: { vip } });
+  } catch {
+    /* VIP facultatif : la fiche reste utilisable sans */
   }
 }
 

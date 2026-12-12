@@ -83,3 +83,10 @@ describe("héros Jeabslist", () => {
     expect(heroGameId(null)).toBeNull();
   });
 });
+
+describe("VIP Jeabslist", () => {
+  it("reprend le VIP, sauf 0 (masqué)", () => {
+    expect(jlPlayerToObservation({ ...player, vip: 12 })!.vip).toBe(12);
+    expect(jlPlayerToObservation({ ...player, vip: 0 })!.vip).toBeUndefined();
+  });
+});

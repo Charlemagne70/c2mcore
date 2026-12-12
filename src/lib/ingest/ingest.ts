@@ -65,9 +65,6 @@ export async function ingestPlayer(
       ...(obs.castleLevel ? { castleLevel: obs.castleLevel } : {}),
       ...(obs.power != null ? { power: obs.power } : {}),
       ...(obs.kills != null ? { kills: obs.kills } : {}),
-      ...(obs.vip != null ? { vip: obs.vip } : {}),
-      ...(obs.allianceRank != null ? { allianceRank: obs.allianceRank } : {}),
-      ...(obs.lastActiveAt != null ? { lastActiveAt: obs.lastActiveAt } : {}),
       lastSeenAt: capturedAt,
       ...(opts.markRefreshed ? { refreshedAt: capturedAt } : {}),
     };
@@ -76,6 +73,25 @@ export async function ingestPlayer(
       await tx.player.create({ data: { id: obs.playerId, ...current, allianceId } });
     } else if (isLatest) {
       await tx.player.update({ where: { id: obs.playerId }, data: current });
+    }
+
+    // Profil complet (VIP, rang d'alliance, position, bouclier) : seules certaines
+    // sources le donnent, donc on le compare à sa propre date, pas au dernier relevé
+    // toutes sources confondues (un historique Jeabslist plus récent le bloquerait).
+    const profile = {
+      ...(obs.vip != null ? { vip: obs.vip } : {}),
+      ...(obs.allianceRank != null ? { allianceRank: obs.allianceRank } : {}),
+      ...(obs.lastActiveAt != null ? { lastActiveAt: obs.lastActiveAt } : {}),
+      ...(obs.shieldEndsAt !== undefined ? { shieldEndsAt: obs.shieldEndsAt } : {}),
+      ...(obs.burnEndsAt !== undefined ? { burnEndsAt: obs.burnEndsAt } : {}),
+    };
+    const hasCoords = obs.x != null && obs.y != null;
+    const newerProfile = !existing?.coordsAt || capturedAt >= existing.coordsAt;
+    if (newerProfile && (hasCoords || Object.keys(profile).length)) {
+      await tx.player.update({
+        where: { id: obs.playerId },
+        data: { ...profile, ...(hasCoords ? { x: obs.x!, y: obs.y!, coordsAt: capturedAt } : {}) },
+      });
     }
 
     if (obs.ranks?.length) {
