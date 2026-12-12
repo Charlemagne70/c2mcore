@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Avatar } from "@/components/icons";
 import { Glyph } from "@/components/glyphs";
 import { setMyKingdom, useMyKingdom } from "@/components/my-kingdom";
 import { formatPercent, formatPower } from "@/lib/format";
@@ -27,6 +29,14 @@ interface WarRoom {
     verdict: Verdict | null;
   } | null;
   history: { season: number; opponent: number; verdict: Verdict | null; won: boolean | null; myScore: number | null; oppScore: number | null }[];
+  forces: { me: Forces; opponent: Forces | null };
+  headToHead: { season: number; won: boolean | null; verdict: Verdict | null }[];
+}
+
+interface Forces {
+  curve: number[];
+  top: { id: string; nickname: string; avatarUrl: string | null; power: number; tag: string | null }[];
+  alliances: { id: string; tag: string; name: string; power: number; members: number }[];
 }
 
 export const VERDICT: Record<Verdict, { label: string; short: string; win: boolean }> = {
@@ -45,10 +55,10 @@ function Streak({ n }: { n: number }) {
   );
 }
 
-function Side({ row, rec, kid, right, won, prob }: { row: KingdomBoardRow | null; rec: KingdomRecord | null; kid: number; right?: boolean; won: boolean; prob: number | null }) {
+function Side({ row, rec, kid, right, won, prob, label }: { row: KingdomBoardRow | null; rec: KingdomRecord | null; kid: number; right?: boolean; won: boolean; prob: number | null; label: string }) {
   return (
     <div className={`relative min-w-0 ${right ? "text-right" : ""}`}>
-      <p className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${right ? "text-series-b" : "text-series-a"}`}>{right ? "Adversaire" : "★ Mon royaume"}</p>
+      <p className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${right ? "text-series-b" : "text-series-a"}`}>{label}</p>
       <Link href={`/kingdoms/${kid}`} className={`mt-1 flex items-center gap-2 ${right ? "justify-end" : ""}`}>
         {won && !right && <span className="text-gold drop-shadow-[0_0_10px_var(--gold)]">{Glyph.crown("h-5 w-5 sm:h-9 sm:w-9")}</span>}
         <span className={`font-[family-name:var(--font-display)] text-[2.1rem] font-black leading-none sm:text-7xl ${won ? "gold-text" : "text-ink"}`}>#{kid}</span>
@@ -118,15 +128,21 @@ function Picker() {
 }
 
 /** Salle de guerre de « mon royaume » : grand face-à-face, comparatif et historique. */
-export function WarRoomPanel() {
+export function WarRoomPanel({ focus = null }: { focus?: number | null }) {
   const mine = useMyKingdom();
+  const router = useRouter();
+  const kid = focus ?? mine;
+  const scouting = focus != null && focus !== mine;
+  const [tab, setTab] = useState<"tape" | "intel" | "history">("tape");
+  const [copied, setCopied] = useState(false);
+  const [scout, setScout] = useState("");
   const [data, setData] = useState<WarRoom | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!mine) return;
+    if (!kid) return;
     let alive = true;
-    fetch(`/api/ui/kvk/kingdom/${mine}`)
+    fetch(`/api/ui/kvk/kingdom/${kid}`)
       .then((r) => r.json() as Promise<WarRoom>)
       .then((d) => {
         if (!alive) return;
@@ -139,18 +155,18 @@ export function WarRoomPanel() {
     return () => {
       alive = false;
     };
-  }, [mine]);
+  }, [kid]);
 
-  if (!mine) return <Picker />;
+  if (!kid) return <Picker />;
   if (failed) {
     return (
       <section className="panel px-6 py-8 text-center">
-        <p className="text-dim">Pas de données KvK pour le royaume #{mine}.</p>
+        <p className="text-dim">Pas de données KvK pour le royaume #{kid}.</p>
         <button onClick={() => setMyKingdom(null)} className="mt-3 text-sm text-gold hover:underline">Choisir un autre royaume</button>
       </section>
     );
   }
-  if (!data || data.kid !== mine) return <section className="panel h-[28rem] animate-pulse" aria-busy />;
+  if (!data || data.kid !== kid) return <section className="panel h-[28rem] animate-pulse" aria-busy />;
 
   const c = data.current;
   const me = data.me;
@@ -169,22 +185,61 @@ export function WarRoomPanel() {
       </div>
 
       <div className="relative px-5 pb-6 pt-6 sm:px-10 sm:pt-8">
-        <div className="mb-4 flex items-center justify-between text-xs">
-          <span className="font-semibold uppercase tracking-[0.2em] text-gold">Ton affiche{c && ` · saison ${c.season}`}</span>
-          <button onClick={() => setMyKingdom(null)} className="text-dim hover:text-ink">Changer de royaume</button>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <span className="font-semibold uppercase tracking-[0.2em] text-gold">
+            {scouting ? `Analyse de #${data.kid}` : "Ton affiche"}{c && ` · saison ${c.season}`}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const n = Number(scout.replace(/\D/g, ""));
+                if (n > 0) router.push(`/kvk?k=${n}#salle`, { scroll: false });
+                setScout("");
+              }}
+              className="flex"
+            >
+              <input value={scout} onChange={(e) => setScout(e.target.value)} inputMode="numeric" placeholder="Analyser #…" aria-label="Analyser un autre royaume" className="num h-8 w-28 rounded-l-lg border border-line bg-bg/70 px-2.5 placeholder:text-dim focus:border-gold focus:outline-none" />
+              <button className="h-8 rounded-r-lg border border-l-0 border-line px-2.5 text-dim hover:border-gold hover:text-gold" aria-label="Analyser">{Glyph.search("h-3.5 w-3.5")}</button>
+            </form>
+            <button
+              onClick={async () => {
+                const url = `${location.origin}/kvk?k=${data.kid}#salle`;
+                try {
+                  if (navigator.share) await navigator.share({ title: `KvK · royaume #${data.kid}`, url });
+                  else await navigator.clipboard.writeText(url);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                } catch {
+                  /* partage annulé */
+                }
+              }}
+              className="h-8 rounded-lg border border-gold/50 px-3 font-semibold text-gold hover:bg-gold/10"
+            >
+              {copied ? "✓ Lien copié" : "Partager"}
+            </button>
+            {scouting ? (
+              <>
+                <button onClick={() => setMyKingdom(data.kid)} className="h-8 rounded-lg border border-line px-3 text-dim hover:text-ink">★ C&apos;est mon royaume</button>
+                {mine && <Link href="/kvk#salle" className="h-8 rounded-lg border border-line px-3 leading-8 text-dim hover:text-ink">Revenir à #{mine}</Link>}
+              </>
+            ) : (
+              <button onClick={() => setMyKingdom(null)} className="h-8 px-1 text-dim hover:text-ink">Changer</button>
+            )}
+          </div>
         </div>
 
         {c && c.opponent ? (
           <>
             <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-1.5 sm:gap-6">
-              <Side row={me} rec={rec} kid={data.kid} won={c.winner === data.kid} prob={c.winner == null ? c.prob : null} />
+              <Side row={me} rec={rec} kid={data.kid} won={c.winner === data.kid} prob={c.winner == null ? c.prob : null} label={scouting ? "Royaume analysé" : "★ Mon royaume"} />
               <div className="flex flex-col items-center pt-6 sm:pt-8">
                 <span className="grid h-11 w-11 place-items-center rounded-full border-2 border-gold/60 bg-bg text-gold shadow-[0_0_30px_-6px_var(--gold)] sm:h-20 sm:w-20">
                   {Glyph.swords("h-5 w-5 sm:h-10 sm:w-10")}
                 </span>
                 <span className="mt-2 font-[family-name:var(--font-display)] text-lg font-black tracking-widest text-dim">VS</span>
               </div>
-              <Side row={opp} rec={data.opponentRecord} kid={c.opponent} right won={c.winner === c.opponent} prob={c.winner == null && c.prob != null ? 1 - c.prob : null} />
+              <Side row={opp} rec={data.opponentRecord} kid={c.opponent} right won={c.winner === c.opponent} prob={c.winner == null && c.prob != null ? 1 - c.prob : null} label="Adversaire" />
             </div>
 
             {verdict && (
@@ -218,7 +273,7 @@ export function WarRoomPanel() {
                   </span>
                 </div>
                 <p className="mt-1.5 text-center text-[11px] text-dim">
-                  {c.prepWinner === data.kid ? "Préparation gagnée : ton royaume attaque." : c.prepWinner ? "Préparation perdue : ton royaume défend." : "Préparation en cours."}
+                  {c.prepWinner === data.kid ? `Préparation gagnée : #${data.kid} attaque.` : c.prepWinner ? `Préparation perdue : #${data.kid} défend.` : "Préparation en cours."}
                 </p>
               </div>
             )}
@@ -228,10 +283,29 @@ export function WarRoomPanel() {
         )}
       </div>
 
-      {me && opp && (
+      <div role="tablist" aria-label="Analyse" className="relative flex gap-1 overflow-x-auto border-t border-line/70 bg-bg/40 px-5 pt-3 sm:px-10">
+        {(
+          [
+            ["tape", "Face-à-face"],
+            ["intel", "Renseignement"],
+            ["history", `Historique (${data.history.length})`],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
+            className={`relative shrink-0 rounded-t-lg px-4 py-2.5 text-sm font-semibold transition ${tab === k ? "bg-elev text-gold" : "text-dim hover:text-ink"}`}
+          >
+            {label}
+            {tab === k && <span aria-hidden className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-gold" />}
+          </button>
+        ))}
+      </div>
+      {tab === "tape" && me && opp && (
         <div className="relative border-t border-line/70 bg-bg/30 px-5 py-6 sm:px-10">
-          <h3 className="mb-4 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Face-à-face</h3>
-          <ul className="space-y-3">
+                    <ul className="space-y-3">
             <Tape label="Puissance" a={me.power} b={opp.power} fmt={formatPower} />
             <Tape label="Top 100" a={me.top100} b={opp.top100} fmt={formatPower} />
             <Tape label="7 jours" a={me.gain} b={opp.gain} fmt={(v) => `${v >= 0 ? "+" : ""}${formatPower(v)}`} />
@@ -243,7 +317,8 @@ export function WarRoomPanel() {
         </div>
       )}
 
-      {data.history.length > 0 && (
+      {tab === "intel" && <Intel data={data} />}
+      {tab === "history" && data.history.length > 0 && (
         <div className="relative border-t border-line/70 px-5 py-6 sm:px-10">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Historique KvK de #{data.kid}</h3>
@@ -277,5 +352,152 @@ export function WarRoomPanel() {
         </div>
       )}
     </section>
+  );
+}
+
+/** Puissance des 100 premiers gouverneurs de chaque camp, rang par rang (survol : valeurs au rang pointé). */
+function DepthChart({ a, b, aId, bId }: { a: number[]; b: number[]; aId: number; bId: number | null }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const W = 720;
+  const H = 220;
+  const pad = { l: 48, r: 44, t: 12, b: 24 };
+  const n = Math.max(a.length, b.length, 2);
+  const max = Math.max(1, ...a, ...b);
+  const x = (i: number) => pad.l + (i / (n - 1)) * (W - pad.l - pad.r);
+  const y = (v: number) => pad.t + (1 - v / max) * (H - pad.t - pad.b);
+  const path = (vs: number[]) => vs.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => k * max);
+  const h = hover != null ? hover : null;
+  return (
+    <div className="relative">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="w-full"
+        role="img"
+        aria-label={`Puissance des 100 premiers gouverneurs de #${aId}${bId ? ` et #${bId}` : ""}, du 1er au 100e`}
+        onMouseLeave={() => setHover(null)}
+        onMouseMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const px = ((e.clientX - r.left) / r.width) * W;
+          setHover(Math.max(0, Math.min(n - 1, Math.round(((px - pad.l) / (W - pad.l - pad.r)) * (n - 1)))));
+        }}
+      >
+        {ticks.map((v) => (
+          <g key={v}>
+            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="#233050" strokeWidth={0.6} strokeDasharray={v ? "3 4" : undefined} />
+            <text x={pad.l - 6} y={y(v) + 3.5} textAnchor="end" className="fill-[#8f9cba] text-[10px]">{formatPower(v)}</text>
+          </g>
+        ))}
+        {[1, 25, 50, 75, 100].filter((r) => r <= n).map((r) => (
+          <text key={r} x={x(r - 1)} y={H - 6} textAnchor="middle" className="fill-[#8f9cba] text-[10px]">{r}e</text>
+        ))}
+        {b.length > 1 && <path d={path(b)} fill="none" stroke="var(--series-b)" strokeWidth={2} strokeLinejoin="round" />}
+        <path d={path(a)} fill="none" stroke="var(--series-a)" strokeWidth={2} strokeLinejoin="round" />
+        {a.length > 0 && <text x={x(a.length - 1) + 6} y={y(a[a.length - 1]) + 4} className="fill-[#edf1fa] text-[11px] font-semibold">#{aId}</text>}
+        {bId && b.length > 0 && <text x={x(b.length - 1) + 6} y={y(b[b.length - 1]) + 14} className="fill-[#edf1fa] text-[11px] font-semibold">#{bId}</text>}
+        {h != null && (
+          <g>
+            <line x1={x(h)} x2={x(h)} y1={pad.t} y2={H - pad.b} stroke="#8f9cba" strokeWidth={1} />
+            {a[h] != null && <circle cx={x(h)} cy={y(a[h])} r={4.5} fill="var(--series-a)" stroke="#0f1628" strokeWidth={2} />}
+            {b[h] != null && <circle cx={x(h)} cy={y(b[h])} r={4.5} fill="var(--series-b)" stroke="#0f1628" strokeWidth={2} />}
+          </g>
+        )}
+      </svg>
+      {h != null && (
+        <div className="pointer-events-none absolute top-2 rounded-lg border border-line bg-bg/95 px-3 py-2 text-xs shadow-xl" style={{ left: `clamp(0px, calc(${(x(h) / W) * 100}% + 12px), calc(100% - 10rem))` }}>
+          <p className="font-semibold text-ink">{h + 1}e gouverneur</p>
+          <p className="num flex items-center gap-1.5 text-dim"><span className="h-2 w-2 rounded-full bg-series-a" />#{aId} : <span className="text-ink">{a[h] != null ? formatPower(a[h]) : "—"}</span></p>
+          {bId && <p className="num flex items-center gap-1.5 text-dim"><span className="h-2 w-2 rounded-full bg-series-b" />#{bId} : <span className="text-ink">{b[h] != null ? formatPower(b[h]) : "—"}</span></p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Roster({ title, f, kid, color }: { title: string; f: Forces; kid: number; color: string }) {
+  return (
+    <div className="min-w-0">
+      <h4 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-dim">
+        <span className={`h-2 w-2 rounded-full ${color}`} />{title} <Link href={`/kingdoms/${kid}`} className="text-gold hover:underline">#{kid}</Link>
+      </h4>
+      <ol className="mt-2 space-y-1">
+        {f.top.map((p, i) => (
+          <li key={p.id}>
+            <Link href={`/players/${p.id}`} className="group grid grid-cols-[1.25rem_auto_1fr_auto] items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-elev-2">
+              <span className="num text-[11px] text-dim">{i + 1}</span>
+              <Avatar src={p.avatarUrl} name={p.nickname} size="xs" />
+              <span className="min-w-0 truncate text-sm text-ink group-hover:text-gold">{p.tag && <span className="text-dim">[{p.tag}] </span>}{p.nickname}</span>
+              <span className="num text-sm font-semibold text-ink">{formatPower(p.power)}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+      {f.alliances.length > 0 && (
+        <>
+          <h5 className="mt-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-dim">Alliances principales</h5>
+          <ul className="mt-1.5 space-y-1">
+            {f.alliances.map((a) => (
+              <li key={a.id}>
+                <Link href={`/alliances/${a.id}`} className="group flex items-center justify-between gap-2 rounded-lg px-1.5 py-1 text-sm hover:bg-elev-2">
+                  <span className="min-w-0 truncate"><span className="font-semibold text-ink group-hover:text-gold">[{a.tag}]</span> <span className="text-dim">{a.name}</span></span>
+                  <span className="num shrink-0 text-dim"><span className="font-semibold text-ink">{formatPower(a.power)}</span> · {a.members} m.</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Onglet renseignement : profondeur des forces, paliers, top 10, alliances, rencontres passées. */
+function Intel({ data }: { data: WarRoom }) {
+  const me = data.forces.me;
+  const opp = data.forces.opponent;
+  const oppId = data.current?.opponent ?? null;
+  const sum = (v: number[], k: number) => v.slice(0, k).reduce((s, x) => s + x, 0);
+  const over = (v: number[], t: number) => v.filter((x) => x >= t).length;
+  const count = (v: number) => v.toLocaleString("fr-FR");
+  return (
+    <div className="relative space-y-8 px-5 py-6 sm:px-10">
+      <div>
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">Profondeur des forces · top 100</h3>
+        <p className="mt-1 text-xs text-dim">Puissance de chaque gouverneur, du 1er au 100e. Survole la courbe pour comparer un rang précis.</p>
+        <div className="-mx-5 mt-3 overflow-x-auto px-5 sm:mx-0 sm:px-0"><div className="min-w-[560px]"><DepthChart a={me.curve} b={opp?.curve ?? []} aId={data.kid} bId={opp ? oppId : null} /></div></div>
+      </div>
+
+      {opp && (
+        <ul className="space-y-3">
+          <Tape label="Top 10 cumulé" a={sum(me.curve, 10)} b={sum(opp.curve, 10)} fmt={formatPower} />
+          <Tape label="Top 50 cumulé" a={sum(me.curve, 50)} b={sum(opp.curve, 50)} fmt={formatPower} />
+          <Tape label="Joueurs ≥ 1B" a={over(me.curve, 1e9)} b={over(opp.curve, 1e9)} fmt={count} />
+          <Tape label="Joueurs ≥ 500M" a={over(me.curve, 5e8)} b={over(opp.curve, 5e8)} fmt={count} />
+          <Tape label="Joueurs ≥ 300M" a={over(me.curve, 3e8)} b={over(opp.curve, 3e8)} fmt={count} />
+        </ul>
+      )}
+
+      <div className={`grid gap-8 ${opp ? "md:grid-cols-2" : ""}`}>
+        <Roster title="Top 10" f={me} kid={data.kid} color="bg-series-a" />
+        {opp && oppId && <Roster title="Top 10" f={opp} kid={oppId} color="bg-series-b" />}
+      </div>
+
+      {oppId && (
+        <div className="rounded-xl border border-line bg-bg/40 px-4 py-3 text-sm">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-dim">Rencontres passées avec #{oppId} : </span>
+          {data.headToHead.filter((h) => h.season !== data.current?.season).length === 0 ? (
+            <span className="text-dim">première rencontre.</span>
+          ) : (
+            data.headToHead
+              .filter((h) => h.season !== data.current?.season)
+              .map((h) => (
+                <span key={h.season} className={`num ml-2 inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${h.won ? "border-good/40 text-good" : "border-critical/40 text-critical"}`}>
+                  S{h.season} · {h.verdict ? VERDICT[h.verdict].short : h.won ? "V" : "D"}
+                </span>
+              ))
+          )}
+        </div>
+      )}
+    </div>
   );
 }

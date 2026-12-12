@@ -18,8 +18,10 @@ import { getEloTable, getKingdomBoard, getKingdomStrengths, getLatestSeason, get
 
 export const metadata = { title: "KvK & prédictions" };
 
-export default async function KvkPage() {
+export default async function KvkPage({ searchParams }: { searchParams: Promise<{ k?: string }> }) {
   await connection();
+  const { k } = await searchParams;
+  const focus = k && /^\d{1,5}$/.test(k) && Number(k) > 0 ? Number(k) : null;
   const [season, elo, history, user, plan, past, board] = await Promise.all([
     getLatestSeason(),
     getEloTable(),
@@ -109,6 +111,9 @@ export default async function KvkPage() {
                 <Countdown to={target.at.toISOString()} />
               </div>
               <p className="mt-3 text-xs text-dim">{formatDateTime(target.at)}{target.at === draw && " · estimation"}</p>
+              <a href="/kvk/agenda.ics" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-gold/40 px-3 py-1.5 text-xs font-semibold text-gold transition hover:bg-gold/10">
+                {Glyph.hourglass("h-3.5 w-3.5")}Ajouter à mon agenda
+              </a>
             </div>
           )}
         </div>
@@ -137,7 +142,9 @@ export default async function KvkPage() {
         </dl>
       </section>
 
-      <WarRoomPanel />
+      <div id="salle" className="scroll-mt-24">
+        <WarRoomPanel focus={focus} />
+      </div>
 
       {lastFinished && <SeasonRecap season={lastFinished.season} matches={recapMatches} highlights={seasonHighlights(recapMatches)} />}
 

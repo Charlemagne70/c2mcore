@@ -39,6 +39,7 @@ export const GET = uiRoute(async (_req: Request, ctx: { params: Promise<{ kid: s
   }
 
   const rec = records(past);
+  const [myForces, oppForces] = await Promise.all([forces(kid), oppId ? forces(oppId) : null]);
   return {
     ok: true,
     kid,
@@ -57,6 +58,8 @@ export const GET = uiRoute(async (_req: Request, ctx: { params: Promise<{ kid: s
       winner: latest.winner,
       verdict: verdictFor(latest, kid),
     },
+    forces: { me: myForces, opponent: oppForces },
+    headToHead: oppId ? mine.filter((m) => m.a === oppId || m.b === oppId).map((m) => ({ season: m.season, won: m.winner == null ? null : m.winner === kid, verdict: verdictFor(m, kid) })) : [],
     history: mine.map((m) => ({
       season: m.season,
       opponent: m.a === kid ? m.b : m.a,
@@ -67,3 +70,26 @@ export const GET = uiRoute(async (_req: Request, ctx: { params: Promise<{ kid: s
     })),
   };
 });
+
+/** Forces d'un royaume : top 100 des gouverneurs (puissance) et ses 5 premières alliances. */
+async function forces(kid: number) {
+  const [players, alliances] = await Promise.all([
+    prisma.player.findMany({
+      where: { kingdomId: kid, power: { not: null } },
+      orderBy: { power: "desc" },
+      take: 100,
+      select: { id: true, nickname: true, avatarUrl: true, power: true, alliance: { select: { tag: true } } },
+    }),
+    prisma.$queryRaw<{ id: string; tag: string; name: string; power: bigint; memberCount: number }[]>`
+      SELECT a.id, a.tag, a.name, s.power, s."memberCount"
+      FROM "Alliance" a
+      JOIN LATERAL (SELECT power, "memberCount" FROM "AllianceSnapshot" s WHERE s."allianceId" = a.id ORDER BY "capturedAt" DESC LIMIT 1) s ON true
+      WHERE a."kingdomId" = ${kid}
+      ORDER BY s.power DESC LIMIT 5`,
+  ]);
+  return {
+    curve: players.map((p) => Number(p.power)),
+    top: players.slice(0, 10).map((p) => ({ id: p.id, nickname: p.nickname, avatarUrl: p.avatarUrl, power: Number(p.power), tag: p.alliance?.tag ?? null })),
+    alliances: alliances.map((a) => ({ id: a.id, tag: a.tag, name: a.name, power: Number(a.power), members: a.memberCount })),
+  };
+}
