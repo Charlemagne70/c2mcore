@@ -39,7 +39,7 @@ export async function ingestPlayer(
     const lastSnapshot = await tx.playerSnapshot.findFirst({
       where: { playerId: obs.playerId },
       orderBy: { capturedAt: "desc" },
-      select: { kingdomId: true, capturedAt: true },
+      select: { kingdomId: true, capturedAt: true, source: true, nickname: true, power: true, kills: true, allianceId: true },
     });
     const isLatest = !lastSnapshot || capturedAt >= lastSnapshot.capturedAt;
     // Héros et équipement ne viennent que de certaines sources : on les compare
@@ -98,13 +98,17 @@ export async function ingestPlayer(
       await recordRanks(obs.ranks.map((r) => ({ ...r, playerId: obs.playerId, kingdomId: obs.kingdomId })), capturedAt, tx);
     }
 
-    await tx.playerSnapshot.create({
+    // Pas de relevé en double : même source, rien de changé et moins de 20 h depuis
+    // le précédent (synchro relancée, joueur présent dans plusieurs classements…).
+    const snapAlliance = obs.alliance !== undefined ? allianceId : (existing?.allianceId ?? null);
+    const duplicate = isSnapshotDuplicate(lastSnapshot, { capturedAt, source, kingdomId: obs.kingdomId, nickname: obs.nickname, power: obs.power, kills: obs.kills, allianceId: snapAlliance });
+    if (!duplicate) await tx.playerSnapshot.create({
       data: {
         playerId: obs.playerId,
         capturedAt,
         nickname: obs.nickname,
         kingdomId: obs.kingdomId,
-        allianceId: obs.alliance !== undefined ? allianceId : (existing?.allianceId ?? null),
+        allianceId: snapAlliance,
         castleLevel: obs.castleLevel ?? null,
         power: obs.power ?? null,
         kills: obs.kills ?? null,
@@ -223,4 +227,21 @@ export async function recordRanks(
       "kingdomId" = EXCLUDED."kingdomId", "rank" = EXCLUDED."rank", "score" = EXCLUDED."score",
       "scoreLabel" = EXCLUDED."scoreLabel", "heroName" = EXCLUDED."heroName", "capturedAt" = EXCLUDED."capturedAt"
     WHERE "PlayerRank"."capturedAt" <= EXCLUDED."capturedAt"`;
+}
+
+const SNAPSHOT_GAP_MS = 20 * 3600_000;
+
+type SnapKey = { capturedAt: Date; source: DataSource; kingdomId: number; nickname: string; power: bigint | null; kills: bigint | null; allianceId: string | null };
+
+/** Vrai si le nouveau relevé n'apporte rien par rapport au précédent (même source, mêmes valeurs, moins de 20 h). */
+export function isSnapshotDuplicate(
+  last: SnapKey | null,
+  next: { capturedAt: Date; source: DataSource; kingdomId: number; nickname: string; power?: number | bigint | null; kills?: number | bigint | null; allianceId: string | null },
+): boolean {
+  if (!last || last.source !== next.source) return false;
+  const gap = next.capturedAt.getTime() - last.capturedAt.getTime();
+  if (gap < 0 || gap >= SNAPSHOT_GAP_MS) return false;
+  const norm = (v: number | bigint) => (typeof v === "bigint" ? v.toString() : String(Math.round(v)));
+  const same = (a: bigint | null, b: number | bigint | null | undefined) => b == null || (a != null && a.toString() === norm(b));
+  return last.kingdomId === next.kingdomId && last.nickname === next.nickname && last.allianceId === next.allianceId && same(last.power, next.power) && same(last.kills, next.kills);
 }

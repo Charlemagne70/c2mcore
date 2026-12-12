@@ -4,6 +4,7 @@ import { playerObservation } from "@/lib/ingest/schema";
 import { boardNames, findBoard, listOf, rankRows, type MightPulseClient, type MpKingdom, type MpPlayerEnvelope, type MpRankRow } from "@/lib/sources/mightpulse";
 import { baseToObservation, boardsToRanks, envelopeToObservation } from "@/lib/sources/mightpulse-map";
 import { snapshotAlliances } from "./aggregate";
+import { recordAllianceSnapshot } from "./alliance-snapshot";
 import { SYNC } from "./client";
 
 const KINGDOM_PAGE_SIZE = 96;
@@ -105,9 +106,7 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
         create: { kingdomId: k.kid, tag: a.abbr, name: a.name || a.abbr },
         update: { name: a.name || a.abbr },
       });
-      await prisma.allianceSnapshot.create({
-        data: { allianceId: alliance.id, capturedAt: now, power: BigInt(Math.round(a.score)), memberCount: 0, source: "MIGHTPULSE" },
-      });
+      await recordAllianceSnapshot({ allianceId: alliance.id, capturedAt: now, power: BigInt(Math.round(a.score)), memberCount: 0, source: "MIGHTPULSE" });
       report.alliances++;
     }
 
@@ -175,8 +174,13 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
       const { data } = await client.alliance(t.kingdomId, t.allianceTag!, { include: "info,members_base", wait: 30 });
       const info = data.alliance;
       for (const m of data.members ?? []) {
-        const obs = baseToObservation({ ...m, kid: m.kid ?? t.kingdomId, alliance: info ? { aid: info.aid, abbr: info.abbr, name: info.name, flag_url: info.flag_url } : undefined });
-        const parsed = playerObservation.safeParse(obs);
+        let parsed;
+        try {
+          parsed = playerObservation.safeParse(baseToObservation({ ...m, kid: m.kid ?? t.kingdomId, alliance: info ? { aid: info.aid, abbr: info.abbr, name: info.name, flag_url: info.flag_url } : undefined }));
+        } catch (e) {
+          log(`[daily] membre ignoré ${m.governor_id ?? "?"} : ${(e as Error).message}`);
+          continue;
+        }
         if (parsed.success) await ingestPlayer(parsed.data, "MIGHTPULSE", { markRefreshed: true });
       }
       report.rosters++;
@@ -192,7 +196,7 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
     const ids = leads.map((l) => l.id);
     const { data } = await client.players(ids, { include: PLAYER_BATCH_INCLUDE });
     for (const env of listOf<MpPlayerEnvelope>(data as Record<string, unknown>, "players")) {
-      const parsed = playerObservation.safeParse(envelopeToObservation(env));
+      const parsed = parseEnvelope(env, log);
       if (parsed.success) {
         await ingestPlayer(parsed.data, "MIGHTPULSE", { markRefreshed: true });
         report.leads++;
@@ -214,7 +218,7 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
     const { data } = await client.players(stale.map((p) => p.id), { include: PLAYER_BATCH_INCLUDE });
     const seen = new Set<string>();
     for (const env of listOf<MpPlayerEnvelope>(data as Record<string, unknown>, "players")) {
-      const parsed = playerObservation.safeParse(envelopeToObservation(env));
+      const parsed = parseEnvelope(env, log);
       if (parsed.success) {
         await ingestPlayer(parsed.data, "MIGHTPULSE", { markRefreshed: true });
         seen.add(parsed.data.playerId);
@@ -231,4 +235,14 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
   report.requests = spent();
   log(`[daily] terminé : ${JSON.stringify(report)}`);
   return report;
+}
+
+/** Fiche joueur MightPulse -> observation ; une fiche mal formée est ignorée au lieu d'arrêter toute la synchro. */
+function parseEnvelope(env: MpPlayerEnvelope, log: (m: string) => void) {
+  try {
+    return playerObservation.safeParse(envelopeToObservation(env));
+  } catch (e) {
+    log(`[daily] fiche ignorée ${env?.governor_id ?? "?"} : ${(e as Error).message}`);
+    return { success: false as const };
+  }
 }

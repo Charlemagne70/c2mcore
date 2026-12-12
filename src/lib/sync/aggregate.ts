@@ -17,6 +17,11 @@ export async function snapshotAlliances(source: DataSource) {
         SELECT 1 FROM "AllianceSnapshot" s
         WHERE s."allianceId" = p."allianceId" AND s.kills IS NULL AND s."capturedAt" > now() - interval '48 hours'
       )
+      -- Une somme de membres déjà relevée dans les 20 dernières heures suffit.
+      AND NOT EXISTS (
+        SELECT 1 FROM "AllianceSnapshot" s
+        WHERE s."allianceId" = p."allianceId" AND s.kills IS NOT NULL AND s.source = ${source}::"DataSource" AND s."capturedAt" > now() - interval '20 hours'
+      )
     GROUP BY "allianceId"`;
   // Relevés officiels sans effectif (classement MightPulse) : on y reporte le nombre de membres connus.
   await prisma.$executeRaw`

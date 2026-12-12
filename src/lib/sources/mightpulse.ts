@@ -83,7 +83,7 @@ export interface MpHero {
   level: number;
   star?: number;
   stars?: number;
-  quality?: string;
+  quality?: string | number | null;
   power?: number | null;
   icon?: string | null;
   position?: number | null;
@@ -100,7 +100,7 @@ export interface MpHeroGearItem {
   name?: string | null;
   enhancement_level?: number | null;
   refine_level?: number | null;
-  quality_key?: string | null;
+  quality_key?: string | number | null;
   /** Pièce passée rouge : son amélioration repart de 100 dans le jeu. */
   red?: boolean | null;
 }
@@ -110,7 +110,7 @@ export interface MpGovGearItem {
   name?: string;
   /** Nombre (5) dans les réponses réelles ; texte accepté par prudence. */
   quality?: string | number | null;
-  quality_key?: string | null;
+  quality_key?: string | number | null;
   tier?: number | string;
   star?: number | null;
   strength_level?: number;

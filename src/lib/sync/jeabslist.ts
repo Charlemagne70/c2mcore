@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { recordAllianceSnapshot } from "./alliance-snapshot";
 import { ingestPlayer } from "@/lib/ingest/ingest";
 import { playerObservation } from "@/lib/ingest/schema";
 import { JeabslistError, type JeabslistClient } from "@/lib/sources/jeabslist";
@@ -117,9 +118,7 @@ export async function syncKingdom(client: JeabslistClient, kid: number) {
       update: { name: a.name || a.abbr },
     });
     if (a.power != null) {
-      await prisma.allianceSnapshot.create({
-        data: { allianceId: alliance.id, capturedAt: now, power: big(a.power)!, memberCount: a.member_count ?? a.member_ids?.length ?? 0, source: "JEABSLIST" },
-      });
+      await recordAllianceSnapshot({ allianceId: alliance.id, capturedAt: now, power: big(a.power)!, memberCount: a.member_count ?? a.member_ids?.length ?? 0, source: "JEABSLIST" });
     }
     for (const m of a.member_ids ?? []) if (/^\d{1,12}$/.test(String(m))) memberIds.set(String(m), a.abbr);
     out.alliances++;

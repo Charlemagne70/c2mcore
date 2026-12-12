@@ -157,3 +157,14 @@ describe("classements, VIP et activité", () => {
     ]);
   });
 });
+
+describe("qualité des héros", () => {
+  it("accepte une qualité en nombre ou en texte (plantait la synchro nocturne)", async () => {
+    const { heroToObservation, qualityKey } = await import("./mightpulse-map");
+    expect(qualityKey(5)).toBe("mythic");
+    expect(qualityKey("Epic")).toBe("epic");
+    expect(qualityKey(null)).toBeUndefined();
+    expect(() => heroToObservation({ id: 1, name: "Diego", level: 80, quality: 5 } as never)).not.toThrow();
+    expect(heroToObservation({ id: 1, name: "Diego", level: 80, quality: 5 } as never).rarity).toBe("mythic");
+  });
+});

@@ -68,7 +68,7 @@ export function heroToObservation(h: MpHero) {
   return {
     heroId: slugify(h.name || String(h.id)) || String(h.id),
     name: h.name,
-    rarity: h.quality?.toLowerCase(),
+    rarity: qualityKey(h.quality),
     iconUrl: imageUrl(h.icon),
     level: Math.max(1, h.level || 1),
     stars: Math.max(0, h.stars ?? h.star ?? 0),
@@ -88,7 +88,7 @@ export function heroToObservation(h: MpHero) {
             level: Math.max(0, g.enhancement_level ?? 0),
             refine: Math.max(0, g.refine_level ?? 0),
             // « legendary » côté source = pièce rouge ; « mythic » = dorée.
-            quality: g.red ? "red" : (g.quality_key?.toLowerCase() ?? null),
+            quality: g.red ? "red" : (qualityKey(g.quality_key) ?? null),
             iconUrl: g.eid ? gearIconUrl(g.eid) : null,
           }))
       : undefined,
@@ -119,6 +119,13 @@ export function baseToObservation(p: MpPlayerBase, capturedAt = new Date()): Pla
 
 // Qualité numérique MightPulse -> clé de couleur (5 = « mythic », comme son quality_key).
 const QUALITY_KEYS: Record<number, string> = { 1: "common", 2: "uncommon", 3: "rare", 4: "epic", 5: "mythic", 6: "legendary" };
+
+/** Qualité donnée tantôt en texte (« Mythic »), tantôt en nombre (5) : toujours une clé en minuscules. */
+export function qualityKey(q: unknown): string | undefined {
+  if (typeof q === "string" && q) return q.toLowerCase();
+  if (typeof q === "number") return QUALITY_KEYS[q] ?? String(q);
+  return undefined;
+}
 
 /** Qualité d'un équipement : la source la donne en texte, en nombre ou seulement en palier (« Gold T1 »). */
 export function gearTier(g: MpGovGearItem): string {
