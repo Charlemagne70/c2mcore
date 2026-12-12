@@ -1,35 +1,67 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { CountUp } from "@/components/count-up";
+import { Countdown } from "@/components/countdown";
 import { Crest } from "@/components/crest";
 import { Glyph } from "@/components/glyphs";
 import { Avatar } from "@/components/icons";
 import { Milestones } from "@/components/milestones";
-import { Card, Empty, KingdomBadge, PlayerCell, StatTile, td, th, trow } from "@/components/ui";
+import { RecentPlayers } from "@/components/recent-players";
+import { Card, Empty, KingdomBadge, PlayerCell, td, th, trow } from "@/components/ui";
 import { SearchBox } from "@/components/search-box";
-import { formatDateTime, formatPercent, formatPower } from "@/lib/format";
+import { formatPercent, formatPower } from "@/lib/format";
 import { getMilestones } from "@/lib/calendar";
+import { prisma } from "@/lib/db";
 import { getKingdomGrowth, getKingdomRanking, getRecentTransfers, getSiteStats, getTopPlayers } from "@/lib/queries";
 import { SITE } from "@/lib/site";
+import { netTransfers } from "@/lib/transfers";
+
+const MEDALS = [
+  { ring: "ring-gold", badge: "bg-gold text-bg", glow: "shadow-[0_0_40px_-10px_var(--gold)]", label: "1er" },
+  { ring: "ring-slate-300/80", badge: "bg-slate-300 text-bg", glow: "shadow-[0_0_30px_-12px_#cbd5e1]", label: "2e" },
+  { ring: "ring-amber-700", badge: "bg-amber-700 text-ink", glow: "shadow-[0_0_30px_-12px_#b45309]", label: "3e" },
+];
+
+function ago(d: Date | null | undefined, now: number) {
+  if (!d) return null;
+  const m = Math.max(0, Math.round((now - d.getTime()) / 60000));
+  if (m < 60) return `il y a ${m} min`;
+  const h = Math.round(m / 60);
+  return h < 48 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} j`;
+}
 
 export default async function Home() {
   await connection();
-  const [players, kingdoms, transfers, milestones, stats, growth] = await Promise.all([
+  const [players, kingdoms, rawTransfers, milestones, stats, growth, lastSync] = await Promise.all([
     getTopPlayers(15),
     getKingdomRanking(),
-    getRecentTransfers(8),
+    getRecentTransfers(400),
     getMilestones(),
     getSiteStats(),
     getKingdomGrowth(8),
+    prisma.syncRun.findFirst({ where: { status: { in: ["ok", "partial"] } }, orderBy: { startedAt: "desc" }, select: { finishedAt: true, startedAt: true } }),
   ]);
-  const nf = (n: number) => n.toLocaleString("fr-FR");
+  const now = new Date().getTime();
+  const synced = ago(lastSync?.finishedAt ?? lastSync?.startedAt, now);
+  const transfers = netTransfers(rawTransfers).slice(0, 8);
+  const podium = players.slice(0, 3);
+  const leader = players[0];
+  const maxPower = Math.max(1, Number(leader?.power ?? 1));
+  const hot = growth[0];
+  const lastMove = transfers[0];
+  const next = milestones[0];
+  const rest = players.slice(3);
+  const topKingdoms = kingdoms.slice(0, 8);
+  const maxKingdom = Math.max(1, ...topKingdoms.map((k) => Number(k.totalPower)));
+  const maxGain = Math.max(1, ...growth.map((g) => Number(g.gain)));
 
   return (
     <div className="space-y-8">
-      <section className="panel relative overflow-hidden px-6 py-10 md:px-12 md:py-14">
+      <section className="panel relative overflow-hidden px-5 py-7 sm:px-8 md:px-12 md:py-12">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <div className="absolute -left-24 -top-32 h-80 w-80 rounded-full bg-[#2b4fb3]/30 blur-3xl" />
           <div className="absolute -bottom-40 right-10 h-96 w-96 rounded-full bg-gold/15 blur-3xl" />
-          <svg className="absolute inset-0 h-full w-full opacity-[0.07]" aria-hidden>
+          <svg className="absolute inset-0 h-full w-full opacity-[0.07] [mask-image:radial-gradient(ellipse_at_30%_40%,#000,transparent_75%)]" aria-hidden>
             <defs>
               <pattern id="hero-grid" width="44" height="44" patternUnits="userSpaceOnUse">
                 <path d="M44 0H0v44" fill="none" stroke="#e8b84a" strokeWidth="1" />
@@ -37,52 +69,147 @@ export default async function Home() {
             </defs>
             <rect width="100%" height="100%" fill="url(#hero-grid)" />
           </svg>
+          <Crest className="absolute -right-16 -top-10 hidden h-72 w-72 rotate-12 opacity-[0.05] lg:block" />
         </div>
-        <div className="relative grid items-center gap-10 md:grid-cols-[1.35fr_1fr]">
-          <div>
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">
-              <span className="h-px w-8 bg-gradient-to-r from-transparent to-gold" aria-hidden />
-              Kingshot · stats &amp; renseignement
+
+        <div className="relative grid items-center gap-8 lg:grid-cols-[1.3fr_1fr] lg:gap-12">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">
+              <span className="flex items-center gap-2">
+                <span className="h-px w-8 bg-gradient-to-r from-transparent to-gold" aria-hidden />
+                Kingshot · stats &amp; renseignement
+              </span>
+              {synced && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-good/40 bg-good/10 px-2.5 py-0.5 text-[10px] tracking-[0.12em] text-good">
+                  <span className="relative flex h-1.5 w-1.5" aria-hidden>
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good opacity-70" />
+                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-good" />
+                  </span>
+                  En direct · synchro {synced}
+                </span>
+              )}
             </div>
-            <h1 className="mt-4 font-[family-name:var(--font-display)] text-4xl font-bold leading-[1.1] tracking-wide md:text-[3.4rem]">
+            <h1 className="mt-4 font-[family-name:var(--font-display)] text-[2rem] font-bold leading-[1.1] tracking-wide sm:text-5xl md:text-[3.4rem]">
               <span className="gold-text animate-sheen">{SITE.tagline}</span>
             </h1>
-            <p className="mt-4 max-w-xl text-lg text-dim">
+            <p className="mt-4 max-w-xl text-base text-dim sm:text-lg">
               Gouverneurs, héros, alliances, transferts, historique KvK et pronostics — tout le renseignement de ton royaume, au même endroit.
             </p>
-            <div className="mt-7 max-w-2xl">
+            <div className="mt-6 max-w-2xl">
               <SearchBox big />
             </div>
-            <div className="mt-5 flex flex-wrap gap-2 text-sm">
-              {[
-                ["/kvk", "KvK en direct"],
-                ["/rankings", "Classements"],
-                ["/calendar", "Calendrier"],
-                ["/gift-codes", "Codes cadeaux"],
-              ].map(([href, label]) => (
-                <Link key={href} href={href} className="rounded-full border border-line bg-bg/40 px-3.5 py-1.5 text-dim transition hover:border-gold/60 hover:text-gold">
+            <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 text-sm sm:mx-0 sm:flex-wrap sm:px-0">
+              {(
+                [
+                  ["/kvk", "KvK", Glyph.swords],
+                  ["/rankings", "Classements", Glyph.trend],
+                  ["/calendar", "Calendrier", Glyph.hourglass],
+                  ["/gift-codes", "Codes cadeaux", Glyph.gift],
+                ] as const
+              ).map(([href, label, icon]) => (
+                <Link key={href} href={href} className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-bg/40 px-3.5 py-1.5 text-dim transition hover:-translate-y-0.5 hover:border-gold/60 hover:text-gold">
+                  <span className="text-dim/80 group-hover:text-gold">{icon("h-3.5 w-3.5")}</span>
                   {label}
                 </Link>
               ))}
             </div>
+
+            <dl className="mt-7 grid max-w-2xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line/60 sm:grid-cols-4">
+              {(
+                [
+                  ["Gouverneurs", stats.players, Glyph.users],
+                  ["Alliances", stats.alliances, Glyph.flag],
+                  ["Royaumes", stats.kingdoms, Glyph.castle],
+                  ["KvK archivés", stats.matches, Glyph.swords],
+                ] as const
+              ).map(([label, value, icon]) => (
+                <div key={label} className="bg-bg/70 px-4 py-3 backdrop-blur">
+                  <dt className="flex items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">
+                    <span className="text-gold">{icon("h-3.5 w-3.5")}</span>
+                    {label}
+                  </dt>
+                  <dd className="mt-1 text-xl font-bold text-ink"><CountUp value={value} /></dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <div className="relative mx-auto hidden aspect-square w-full max-w-[320px] md:block" aria-hidden>
-            <div className="absolute inset-0 rounded-full border border-gold/20" />
-            <div className="absolute inset-6 rounded-full border border-dashed border-gold/15 [animation:spin_60s_linear_infinite]" />
-            <div className="absolute inset-12 rounded-full bg-gold/10 blur-2xl" />
-            <div className="absolute inset-0 grid place-items-center animate-float">
-              <Crest className="h-48 w-48 drop-shadow-[0_10px_40px_rgba(232,184,74,0.35)]" />
-            </div>
-          </div>
+
+          <aside aria-labelledby="now-title" className="relative rounded-2xl border border-line bg-bg/55 p-4 shadow-[0_30px_60px_-30px_#000] backdrop-blur-md sm:p-5">
+            <div aria-hidden className="pointer-events-none absolute inset-x-6 -top-px h-px bg-gradient-to-r from-transparent via-gold/70 to-transparent" />
+            <h2 id="now-title" className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
+              <span className="relative flex h-2 w-2" aria-hidden>
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-gold" />
+              </span>
+              En ce moment
+            </h2>
+            <ul className="mt-4 space-y-2.5">
+              {leader && (
+                <li>
+                  <Link href={`/players/${leader.id}`} className="tile group flex items-center gap-3 px-3.5 py-3">
+                    <span className="relative shrink-0 rounded-full ring-2 ring-gold ring-offset-2 ring-offset-elev">
+                      <Avatar src={leader.avatarUrl} name={leader.nickname} size="sm" />
+                      <span className="absolute -right-1.5 -top-2.5 text-gold drop-shadow">{Glyph.crown("h-4 w-4")}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Gouverneur n°1</span>
+                      <span className="block truncate font-semibold text-ink group-hover:text-gold">{leader.nickname}</span>
+                    </span>
+                    <span className="text-right">
+                      <span className="num block font-black text-gold">{formatPower(leader.power)}</span>
+                      <span className="num block text-[11px] text-dim">#{leader.kingdomId}</span>
+                    </span>
+                  </Link>
+                </li>
+              )}
+              {hot && (
+                <li>
+                  <Link href={`/kingdoms/${hot.kingdomId}`} className="tile group flex items-center gap-3 px-3.5 py-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-good/30 bg-good/10 text-good">{Glyph.trend("h-5 w-5")}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Plus forte progression · 7 j</span>
+                      <span className="block font-semibold text-ink group-hover:text-gold">Royaume #{hot.kingdomId}</span>
+                    </span>
+                    <span className="text-right">
+                      <span className="num block font-bold text-good">+{formatPower(hot.gain)}</span>
+                      {hot.pct != null && <span className="num block text-[11px] text-dim">+{formatPercent(hot.pct)}</span>}
+                    </span>
+                  </Link>
+                </li>
+              )}
+              {lastMove && (
+                <li>
+                  <Link href={`/players/${lastMove.player.id}`} className="tile group flex items-center gap-3 px-3.5 py-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-series-a/30 bg-series-a/10 text-series-a">{Glyph.arrows("h-5 w-5")}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Dernier transfert</span>
+                      <span className="block truncate font-semibold text-ink group-hover:text-gold">{lastMove.player.nickname}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="num block text-xs font-semibold text-gold">#{lastMove.fromKingdomId} → #{lastMove.toKingdomId}</span>
+                      <span className="block text-[11px] text-dim">{ago(lastMove.detectedAt, now)}</span>
+                    </span>
+                  </Link>
+                </li>
+              )}
+              {next && (
+                <li>
+                  <Link href={next.href ?? "/calendar"} className="tile group flex items-center gap-3 px-3.5 py-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gold/30 bg-gold/10 text-gold">{Glyph.hourglass("h-5 w-5")}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Prochain rendez-vous</span>
+                      <span className="block truncate font-semibold text-ink group-hover:text-gold">{next.label}</span>
+                    </span>
+                    <span className="shrink-0 font-bold text-gold-hi"><Countdown to={next.at.toISOString()} compact /></span>
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </aside>
         </div>
       </section>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile icon={Glyph.users()} label="Gouverneurs suivis" value={nf(stats.players)} />
-        <StatTile icon={Glyph.flag()} label="Alliances" value={nf(stats.alliances)} />
-        <StatTile icon={Glyph.castle()} label="Royaumes" value={nf(stats.kingdoms)} />
-        <StatTile icon={Glyph.swords()} label="KvK archivés" value={nf(stats.matches)} hint={stats.transfers ? `${nf(stats.transfers)} transferts sur 30 j` : undefined} />
-      </div>
+      <RecentPlayers />
 
       {milestones.length > 0 && (
         <Card title="Prochains rendez-vous" action={<Link href="/calendar" className="text-xs text-gold">Calendrier →</Link>}>
@@ -90,20 +217,67 @@ export default async function Home() {
         </Card>
       )}
 
+      {podium.length > 0 && (
+        <section aria-labelledby="podium-title">
+          <div className="mb-4 flex items-end justify-between">
+            <h2 id="podium-title" className="flex items-center gap-2.5 font-[family-name:var(--font-display)] text-xl font-bold tracking-[0.06em]">
+              <span className="text-gold">{Glyph.crown("h-5 w-5")}</span>
+              Les gouverneurs les plus puissants
+            </h2>
+            <Link href="/rankings" className="text-xs text-gold hover:underline">Classements complets →</Link>
+          </div>
+          <ol className="grid gap-4 sm:grid-cols-3">
+            {podium.map((p, i) => {
+              const m = MEDALS[i];
+              return (
+                <li key={p.id} className={i === 0 ? "sm:order-2 sm:-mt-3" : i === 1 ? "sm:order-1 sm:mt-3" : "sm:order-3 sm:mt-3"}>
+                  <Link
+                    href={`/players/${p.id}`}
+                    className={`group panel relative flex flex-col items-center overflow-hidden px-4 pb-5 pt-6 text-center transition duration-300 hover:-translate-y-1 ${m.glow}`}
+                  >
+                    {p.avatarUrl && (
+                      <div aria-hidden className="pointer-events-none absolute -inset-8 bg-cover bg-center opacity-15 blur-2xl" style={{ backgroundImage: `url("${p.avatarUrl}")` }} />
+                    )}
+                    <span className={`num absolute left-3 top-3 rounded-full px-2 py-0.5 text-[11px] font-black ${m.badge}`}>{m.label}</span>
+                    {i === 0 && <span className="relative -mb-1 text-gold drop-shadow-[0_0_12px_var(--gold)] animate-float">{Glyph.crown("h-7 w-7")}</span>}
+                    <span className={`relative rounded-full ring-4 ring-offset-4 ring-offset-elev ${m.ring}`}>
+                      <Avatar src={p.avatarUrl} name={p.nickname} size="lg" />
+                    </span>
+                    <span className="relative mt-4 max-w-full truncate text-lg font-bold text-ink group-hover:text-gold">{p.nickname}</span>
+                    {/* Pas de liens imbriqués : la carte entière est déjà un lien. */}
+                    <span className="relative mt-1 flex items-center gap-2 text-xs">
+                      {p.alliance && <span className="font-semibold text-ink/80">[{p.alliance.tag}]</span>}
+                      <span className="num rounded-md border border-gold/40 bg-gold/10 px-1.5 py-0.5 font-semibold text-gold">#{p.kingdomId}</span>
+                    </span>
+                    <span className="relative mt-3 text-2xl font-black text-gold">{formatPower(p.power)}</span>
+                    <span className="relative text-[10px] uppercase tracking-[0.18em] text-dim">puissance</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Top gouverneurs" className="lg:col-span-3" action={<Link href="/rankings" className="text-xs text-gold">Classements →</Link>}>
-          {players.length === 0 ? (
+          {rest.length === 0 ? (
             <Empty>Aucun joueur indexé pour l&apos;instant.</Empty>
           ) : (
             <table className="w-full text-sm">
-              <thead><tr><th className={th}>#</th><th className={th}>Joueur</th><th className={th}>Royaume</th><th className={`${th} text-right`}>Puissance</th></tr></thead>
+              <thead><tr><th className={th}>#</th><th className={th}>Joueur</th><th className={`${th} hidden sm:table-cell`}>Royaume</th><th className={`${th} text-right`}>Puissance</th></tr></thead>
               <tbody>
-                {players.map((p, i) => (
+                {rest.map((p, i) => (
                   <tr key={p.id} className={trow}>
-                    <td className={`${td} num text-dim`}>{i + 1}</td>
-                    <td className={td}><PlayerCell p={p} /></td>
-                    <td className={td}><KingdomBadge id={p.kingdomId} /></td>
-                    <td className={`${td} num text-right`}>{formatPower(p.power)}</td>
+                    <td className={`${td} num w-8 text-dim`}>{i + 4}</td>
+                    <td className={`${td} max-w-0 sm:max-w-none`}><PlayerCell p={p} /></td>
+                    <td className={`${td} hidden sm:table-cell`}><KingdomBadge id={p.kingdomId} /></td>
+                    <td className={`${td} w-32 text-right`}>
+                      <span className="num block">{formatPower(p.power)}</span>
+                      <span className="mt-1 block h-1 rounded-full bg-line/70" aria-hidden>
+                        <span className="ml-auto block h-1 rounded-full bg-series-a" style={{ width: `${(Number(p.power ?? 0) / maxPower) * 100}%` }} />
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -113,14 +287,18 @@ export default async function Home() {
 
         <div className="space-y-6 lg:col-span-2">
           <Card title="Royaumes les plus puissants" action={<Link href="/kingdoms" className="text-xs text-gold">Tout voir →</Link>}>
-            {kingdoms.length === 0 ? (
+            {topKingdoms.length === 0 ? (
               <Empty>Aucun royaume indexé.</Empty>
             ) : (
-              <ol className="space-y-2 text-sm">
-                {kingdoms.slice(0, 8).map((k, i) => (
-                  <li key={k.kingdomId} className="flex items-center justify-between">
-                    <span className="flex items-center gap-3"><span className="num w-5 text-dim">{i + 1}</span><KingdomBadge id={k.kingdomId} /></span>
-                    <span className="num">{formatPower(k.totalPower)}</span>
+              <ol className="space-y-2.5 text-sm">
+                {topKingdoms.map((k, i) => (
+                  <li key={k.kingdomId} className="grid grid-cols-[1.25rem_3.75rem_1fr_auto] items-center gap-3">
+                    <span className={`num text-xs ${i < 3 ? "font-bold text-gold" : "text-dim"}`}>{i + 1}</span>
+                    <KingdomBadge id={k.kingdomId} />
+                    <span className="h-2 rounded-full bg-line/70" aria-hidden>
+                      <span className="block h-2 rounded-full bg-series-a" style={{ width: `${(Number(k.totalPower) / maxKingdom) * 100}%` }} />
+                    </span>
+                    <span className="num text-right">{formatPower(k.totalPower)}</span>
                   </li>
                 ))}
               </ol>
@@ -129,40 +307,57 @@ export default async function Home() {
 
           <Card title="En forte progression · 7 j">
             {growth.length === 0 ? <Empty>Pas encore assez d&apos;historique.</Empty> : (
-              <ol className="space-y-2 text-sm">
+              <ol className="space-y-2.5 text-sm">
                 {growth.map((g) => (
-                  <li key={g.kingdomId} className="flex items-center justify-between gap-2">
+                  <li key={g.kingdomId} className="grid grid-cols-[3.75rem_1fr_auto_3rem] items-center gap-3">
                     <KingdomBadge id={g.kingdomId} />
-                    <span className="num text-good">+{formatPower(g.gain)}</span>
-                    <span className="num w-14 text-right text-xs text-dim">{g.pct != null ? `+${formatPercent(g.pct)}` : ""}</span>
+                    <span className="h-2 rounded-full bg-line/70" aria-hidden>
+                      <span className="block h-2 rounded-full bg-series-a" style={{ width: `${(Number(g.gain) / maxGain) * 100}%` }} />
+                    </span>
+                    <span className="num text-ink">+{formatPower(g.gain)}</span>
+                    <span className="num text-right text-xs text-dim">{g.pct != null ? `+${formatPercent(g.pct)}` : ""}</span>
                   </li>
                 ))}
               </ol>
             )}
           </Card>
-
-          <Card title="Derniers transferts" action={<Link href="/transfers" className="text-xs text-gold">Tout voir →</Link>}>
-            {transfers.length === 0 ? (
-              <Empty>Aucun transfert détecté.</Empty>
-            ) : (
-              <ul className="space-y-2 text-sm">
-                {transfers.map((t) => (
-                  <li key={t.id} className="flex items-center justify-between gap-2">
-                    <Link href={`/players/${t.player.id}`} className="flex min-w-0 items-center gap-2 hover:text-gold">
-                      <Avatar src={t.player.avatarUrl} name={t.player.nickname} size="xs" />
-                      <span className="truncate">{t.player.nickname}</span>
-                    </Link>
-                    <span className="flex shrink-0 items-center gap-1">
-                      <KingdomBadge id={t.fromKingdomId} /><span className="text-dim">→</span><KingdomBadge id={t.toKingdomId} />
-                    </span>
-                    <span className="hidden text-xs text-dim sm:inline">{formatDateTime(t.detectedAt)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
         </div>
       </div>
+
+      <section aria-labelledby="moves-title">
+        <div className="mb-4 flex items-end justify-between">
+          <h2 id="moves-title" className="flex items-center gap-2.5 font-[family-name:var(--font-display)] text-xl font-bold tracking-[0.06em]">
+            <span className="text-gold">{Glyph.arrows("h-5 w-5")}</span>
+            Derniers transferts
+          </h2>
+          <Link href="/transfers" className="text-xs text-gold hover:underline">Tout voir →</Link>
+        </div>
+        {transfers.length === 0 ? (
+          <Empty>Aucun transfert détecté.</Empty>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {transfers.map((t) => (
+              <li key={t.id}>
+                <Link href={`/players/${t.player.id}`} className="tile group flex h-full flex-col gap-3 px-4 py-3.5">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Avatar src={t.player.avatarUrl} name={t.player.nickname} size="sm" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-ink group-hover:text-gold">{t.player.nickname}</span>
+                      <span className="block text-xs text-dim">{ago(t.detectedAt, now)}{t.player.power != null && ` · ${formatPower(t.player.power)}`}</span>
+                    </span>
+                  </span>
+                  <span className="num flex items-center gap-2 text-sm font-semibold">
+                    <span className="rounded-md border border-line bg-bg/50 px-2 py-0.5 text-dim">#{t.fromKingdomId}</span>
+                    <span className="h-px flex-1 bg-gradient-to-r from-line via-gold/60 to-gold" aria-hidden />
+                    <span className="text-gold" aria-hidden>→</span>
+                    <span className="rounded-md border border-gold/40 bg-gold/10 px-2 py-0.5 text-gold">#{t.toKingdomId}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

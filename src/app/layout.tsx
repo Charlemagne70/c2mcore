@@ -3,7 +3,8 @@ import { Cinzel, Inter } from "next/font/google";
 import Link from "next/link";
 import { Crest } from "@/components/crest";
 import { SearchBox } from "@/components/search-box";
-import { MobileMenu, NavLinks } from "@/components/site-nav";
+import { AnnounceBar } from "@/components/announce-bar";
+import { HeaderShell, MobileMenu, MobileTabBar, NavLinks, SearchIconLink } from "@/components/site-nav";
 import { UserMenu } from "@/components/user-menu";
 import { SITE } from "@/lib/site";
 import "./globals.css";
@@ -16,23 +17,25 @@ export const metadata: Metadata = {
   description: SITE.description,
 };
 
-const NAV = [
+const PRIMARY = [
   ["/rankings", "Classements"],
   ["/kingdoms", "Royaumes"],
   ["/kvk", "KvK"],
   ["/calendar", "Calendrier"],
-  ["/compare", "Comparer"],
-  ["/transfers", "Transferts"],
   ["/gift-codes", "Codes cadeaux"],
 ] as const;
+const MORE = [
+  ["/compare", "Comparer"],
+  ["/transfers", "Transferts"],
+] as const;
+const NAV = [...PRIMARY, ...MORE];
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fr" className={`${inter.variable} ${cinzel.variable}`}>
       <body className="min-h-screen antialiased">
-        <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/70 backdrop-blur-xl">
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-gold/50 to-transparent" />
-          <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 lg:gap-5">
+        <AnnounceBar />
+        <HeaderShell>
             <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label={`${SITE.name} — accueil`}>
               <Crest className="h-9 w-9 transition-transform duration-300 group-hover:scale-110" />
               <span className="whitespace-nowrap font-[family-name:var(--font-display)] text-xl font-bold tracking-wide">
@@ -40,17 +43,18 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <span className="gold-text"> Core</span>
               </span>
             </Link>
-            <NavLinks items={NAV} />
+            <NavLinks items={PRIMARY} more={MORE} />
             <div className="flex-1 lg:hidden" />
-            <div className="hidden md:block">
+            <div className="hidden md:block lg:hidden xl:block">
               <SearchBox compact />
             </div>
+            <SearchIconLink />
             <UserMenu />
             <MobileMenu items={NAV} />
-          </div>
-        </header>
+        </HeaderShell>
         <main className="mx-auto max-w-6xl animate-rise px-4 py-8">{children}</main>
-        <footer className="mt-16 border-t border-line/60 bg-bg/60">
+        <MobileTabBar />
+        <footer className="mt-16 border-t border-line/60 bg-bg/60 pb-16 lg:pb-0">
           <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 text-sm md:grid-cols-[1.4fr_1fr_1fr]">
             <div>
               <div className="flex items-center gap-2.5">

@@ -7,6 +7,7 @@ import { HashTabs } from "@/components/player/hash-tabs";
 import { PowerBreakdown, type PowerPart } from "@/components/player/power-breakdown";
 import { PlayerLocator } from "@/components/player/player-locator";
 import { RankBoard, type RankRow } from "@/components/player/rank-board";
+import { TrackVisit } from "@/components/recent-players";
 import { AllianceTag, Card, Empty, KingdomBadge } from "@/components/ui";
 import { BOARDS, BOARD_GROUPS, POWER_PARTS } from "@/lib/boards";
 import { formatCount, formatDate, formatDateTime, formatDelta, formatPower } from "@/lib/format";
@@ -341,6 +342,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="space-y-6">
+      <TrackVisit player={{ id: p.id, nickname: p.nickname, avatarUrl: p.avatarUrl, kingdomId: p.kingdomId, power: p.power != null ? Number(p.power) : null }} />
       <section className="panel relative overflow-hidden p-5 md:p-7">
         {p.avatarUrl && (
           <div aria-hidden className="pointer-events-none absolute -inset-10 bg-cover bg-center opacity-25 blur-3xl saturate-150" style={{ backgroundImage: `url("${p.avatarUrl}")` }} />

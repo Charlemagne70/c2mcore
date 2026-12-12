@@ -29,4 +29,13 @@ export const Glyph = {
   arrows: (c = "h-4 w-4") => (
     <svg {...base} className={c}><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>
   ),
+  gift: (c = "h-4 w-4") => (
+    <svg {...base} className={c}><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M5 12v9h14v-9M12 8v13" /><path d="M12 8c-1.5-3.5-5-4-5.5-2S9 8 12 8c3 0 5-.5 5.5-2s-4-1.5-5.5 2" /></svg>
+  ),
+  home: (c = "h-4 w-4") => (
+    <svg {...base} className={c}><path d="m3 11 9-7 9 7" /><path d="M5 10v10h5v-6h4v6h5V10" /></svg>
+  ),
+  search: (c = "h-4 w-4") => (
+    <svg {...base} className={c}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+  ),
 };

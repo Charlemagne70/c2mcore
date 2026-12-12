@@ -21,6 +21,23 @@ export function SearchBox({ defaultValue = "", big = false, compact = false }: {
   const [active, setActive] = useState(-1);
   const [loading, setLoading] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Raccourci global (barre du haut) : « / » ou Ctrl/⌘+K place le curseur dans la recherche.
+  useEffect(() => {
+    if (!compact) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing = el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+      if ((e.key === "k" && (e.ctrlKey || e.metaKey)) || (e.key === "/" && !typing)) {
+        e.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [compact]);
 
   useEffect(() => {
     const term = q.trim();
@@ -82,10 +99,11 @@ export function SearchBox({ defaultValue = "", big = false, compact = false }: {
   const showList = open && q.trim().length >= 2 && (visible.length > 0 || !loading);
 
   return (
-    <div ref={boxRef} className={`relative ${compact ? "w-52 xl:w-64" : "w-full"}`}>
+    <div ref={boxRef} className={`relative ${compact ? "w-52 2xl:w-64" : "w-full"}`}>
       <form action="/search" className="relative flex w-full gap-2" role="search">
         <svg viewBox="0 0 24 24" className={`pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-dim ${big ? "h-5 w-5" : "h-4 w-4"}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input
+          ref={inputRef}
           name="q"
           value={q}
           onChange={(e) => {
@@ -103,6 +121,11 @@ export function SearchBox({ defaultValue = "", big = false, compact = false }: {
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           className={`w-full rounded-xl border border-line bg-bg/60 pl-11 pr-4 text-ink shadow-[inset_0_1px_0_#ffffff08] placeholder:text-dim/80 transition focus:border-gold/70 focus:bg-bg/80 focus:shadow-[0_0_0_4px_#e8b84a1a] focus:outline-none ${height}`}
         />
+        {compact && !q && (
+          <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-line bg-elev px-1.5 text-[10px] font-semibold text-dim" aria-hidden>
+            /
+          </kbd>
+        )}
         {!compact && <button className={`btn-gold hidden rounded-xl px-6 sm:block ${height}`}>Chercher</button>}
       </form>
 
