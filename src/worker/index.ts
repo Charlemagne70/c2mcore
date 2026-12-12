@@ -5,7 +5,8 @@
  *     KVK_SYNC_MINUTES (15 par défaut, compte Mighty), scores KvK toutes les
  *     KVK_SCORES_HOURS (6 par défaut) ;
  *   - Jeabslist : synchro quotidienne juste après (royaumes, alliances,
- *     membres, vainqueurs KvK).
+ *     membres, vainqueurs KvK), puis fiches des joueurs connus seulement par
+ *     leur ID, par tranches de 10 min (lots Ultra, puis fiches une à une).
  * Chaque source est facultative : le worker utilise celles qui ont une clé.
  * Lancement : npm run worker  |  une seule fois : npm run worker -- --once daily|kvk|kvk-scores|jeabslist
  */
@@ -15,6 +16,7 @@ import { prisma } from "@/lib/db";
 import { getJeabslist, getMightPulse, SYNC } from "@/lib/sync/client";
 import { runDaily } from "@/lib/sync/daily";
 import { runJeabslistDaily } from "@/lib/sync/jeabslist";
+import { runJeabslistLeads } from "@/lib/sync/jeabslist-players";
 import { runKvk } from "@/lib/sync/kvk";
 import { logged } from "@/lib/sync/run";
 
@@ -58,6 +60,8 @@ async function main() {
     giftcodes: () => logged("giftcodes", () => runGiftcodes(), (r) => ({ requests: 1, items: r.listed })),
     jeabslist: () =>
       jl ? logged("jeabslist", () => runJeabslistDaily(jl), (r) => ({ requests: r.requests, items: r.kingdoms + r.players })) : null,
+    "jeabslist-leads": () =>
+      jl ? logged("jeabslist-leads", () => runJeabslistLeads(jl), (r) => ({ requests: r.batches + r.singles, items: r.players })) : null,
   };
 
   const once = process.argv.indexOf("--once");
@@ -75,6 +79,18 @@ async function main() {
       await jobs[job]();
     } catch (e) {
       console.error(`[worker] ${job}`, e); // journalisé dans SyncRun ; nouvel essai dans 30 min
+    }
+  };
+
+  /** Jour où les fiches en attente ont épuisé le quota (ou la liste) : on reprend le lendemain. */
+  let leadsDay = "";
+  const runLeads = async () => {
+    if (await coolingDown("jeabslist-leads")) return null;
+    try {
+      return await jobs["jeabslist-leads"]();
+    } catch (e) {
+      console.error("[worker] jeabslist-leads", e);
+      return null;
     }
   };
 
@@ -101,6 +117,11 @@ async function main() {
       if (jl) {
         const last = await lastOk("jeabslist");
         if (!last || last < slot) await run("jeabslist");
+        // Puis les fiches des joueurs en attente, tant qu'il reste du quota aujourd'hui.
+        else if (leadsDay !== new Date().toISOString().slice(0, 10)) {
+          const r = await runLeads();
+          if (r && (r.quotaReached || (r.batches === 0 && r.singles === 0))) leadsDay = new Date().toISOString().slice(0, 10);
+        }
       }
     } catch (e) {
       console.error("[worker]", e);

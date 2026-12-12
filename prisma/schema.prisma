@@ -387,6 +387,7 @@ model PlayerLead {
   discoveredAt DateTime   @default(now())
 
   @@index([discoveredAt])
+  @@index([kingdomId])
 }
 
 /// Royaumes et alliances que la synchro quotidienne doit suivre en priorité

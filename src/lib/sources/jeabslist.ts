@@ -6,6 +6,10 @@
  * 50 appels / minute et 1 000 / jour : on garde une marge (45 / 900 par défaut)
  * et le compteur du jour est stocké en base (ApiUsage) pour être partagé entre
  * le site et le worker, et survivre aux redémarrages.
+ *
+ * Clé Ultra : 160 000 appels / jour (180 / min) pour les outils classiques, et
+ * un quota à part de 1 000 appels / jour pour les outils Ultra (players_batch…),
+ * qui ne passent donc pas par le compteur ApiUsage.
  */
 import { prisma } from "@/lib/db";
 
@@ -186,35 +190,47 @@ export class JeabslistClient {
     }
   }
 
-  async call<T>(tool: string, args: Record<string, unknown>, priority: Priority = "on-demand"): Promise<T> {
+  async call<T>(tool: string, args: Record<string, unknown>, priority: Priority = "on-demand", opts: { ultra?: boolean } = {}): Promise<T> {
     await this.throttle(priority);
-    if (!(await this.reserve(priority))) throw new JeabslistError(429, "quota", "Quota Jeabslist du jour atteint");
+    // Les outils Ultra ont leur propre quota journalier, compté par Jeabslist.
+    if (!opts.ultra && !(await this.reserve(priority))) throw new JeabslistError(429, "quota", "Quota Jeabslist du jour atteint");
     this.counted += 1;
 
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), this.cfg.timeoutMs ?? 40_000);
-    let res: Response;
-    try {
-      res = await fetch(this.cfg.url, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${this.cfg.apiKey}`,
-          "content-type": "application/json",
-          accept: "application/json, text/event-stream",
-          "mcp-protocol-version": "2025-03-26",
-          "user-agent": "C2MCore (Kingshot community tracker)",
-        },
-        body: JSON.stringify({ jsonrpc: "2.0", id: ++this.rpcId, method: "tools/call", params: { name: tool, arguments: args } }),
-        signal: ctrl.signal,
-      });
-    } catch (e) {
-      throw new JeabslistError(0, "upstream", `Jeabslist injoignable : ${(e as Error).message}`);
-    } finally {
-      clearTimeout(timer);
+    for (let attempt = 0; ; attempt++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), this.cfg.timeoutMs ?? 40_000);
+      let res: Response;
+      try {
+        res = await fetch(this.cfg.url, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${this.cfg.apiKey}`,
+            "content-type": "application/json",
+            accept: "application/json, text/event-stream",
+            "mcp-protocol-version": "2025-03-26",
+            "user-agent": "C2MCore (Kingshot community tracker)",
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: ++this.rpcId, method: "tools/call", params: { name: tool, arguments: args } }),
+          signal: ctrl.signal,
+        });
+      } catch (e) {
+        throw new JeabslistError(0, "upstream", `Jeabslist injoignable : ${(e as Error).message}`);
+      } finally {
+        clearTimeout(timer);
+      }
+      const text = await res.text();
+      if (res.status === 429 || /HTTP 429/.test(text.slice(0, 400))) {
+        // Trop rapide (rate_limited) : on patiente et on réessaie ; sinon quota épuisé.
+        if (/rate_limited/.test(text) && attempt < 4) {
+          const wait = Number(res.headers.get("retry-after")) || Number(text.match(/retry after (\d+)/)?.[1]) || 5;
+          await sleep(Math.min(60, wait) * 1000 + 250);
+          continue;
+        }
+        throw new JeabslistError(429, "quota", opts.ultra ? "Quota Ultra Jeabslist du jour atteint" : "Jeabslist : trop de requêtes");
+      }
+      if (!res.ok) throw new JeabslistError(res.status, "upstream", `Jeabslist HTTP ${res.status}`);
+      return parseToolReply<T>(text);
     }
-    if (res.status === 429) throw new JeabslistError(429, "quota", "Jeabslist : trop de requêtes");
-    if (!res.ok) throw new JeabslistError(res.status, "upstream", `Jeabslist HTTP ${res.status}`);
-    return parseToolReply<T>(await res.text());
   }
 
   player(id: string, priority?: Priority, opts: { cached?: boolean } = {}) {
@@ -243,6 +259,11 @@ export class JeabslistClient {
 
   forecast(kid: number, priority?: Priority) {
     return this.call<JlForecast>("get_war_forecast", { kid }, priority);
+  }
+
+  /** [Ultra] Jusqu'à 50 joueurs en un appel (lecture stockée). */
+  playersBatch(ids: string[], priority?: Priority) {
+    return this.call<{ players?: JlPlayer[]; missing?: string[] }>("players_batch", { ids: ids.slice(0, 50) }, priority, { ultra: true });
   }
 
   calendar(kid: number, priority?: Priority) {
