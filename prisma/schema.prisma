@@ -121,6 +121,10 @@ model Player {
   /// Dernier rafraîchissement complet depuis une source externe : pilote la
   /// politique « 24 h, sauf si quelqu'un consulte la fiche ».
   refreshedAt DateTime?
+  vip          Int?
+  /// Rang dans l'alliance (1 à 5 : R1 à R5).
+  allianceRank Int?
+  lastActiveAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -132,6 +136,7 @@ model Player {
   transfers   Transfer[]
   redemptions GiftRedemption[]
   nameHistory PlayerNameChange[]
+  ranks       PlayerRank[]
 
   @@index([kingdomId, power(sort: Desc)])
   @@index([allianceId])
@@ -178,6 +183,25 @@ model PlayerSnapshot {
   @@index([capturedAt])
 }
 
+/// Dernière position connue d'un joueur dans chaque classement du jeu (top 100 du royaume).
+model PlayerRank {
+  playerId   String
+  board      String // clé du classement, ex. "troop_power" (voir src/lib/boards.ts)
+  kingdomId  Int
+  /// Rang dans le royaume ; null = hors top 100.
+  rank       Int?
+  score      BigInt?
+  /// Valeur affichée par le jeu quand ce n'est pas un nombre (ex. étage « 75-9 »).
+  scoreLabel String?
+  heroName   String?
+  capturedAt DateTime
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, board])
+  @@index([board, kingdomId])
+}
+
 /// Catalogue des héros du jeu.
 model Hero {
   id         String  @id // slug, ex. "amadeus"
@@ -196,6 +220,14 @@ model PlayerHero {
   level     Int
   stars     Int
   power     BigInt?
+  /// Place dans l'équipe (1 = premier).
+  position       Int?
+  /// Niveau de chaque compétence, dans l'ordre du jeu.
+  skillLevels    Int[]    @default([])
+  exclusiveName  String?
+  exclusiveLevel Int?
+  /// Équipement du héros : [{ slot, name, level, refine, quality }].
+  gear           Json?
   updatedAt DateTime @updatedAt
 
   player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
@@ -213,6 +245,8 @@ model PlayerGear {
   stars     Int      @default(0)
   power     BigInt?
   iconUrl   String?
+  /// Talismans sertis, codes du jeu (type × 100 + niveau, ex. 222).
+  charms    Int[]    @default([])
   updatedAt DateTime @updatedAt
 
   player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)

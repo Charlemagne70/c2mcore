@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { playerObservation } from "@/lib/ingest/schema";
 import { parseToolReply } from "./jeabslist";
-import { jlKingdomStat, jlPlayerToObservation } from "./jeabslist-map";
+import { heroGameId, jlKingdomStat, jlPlayerToObservation } from "./jeabslist-map";
 
 // Formes réelles observées sur jeabslist.com (champs raccourcis).
 const player = {
@@ -57,5 +57,29 @@ describe("parseToolReply", () => {
       expect.objectContaining({ code: "not_found", status: 404 }),
     );
     expect(() => parseToolReply('{"error":{"message":"bad"}}')).toThrow(expect.objectContaining({ code: "tool" }));
+  });
+});
+
+describe("héros Jeabslist", () => {
+  const withHeroes = {
+    ...player,
+    hero_gear: { heroes: [{ id: 50034, lv: 80, star: 30, pos: 1 }, { id: 50036, lv: 1, training_lev: 80, star: 29 }, { id: 0 }] },
+  };
+
+  it("reprend l'équipe de défense avec les noms connus", () => {
+    const obs = jlPlayerToObservation(withHeroes, { heroNames: new Map([[50034, { slug: "diego", name: "Diego" }]]) })!;
+    expect(playerObservation.parse(obs).heroes).toEqual([
+      expect.objectContaining({ heroId: "diego", name: "Diego", level: 80, stars: 5 }),
+      expect.objectContaining({ heroId: "hero-50036", level: 80, stars: 4 }),
+    ]);
+  });
+
+  it("sans héros, ne touche pas à ceux connus", () => {
+    expect(jlPlayerToObservation(player)!.heroes).toBeUndefined();
+  });
+
+  it("retrouve l'ID du jeu depuis l'icône", () => {
+    expect(heroGameId("https://mightpulse.com/assets/icons/hero_headpic_50034.png")).toBe(50034);
+    expect(heroGameId(null)).toBeNull();
   });
 });

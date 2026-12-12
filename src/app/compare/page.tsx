@@ -4,7 +4,8 @@ import { TimeChart } from "@/components/time-chart";
 import { Avatar, ItemIcon } from "@/components/icons";
 import { Card, Empty, KingdomBadge, PageTitle, td, th, trow } from "@/components/ui";
 import { compareMetrics, scoreboard, type MetricDef } from "@/lib/compare";
-import { POWER_BREAKDOWN, gearLabel } from "@/lib/labels";
+import { POWER_PARTS } from "@/lib/boards";
+import { gearRank, govTier, slotLabel } from "@/lib/labels";
 import { getPlayerFull, type PlayerFull } from "@/lib/queries";
 import { within } from "@/lib/sync/budget";
 import { ensureFreshPlayer } from "@/lib/sync/refresh";
@@ -16,13 +17,18 @@ function latestDetailed(p: PlayerFull) {
 }
 
 const n = (v: bigint | null | undefined) => (v == null ? null : Number(v));
+/** Valeur d'un classement du jeu, dans le royaume actuel du joueur. */
+const board = (p: PlayerFull, key: string) => n(p.ranks.find((r) => r.board === key && r.kingdomId === p.kingdomId)?.score);
 
 const METRICS: MetricDef<PlayerFull>[] = [
   { key: "power", label: "Puissance", get: (p) => n(p.power) },
   { key: "kills", label: "Kills", get: (p) => n(p.kills) },
   { key: "deaths", label: "Pertes", get: (p) => n(latestDetailed(p)?.deaths), lowerIsBetter: true },
-  ...POWER_BREAKDOWN.map(([key, label]) => ({ key, label, get: (p: PlayerFull) => n(latestDetailed(p)?.[key]) })),
-  { key: "castle", label: "Château", get: (p) => p.castleLevel },
+  ...POWER_PARTS.map((b) => ({ key: b.key, label: b.label, get: (p: PlayerFull) => board(p, b.key) })),
+  { key: "castle", label: "Centre-ville", get: (p) => p.castleLevel },
+  { key: "vip", label: "VIP", get: (p) => p.vip },
+  { key: "mystic_trial", label: "Épreuve mystique", get: (p) => board(p, "mystic_trial") },
+  { key: "rebel_conquest", label: "Conquête rebelle", get: (p) => board(p, "rebel_conquest") },
 ];
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
@@ -94,13 +100,13 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                 <table className="w-full text-sm">
                   <thead><tr><th className={th}>Pièce</th><th className={`${th} text-right`}>{pa.nickname}</th><th className={`${th} text-right`}>{pb.nickname}</th></tr></thead>
                   <tbody>
-                    {Array.from(new Set([...gearA.keys(), ...gearB.keys()])).sort().map((slot) => {
+                    {Array.from(new Set([...gearA.keys(), ...gearB.keys()])).sort((a, b) => gearRank(a) - gearRank(b) || a.localeCompare(b)).map((slot) => {
                       const x = gearA.get(slot); const y = gearB.get(slot);
                       return (
                         <tr key={slot} className={trow}>
-                          <td className={td}>{gearLabel(slot, (x ?? y)?.name)}</td>
-                          <td className={`${td} text-right capitalize`}>{x ? `${x.tier} ${x.level}` : "—"}</td>
-                          <td className={`${td} text-right capitalize`}>{y ? `${y.tier} ${y.level}` : "—"}</td>
+                          <td className={td}>{slotLabel(slot)}</td>
+                          <td className={`${td} text-right`}>{x ? govTier(x.tier).label : "—"}</td>
+                          <td className={`${td} text-right`}>{y ? govTier(y.tier).label : "—"}</td>
                         </tr>
                       );
                     })}

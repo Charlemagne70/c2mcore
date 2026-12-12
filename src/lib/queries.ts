@@ -140,6 +140,7 @@ export async function getPlayerFull(id: string) {
       alliance: true,
       heroes: { include: { hero: true }, orderBy: { power: { sort: "desc", nulls: "last" } } },
       gear: true,
+      ranks: true,
       transfers: { orderBy: { detectedAt: "desc" } },
       nameHistory: { orderBy: { detectedAt: "desc" } },
       snapshots: { orderBy: { capturedAt: "asc" } },
@@ -232,4 +233,13 @@ export async function getTransferFlows(days = 30, take = 10) {
   }));
   const byPower = [...flows].sort((a, b) => b.netPower - a.netPower);
   return { gainers: byPower.filter((f) => f.netPower > 0).slice(0, take), losers: byPower.filter((f) => f.netPower < 0).reverse().slice(0, take) };
+}
+
+/** Part des gouverneurs suivis (avec équipe connue) qui alignent chaque héros. */
+export async function getHeroUsage(): Promise<{ total: number; byHero: Map<string, number> }> {
+  const [players, rows] = await Promise.all([
+    prisma.playerHero.findMany({ distinct: ["playerId"], select: { playerId: true } }),
+    prisma.playerHero.groupBy({ by: ["heroId"], _count: { _all: true } }),
+  ]);
+  return { total: players.length, byHero: new Map(rows.map((r) => [r.heroId, r._count._all])) };
 }

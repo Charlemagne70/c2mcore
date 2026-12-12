@@ -61,6 +61,17 @@ export interface JlPlayer {
   alliance?: JlAllianceRef | null;
   alliance_abbr?: string | null;
   updated_at?: string | null;
+  /** Équipe de défense, renvoyée par get_player (et get_player_hero_gear). */
+  hero_gear?: { heroes?: JlHero[] | null } | null;
+}
+
+export interface JlHero {
+  id: number;
+  lv?: number | null;
+  training_lev?: number | null;
+  /** Progression en sous-paliers : 6 par étoile (30 = 5 étoiles). */
+  star?: number | null;
+  pos?: number | null;
 }
 
 export interface JlKingdomAlliance {

@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/db";
-import { ingestPlayer } from "@/lib/ingest/ingest";
+import { ingestPlayer, recordRanks } from "@/lib/ingest/ingest";
 import { playerObservation } from "@/lib/ingest/schema";
 import { boardNames, findBoard, listOf, rankRows, type MightPulseClient, type MpKingdom, type MpPlayerEnvelope, type MpRankRow } from "@/lib/sources/mightpulse";
-import { baseToObservation, envelopeToObservation } from "@/lib/sources/mightpulse-map";
+import { baseToObservation, boardsToRanks, envelopeToObservation } from "@/lib/sources/mightpulse-map";
 import { snapshotAlliances } from "./aggregate";
 import { SYNC } from "./client";
 
@@ -10,12 +10,13 @@ const KINGDOM_PAGE_SIZE = 96;
 const big = (v: number | null | undefined) => (v == null ? null : BigInt(Math.round(v)));
 
 // Même coût par joueur avec ou sans héros/équipement (doc MightPulse) : on prend tout.
-const PLAYER_BATCH_INCLUDE = "base,heroes,gov_gear";
+const PLAYER_BATCH_INCLUDE = "base,heroes,gov_gear,ranks";
 
 export interface DailyReport {
   kingdoms: number;
   alliances: number;
   players: number;
+  ranks: number;
   rosters: number;
   rotated: number;
   leads: number;
@@ -40,7 +41,7 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
   const remaining = () => client.lastRate?.remainingDay ?? startRemaining;
   const spent = () => startRemaining - remaining();
   const canSpend = (n = 1) => remaining() - n >= SYNC.onDemandReserve;
-  const report: DailyReport = { kingdoms: 0, alliances: 0, players: 0, rosters: 0, rotated: 0, leads: 0, requests: 0, stoppedForBudget: false };
+  const report: DailyReport = { kingdoms: 0, alliances: 0, players: 0, ranks: 0, rosters: 0, rotated: 0, leads: 0, requests: 0, stoppedForBudget: false };
   log(`[daily] budget ${budget} requêtes (réserve ${SYNC.onDemandReserve})`);
 
   // 1. Royaumes
@@ -71,9 +72,11 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
     // seul classement des joueurs pour le reste de la synchro.
     let rows: MpRankRow[] = [];
     let allianceRows: MpRankRow[] = [];
+    let boardsData: unknown = null;
     if (useBoards) {
       try {
         const { data } = await client.kingdomBoards(k.kid, 100);
+        boardsData = data;
         const personal = findBoard(data, "personal_power");
         if (!boardsChecked) {
           log(`[daily] tableaux include=boards : ${boardNames(data).join(", ") || "aucun"}`);
@@ -132,6 +135,16 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
       if (parsed.success) {
         await ingestPlayer(parsed.data, "MIGHTPULSE");
         report.players++;
+      }
+    }
+
+    // Tous les classements du royaume (troupes, recherche, épreuve mystique…) :
+    // positions des joueurs connus, et base de la répartition de la puissance.
+    if (boardsData) {
+      try {
+        report.ranks += await recordRanks(boardsToRanks(boardsData, k.kid), now);
+      } catch (e) {
+        log(`[daily] classements ${k.kid} : ${(e as Error).message}`);
       }
     }
 

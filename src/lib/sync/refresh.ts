@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { ingestPlayer } from "@/lib/ingest/ingest";
 import { playerObservation } from "@/lib/ingest/schema";
 import { JeabslistError } from "@/lib/sources/jeabslist";
-import { jlPlayerToObservation } from "@/lib/sources/jeabslist-map";
+import { heroGameId, jlPlayerToObservation, type HeroNames } from "@/lib/sources/jeabslist-map";
 import { envelopeToObservation } from "@/lib/sources/mightpulse-map";
 import { MightPulseError } from "@/lib/sources/mightpulse";
 import { getJeabslist, getMightPulse, SYNC } from "./client";
@@ -84,7 +84,7 @@ async function fromJeabslist(id: string): Promise<RefreshOutcome> {
   const client = getJeabslist();
   if (!client) return "disabled";
   try {
-    const obs = jlPlayerToObservation(await client.player(id));
+    const obs = jlPlayerToObservation(await client.player(id), { heroNames: await heroNames() });
     if (!obs) return "not_found";
     await ingestPlayer(playerObservation.parse(obs), "JEABSLIST", { markRefreshed: true });
     return "refreshed";
@@ -94,4 +94,14 @@ async function fromJeabslist(id: string): Promise<RefreshOutcome> {
     console.error("[refresh] joueur (Jeabslist)", id, e);
     return "error";
   }
+}
+
+/** Héros déjà connus (nom lisible), retrouvés par l'ID du jeu dans leur icône. */
+async function heroNames(): Promise<HeroNames> {
+  const map: HeroNames = new Map();
+  for (const h of await prisma.hero.findMany({ select: { id: true, name: true, iconUrl: true } })) {
+    const gid = heroGameId(h.iconUrl);
+    if (gid && !h.id.startsWith("hero-")) map.set(gid, { slug: h.id, name: h.name });
+  }
+  return map;
 }

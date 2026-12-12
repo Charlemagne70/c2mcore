@@ -53,6 +53,8 @@ export interface MpAllianceRef {
   abbr: string;
   name: string;
   flag_url?: string | null;
+  /** Rang dans l'alliance (4 = R4). */
+  rank?: number | null;
 }
 
 export interface MpPlayerBase {
@@ -65,6 +67,9 @@ export interface MpPlayerBase {
   kills?: number | null;
   avatar_url?: string | null;
   alliance?: MpAllianceRef | null;
+  vip?: number | null;
+  /** Secondes Unix. */
+  last_active_at?: number | null;
 }
 
 export interface MpHero {
@@ -76,6 +81,23 @@ export interface MpHero {
   quality?: string;
   power?: number | null;
   icon?: string | null;
+  position?: number | null;
+  skill_levels?: { id: number; level: number }[] | null;
+  exclusive_gear_level?: number | null;
+  exclusive_gear?: { name?: string | null; level?: number | null } | null;
+  gear?: MpHeroGearItem[] | null;
+}
+
+export interface MpHeroGearItem {
+  eid?: number;
+  sid?: number;
+  slot: string;
+  name?: string | null;
+  enhancement_level?: number | null;
+  refine_level?: number | null;
+  quality_key?: string | null;
+  /** Pièce passée rouge : son amélioration repart de 100 dans le jeu. */
+  red?: boolean | null;
 }
 
 export interface MpGovGearItem {
@@ -90,6 +112,8 @@ export interface MpGovGearItem {
   score?: number;
   combat?: number;
   icon?: string | null;
+  /** Talismans : code = type × 100 + niveau. */
+  gems?: { slot: number; id: number }[] | null;
 }
 
 export interface MpPlayerEnvelope {
@@ -101,7 +125,13 @@ export interface MpPlayerEnvelope {
   cached_at?: number;
   player: MpPlayerBase;
   heroes?: MpHero[];
-  ranks?: { power?: number; power_rank?: number; kills?: number; kills_rank?: number } | null;
+  ranks?: {
+    power?: number;
+    power_rank?: number;
+    kills?: number;
+    kills_rank?: number;
+    leaderboards?: MpLeaderboardEntry[] | null;
+  } | null;
   gov_gear?: { hidden: boolean; message?: string; items: MpGovGearItem[] } | null;
 }
 
@@ -122,7 +152,19 @@ export interface MpKingdom {
   research_power?: number;
 }
 
+/** Position du joueur dans un classement du jeu, renvoyée avec sa fiche. */
+export interface MpLeaderboardEntry {
+  name?: string;
+  value?: number | null;
+  value_label?: string | null;
+  kingdom_rank?: number | null;
+  rank_type?: number;
+}
+
 export interface MpRankRow {
+  rank?: number;
+  score_label?: string | null;
+  hero_name?: string | null;
   governor_id?: number | null;
   uid?: number;
   nick_name?: string;
@@ -361,6 +403,22 @@ export function findBoard(body: unknown, slug: string): MpRankRow[] | undefined 
   }
   if (boards && typeof boards === "object") return rowsOf((boards as Record<string, unknown>)[slug]);
   return undefined;
+}
+
+/** Tous les tableaux d'une réponse `include=boards`, avec leur clé. */
+export function allBoards(body: unknown): { key: string; rows: MpRankRow[] }[] {
+  const root = (body as { kingdom?: unknown })?.kingdom && typeof (body as { kingdom?: unknown }).kingdom === "object" && (body as { boards?: unknown }).boards === undefined
+    ? (body as { kingdom: Record<string, unknown> }).kingdom
+    : (body as Record<string, unknown>);
+  const boards = root?.boards;
+  const out: { key: string; rows: MpRankRow[] }[] = [];
+  const push = (key: unknown, b: unknown) => {
+    const rows = Array.isArray(b) ? b : (b as { rows?: unknown })?.rows;
+    if (typeof key === "string" && Array.isArray(rows)) out.push({ key, rows: rows as MpRankRow[] });
+  };
+  if (Array.isArray(boards)) for (const b of boards) push(b?.key ?? b?.board ?? b?.slug, b);
+  else if (boards && typeof boards === "object") for (const [k, b] of Object.entries(boards)) push(k, b);
+  return out;
 }
 
 /** Noms des tableaux présents (journal de diagnostic). */

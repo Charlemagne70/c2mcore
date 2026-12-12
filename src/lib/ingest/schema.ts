@@ -15,7 +15,22 @@ export const heroObservation = z.object({
   level: z.number().int().min(1),
   stars: z.number().int().min(0),
   power: optBig,
+  position: z.number().int().min(0).optional().nullable(),
+  skillLevels: z.array(z.number().int().min(0)).optional(),
+  exclusive: z.object({ name: z.string().nullable(), level: z.number().int().min(0) }).optional().nullable(),
+  gear: z
+    .array(z.object({
+      slot: z.string(),
+      name: z.string().nullable(),
+      level: z.number().int().min(0),
+      refine: z.number().int().min(0),
+      quality: z.string().nullable(),
+      iconUrl: z.string().url().nullable().optional(),
+    }))
+    .optional(),
 });
+export type HeroObservation = z.infer<typeof heroObservation>;
+export type HeroGearPiece = NonNullable<HeroObservation["gear"]>[number];
 
 export const gearObservation = z.object({
   slot: z.string().min(1),
@@ -25,7 +40,17 @@ export const gearObservation = z.object({
   level: z.number().int().min(0),
   stars: z.number().int().min(0).default(0),
   power: optBig,
+  charms: z.array(z.number().int().min(0)).optional(),
 });
+
+export const rankObservation = z.object({
+  board: z.string().min(1),
+  rank: z.number().int().min(1).nullable(),
+  score: optBig,
+  scoreLabel: z.string().nullable().optional(),
+  heroName: z.string().nullable().optional(),
+});
+export type RankObservation = z.infer<typeof rankObservation>;
 
 /**
  * Une observation de joueur, quelle que soit sa source. Seuls l'ID, le pseudo
@@ -54,6 +79,10 @@ export const playerObservation = z.object({
   petPower: optBig,
   heroes: z.array(heroObservation).optional(),
   gear: z.array(gearObservation).optional(),
+  vip: z.number().int().min(0).optional().nullable(),
+  allianceRank: z.number().int().min(1).max(5).optional().nullable(),
+  lastActiveAt: z.coerce.date().optional().nullable(),
+  ranks: z.array(rankObservation).optional(),
 });
 
 export type PlayerObservation = z.infer<typeof playerObservation>;

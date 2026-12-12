@@ -1,5 +1,6 @@
-import type { PlayerObservationInput } from "@/lib/ingest/schema";
-import type { MpGovGearItem, MpHero, MpPlayerBase, MpPlayerEnvelope } from "./mightpulse";
+import { BOARD_BY_KEY, BOARD_BY_TYPE } from "@/lib/boards";
+import type { PlayerObservationInput, RankObservation } from "@/lib/ingest/schema";
+import { allBoards, type MpGovGearItem, type MpHero, type MpPlayerBase, type MpPlayerEnvelope } from "./mightpulse";
 
 const big = (v: number | null | undefined) => (v == null ? null : Math.round(v));
 
@@ -23,6 +24,46 @@ function slugify(s: string) {
     .replace(/^-|-$/g, "");
 }
 
+/**
+ * Classements `include=boards` d'un royaume -> positions par joueur
+ * (tableaux d'alliances et inconnus ignorés).
+ */
+export function boardsToRanks(body: unknown, kingdomId: number) {
+  const out: (RankObservation & { playerId: string; kingdomId: number })[] = [];
+  for (const { key, rows } of allBoards(body)) {
+    if (!BOARD_BY_KEY.has(key)) continue;
+    for (const r of rows) {
+      if (!r.governor_id || r.score == null) continue;
+      out.push({
+        playerId: String(r.governor_id),
+        kingdomId,
+        board: key,
+        rank: r.rank && r.rank > 0 ? r.rank : null,
+        score: BigInt(Math.round(r.score)),
+        scoreLabel: r.score_label ?? null,
+        heroName: r.hero_name ?? null,
+      });
+    }
+  }
+  return out;
+}
+
+/** Image d'une pièce d'équipement de héros, d'après son ID du jeu. */
+export function gearIconUrl(eid: number): string | null {
+  return Number.isInteger(eid) && eid > 0 ? imageUrl(`/assets/icons/equipment_icon_${eid}.png`) : null;
+}
+
+/** Image de l'arme exclusive d'un héros : ID = 1 000 000 + ID du héros (50034 -> 1050034). */
+export function exclusiveIconUrl(heroIcon: string | null | undefined): string | null {
+  const gid = heroIcon?.match(/hero_headpic_(\d+)\./)?.[1];
+  return gid ? gearIconUrl(1_000_000 + Number(gid)) : null;
+}
+
+/** Image d'un talisman serti, d'après son code (222 = cavalerie niv. 22). */
+export function charmIconUrl(code: number): string | null {
+  return Number.isInteger(code) && code > 0 ? imageUrl(`/static/charms/${code}.webp`) : null;
+}
+
 export function heroToObservation(h: MpHero) {
   return {
     heroId: slugify(h.name || String(h.id)) || String(h.id),
@@ -32,6 +73,25 @@ export function heroToObservation(h: MpHero) {
     level: Math.max(1, h.level || 1),
     stars: Math.max(0, h.stars ?? h.star ?? 0),
     power: big(h.power),
+    position: h.position ?? undefined,
+    skillLevels: h.skill_levels?.map((s) => Math.max(0, s.level ?? 0)),
+    exclusive:
+      h.exclusive_gear || h.exclusive_gear_level != null
+        ? { name: h.exclusive_gear?.name ?? null, level: Math.max(0, h.exclusive_gear?.level ?? h.exclusive_gear_level ?? 0) }
+        : undefined,
+    gear: h.gear
+      ? [...h.gear]
+          .sort((a, b) => (a.sid ?? 0) - (b.sid ?? 0))
+          .map((g) => ({
+            slot: String(g.slot),
+            name: g.name ?? null,
+            level: Math.max(0, g.enhancement_level ?? 0),
+            refine: Math.max(0, g.refine_level ?? 0),
+            // « legendary » côté source = pièce rouge ; « mythic » = dorée.
+            quality: g.red ? "red" : (g.quality_key?.toLowerCase() ?? null),
+            iconUrl: g.eid ? gearIconUrl(g.eid) : null,
+          }))
+      : undefined,
   };
 }
 
@@ -46,6 +106,9 @@ export function baseToObservation(p: MpPlayerBase, capturedAt = new Date()): Pla
     castleLevel: p.town_center_level || null,
     power: big(p.power),
     kills: big(p.kills),
+    vip: p.vip ?? undefined,
+    allianceRank: p.alliance?.rank && p.alliance.rank >= 1 && p.alliance.rank <= 5 ? p.alliance.rank : undefined,
+    lastActiveAt: p.last_active_at ? new Date(p.last_active_at * 1000) : undefined,
     // undefined = « inconnu » (ne pas effacer) ; null = « sans alliance ».
     alliance: p.alliance === undefined ? undefined : p.alliance ? { tag: p.alliance.abbr, name: p.alliance.name, flagUrl: imageUrl(p.alliance.flag_url) } : null,
   };
@@ -76,12 +139,20 @@ export function envelopeToObservation(env: MpPlayerEnvelope): PlayerObservationI
       slot: String(g.slot),
       name: g.name ?? null,
       iconUrl: imageUrl(g.icon),
-      tier: gearTier(g),
+      // Libellé du jeu (« Red T6 ») quand la source le donne : couleur + palier.
+      tier: typeof g.tier === "string" && /^[a-z]+\s*t\d+$/i.test(g.tier.trim()) ? g.tier.trim().toLowerCase() : gearTier(g),
       level: g.strength_level ?? 0,
       stars: g.star ?? 0, // null pour les charmes
       power: big(g.combat ?? g.score),
+      ...(g.gems ? { charms: [...g.gems].sort((a, b) => a.slot - b.slot).map((c) => Math.max(0, c.id ?? 0)) } : {}),
     }));
   }
   if (env.ranks?.kills != null && obs.kills == null) obs.kills = big(env.ranks.kills);
+  const ranks = (env.ranks?.leaderboards ?? []).flatMap((l) => {
+    const board = l.rank_type != null ? BOARD_BY_TYPE.get(l.rank_type) : undefined;
+    if (!board) return [];
+    return [{ board: board.key, rank: l.kingdom_rank && l.kingdom_rank > 0 ? l.kingdom_rank : null, score: big(l.value), scoreLabel: l.value_label ?? null }];
+  });
+  if (ranks.length) obs.ranks = ranks;
   return obs;
 }

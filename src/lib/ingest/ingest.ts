@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { DataSource } from "@/generated/prisma/client";
-import type { PlayerObservation } from "./schema";
+import type { Prisma } from "@/generated/prisma/client";
+import type { HeroObservation, PlayerObservation, RankObservation } from "./schema";
 import { detectTransfer } from "./transfers";
 
 export interface IngestResult {
@@ -64,6 +65,9 @@ export async function ingestPlayer(
       ...(obs.castleLevel ? { castleLevel: obs.castleLevel } : {}),
       ...(obs.power != null ? { power: obs.power } : {}),
       ...(obs.kills != null ? { kills: obs.kills } : {}),
+      ...(obs.vip != null ? { vip: obs.vip } : {}),
+      ...(obs.allianceRank != null ? { allianceRank: obs.allianceRank } : {}),
+      ...(obs.lastActiveAt != null ? { lastActiveAt: obs.lastActiveAt } : {}),
       lastSeenAt: capturedAt,
       ...(opts.markRefreshed ? { refreshedAt: capturedAt } : {}),
     };
@@ -72,6 +76,10 @@ export async function ingestPlayer(
       await tx.player.create({ data: { id: obs.playerId, ...current, allianceId } });
     } else if (isLatest) {
       await tx.player.update({ where: { id: obs.playerId }, data: current });
+    }
+
+    if (obs.ranks?.length) {
+      await recordRanks(obs.ranks.map((r) => ({ ...r, playerId: obs.playerId, kingdomId: obs.kingdomId })), capturedAt, tx);
     }
 
     await tx.playerSnapshot.create({
@@ -120,6 +128,8 @@ export async function ingestPlayer(
     }
 
     if (isLatestDetail && obs.heroes) {
+      // C'est l'équipe actuelle : un héros sorti de l'équipe n'y figure plus.
+      await tx.playerHero.deleteMany({ where: { playerId: obs.playerId, heroId: { notIn: obs.heroes.map((h) => h.heroId) } } });
       for (const h of obs.heroes) {
         await tx.hero.upsert({
           where: { id: h.heroId },
@@ -132,8 +142,9 @@ export async function ingestPlayer(
         });
         await tx.playerHero.upsert({
           where: { playerId_heroId: { playerId: obs.playerId, heroId: h.heroId } },
-          create: { playerId: obs.playerId, heroId: h.heroId, level: h.level, stars: h.stars, power: h.power ?? null },
-          update: { level: h.level, stars: h.stars, power: h.power ?? null },
+          create: { playerId: obs.playerId, heroId: h.heroId, level: h.level, stars: h.stars, power: h.power ?? null, ...heroDetail(h) },
+          // Détails absents (ex. Jeabslist) : on garde ceux déjà connus.
+          update: { level: h.level, stars: h.stars, power: h.power ?? null, ...heroDetail(h) },
         });
       }
     }
@@ -143,11 +154,57 @@ export async function ingestPlayer(
         await tx.playerGear.upsert({
           where: { playerId_slot: { playerId: obs.playerId, slot: g.slot } },
           create: { playerId: obs.playerId, ...g, name: g.name ?? null, iconUrl: g.iconUrl ?? null, power: g.power ?? null },
-          update: { name: g.name ?? null, iconUrl: g.iconUrl ?? null, tier: g.tier, level: g.level, stars: g.stars, power: g.power ?? null },
+          update: {
+            name: g.name ?? null, iconUrl: g.iconUrl ?? null, tier: g.tier, level: g.level, stars: g.stars, power: g.power ?? null,
+            ...(g.charms ? { charms: g.charms } : {}),
+          },
         });
       }
     }
 
     return { playerId: obs.playerId, created: !existing, transfer, renamed };
   });
+}
+
+/** Champs détaillés d'un héros, seulement ceux fournis par la source. */
+function heroDetail(h: HeroObservation) {
+  return {
+    ...(h.position !== undefined ? { position: h.position } : {}),
+    ...(h.skillLevels ? { skillLevels: h.skillLevels } : {}),
+    ...(h.exclusive !== undefined
+      ? { exclusiveName: h.exclusive?.name ?? null, exclusiveLevel: h.exclusive?.level ?? null }
+      : {}),
+    ...(h.gear ? { gear: h.gear } : {}),
+  };
+}
+
+type Db = Pick<Prisma.TransactionClient, "$executeRaw">;
+
+/**
+ * Enregistre des positions de classement en une requête. Seuls les joueurs
+ * déjà connus sont gardés ; une position plus ancienne n'écrase pas une récente.
+ */
+export async function recordRanks(
+  rows: (RankObservation & { playerId: string; kingdomId: number })[],
+  capturedAt: Date,
+  db: Db = prisma,
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  return db.$executeRaw`
+    INSERT INTO "PlayerRank" ("playerId", "board", "kingdomId", "rank", "score", "scoreLabel", "heroName", "capturedAt")
+    SELECT r.pid, r.board, r.kid, r.rank, r.score::bigint, r.label, r.hero, ${capturedAt}
+    FROM unnest(
+      ${rows.map((r) => r.playerId)}::text[],
+      ${rows.map((r) => r.board)}::text[],
+      ${rows.map((r) => r.kingdomId)}::int[],
+      ${rows.map((r) => r.rank)}::int[],
+      ${rows.map((r) => (r.score == null ? null : r.score.toString()))}::text[],
+      ${rows.map((r) => r.scoreLabel ?? null)}::text[],
+      ${rows.map((r) => r.heroName ?? null)}::text[]
+    ) AS r(pid, board, kid, rank, score, label, hero)
+    JOIN "Player" p ON p.id = r.pid
+    ON CONFLICT ("playerId", "board") DO UPDATE SET
+      "kingdomId" = EXCLUDED."kingdomId", "rank" = EXCLUDED."rank", "score" = EXCLUDED."score",
+      "scoreLabel" = EXCLUDED."scoreLabel", "heroName" = EXCLUDED."heroName", "capturedAt" = EXCLUDED."capturedAt"
+    WHERE "PlayerRank"."capturedAt" <= EXCLUDED."capturedAt"`;
 }
