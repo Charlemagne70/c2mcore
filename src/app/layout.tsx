@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Crest } from "@/components/crest";
 import { SearchBox } from "@/components/search-box";
 import { AnnounceBar } from "@/components/announce-bar";
-import { HeaderShell, MobileMenu, MobileTabBar, NavLinks, SearchIconLink } from "@/components/site-nav";
+import { HeaderShell, MobileMenu, MobileTabBar, NavLinks, SearchIconLink, SectionTabs } from "@/components/site-nav";
+import { NAV_GROUPS } from "@/lib/nav";
 import { UserMenu } from "@/components/user-menu";
 import { SITE } from "@/lib/site";
 import "./globals.css";
@@ -17,19 +18,6 @@ export const metadata: Metadata = {
   description: SITE.description,
 };
 
-const PRIMARY = [
-  ["/rankings", "Classements"],
-  ["/kingdoms", "Royaumes"],
-  ["/kvk", "KvK"],
-  ["/calendar", "Calendrier"],
-  ["/gift-codes", "Codes cadeaux"],
-] as const;
-const MORE = [
-  ["/atelier", "Atelier KvK"],
-  ["/compare", "Comparer"],
-  ["/transfers", "Transferts"],
-] as const;
-const NAV = [...PRIMARY, ...MORE];
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -44,33 +32,37 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <span className="gold-text"> Core</span>
               </span>
             </Link>
-            <NavLinks items={PRIMARY} more={MORE} />
+            <NavLinks />
             <div className="flex-1 lg:hidden" />
             <div className="hidden md:block lg:hidden xl:block">
               <SearchBox compact />
             </div>
             <SearchIconLink />
             <UserMenu />
-            <MobileMenu items={NAV} />
+            <MobileMenu />
         </HeaderShell>
-        <main className="mx-auto max-w-6xl animate-rise px-4 py-8">{children}</main>
+        <main className="mx-auto max-w-6xl animate-rise px-4 py-8"><SectionTabs />{children}</main>
         <MobileTabBar />
         <footer className="mt-16 border-t border-line/60 bg-bg/60 pb-16 lg:pb-0">
-          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 text-sm md:grid-cols-[1.4fr_1fr_1fr]">
+          <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 text-sm sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
             <div>
               <div className="flex items-center gap-2.5">
                 <Crest className="h-8 w-8" />
                 <span className="font-[family-name:var(--font-display)] text-lg font-bold">{SITE.short}<span className="gold-text"> Core</span></span>
               </div>
               <p className="mt-3 max-w-sm text-dim">{SITE.description}</p>
+              <p className="mt-3 text-dim">
+                <Link href="/account" className="text-ink/80 hover:text-gold">Mon compte</Link> · <Link href="/account" className="text-ink/80 hover:text-gold">clés d&apos;API</Link>
+              </p>
             </div>
-            <nav aria-label="Rubriques" className="grid grid-cols-2 content-start gap-x-4 gap-y-1.5">
-              {NAV.map(([href, label]) => <Link key={href} href={href} className="text-dim hover:text-gold">{label}</Link>)}
-            </nav>
-            <div className="space-y-1.5 text-dim">
-              <p>Données collectées et consolidées par l&apos;API {SITE.short} Core · <Link href="/account" className="text-ink/80 hover:text-gold">clés d&apos;API</Link></p>
-              <p><Link href="/status" className="text-ink/80 hover:text-gold">État des données</Link> · <Link href="/account" className="text-ink/80 hover:text-gold">Mon compte</Link></p>
-            </div>
+            {NAV_GROUPS.filter((g) => g.pages.length > 1).map((g) => (
+              <nav key={g.key} aria-label={g.label} className="space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold/80">{g.label}</p>
+                {g.pages.map((p) => <Link key={p.href} href={p.href} className="block text-dim hover:text-gold">{p.label}</Link>)}
+                {g.key === "kvk" && <Link href="/calendar" className="block text-dim hover:text-gold">Calendrier</Link>}
+                {g.key === "outils" && <Link href="/gift-codes" className="block text-dim hover:text-gold">Codes cadeaux</Link>}
+              </nav>
+            ))}
           </div>
           <p className="mx-auto max-w-6xl px-4 pb-8 text-xs text-dim/70">
             {SITE.name} est un outil communautaire indépendant, non affilié à Kingshot ni à son éditeur. Les noms et marques cités appartiennent à leurs propriétaires.

@@ -5,24 +5,37 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Glyph } from "@/components/glyphs";
 import { SearchBox } from "@/components/search-box";
+import { matchPage, NAV_GROUPS, type NavGroup } from "@/lib/nav";
 
-export type NavItem = readonly [href: string, label: string];
-
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
-
-/** Pictogramme de chaque rubrique (côté client : les fonctions ne traversent pas la frontière serveur). */
+/** Pictogramme de chaque page (côté client : les fonctions ne traversent pas la frontière serveur). */
 const ICONS: Record<string, (c?: string) => ReactNode> = {
   "/": Glyph.home,
   "/rankings": Glyph.trend,
   "/kingdoms": Glyph.castle,
+  "/transfers": Glyph.arrows,
   "/kvk": Glyph.swords,
   "/atelier": Glyph.shield,
+  "/kvk/predict": Glyph.crown,
   "/calendar": Glyph.hourglass,
-  "/compare": Glyph.users,
-  "/transfers": Glyph.arrows,
   "/gift-codes": Glyph.gift,
+  "/compare": Glyph.users,
+  "/compare/kingdoms": Glyph.castle,
+  "/status": Glyph.flag,
   "/search": Glyph.search,
 };
+const GROUP_ICON: Record<string, (c?: string) => ReactNode> = {
+  classements: Glyph.trend,
+  kvk: Glyph.swords,
+  calendrier: Glyph.hourglass,
+  codes: Glyph.gift,
+  outils: Glyph.users,
+};
+
+function useCurrent() {
+  const path = usePathname();
+  const m = matchPage(path);
+  return { path, group: m?.group.key ?? null, page: m?.page.href ?? null };
+}
 
 const subscribeScroll = (cb: () => void) => {
   window.addEventListener("scroll", cb, { passive: true });
@@ -43,38 +56,36 @@ export function HeaderShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Liens de l'en-tête (grand écran) : pictogramme, rubrique courante soulignée d'or, « Plus » pour le reste. */
-export function NavLinks({ items, more = [] }: { items: readonly NavItem[]; more?: readonly NavItem[] }) {
-  const path = usePathname();
+/** Liens de l'en-tête (grand écran) : une entrée par rubrique, menu déroulant quand elle a plusieurs pages. */
+export function NavLinks() {
+  const cur = useCurrent();
   return (
     <nav className="hidden min-w-0 flex-1 items-center gap-0.5 text-sm lg:flex" aria-label="Rubriques">
-      {items.map(([href, label]) => {
-        const on = isActive(path, href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={on ? "page" : undefined}
-            className={`group relative flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 transition ${on ? "text-gold" : "text-dim hover:bg-elev hover:text-ink"}`}
-          >
-            <span className={`transition-transform group-hover:scale-110 ${on ? "text-gold" : "text-dim/80 group-hover:text-gold"}`}>{ICONS[href]?.("h-4 w-4")}</span>
-            {label}
-            <span
-              aria-hidden
-              className={`absolute inset-x-2.5 -bottom-[9px] h-0.5 rounded-full bg-gold shadow-[0_0_10px_var(--gold)] transition-opacity ${on ? "opacity-100" : "opacity-0"}`}
-            />
-          </Link>
+      {NAV_GROUPS.map((g) => {
+        const on = cur.group === g.key;
+        const inner = (
+          <>
+            <span className={`transition-transform group-hover:scale-110 ${on ? "text-gold" : "text-dim/80 group-hover:text-gold"}`}>{GROUP_ICON[g.key]?.("h-4 w-4")}</span>
+            {g.label}
+            <span aria-hidden className={`absolute inset-x-2.5 -bottom-[9px] h-0.5 rounded-full bg-gold shadow-[0_0_10px_var(--gold)] transition-opacity ${on ? "opacity-100" : "opacity-0"}`} />
+          </>
+        );
+        const cls = `group relative flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 transition ${on ? "text-gold" : "text-dim hover:bg-elev hover:text-ink"}`;
+        return g.pages.length === 1 ? (
+          <Link key={g.key} href={g.href} aria-current={on ? "page" : undefined} className={cls}>{inner}</Link>
+        ) : (
+          <GroupMenu key={g.key} group={g} current={cur.page} className={cls}>{inner}</GroupMenu>
         );
       })}
-      {more.length > 0 && <MoreMenu items={more} path={path} />}
     </nav>
   );
 }
 
-function MoreMenu({ items, path }: { items: readonly NavItem[]; path: string }) {
+/** Menu déroulant d'une rubrique : s'ouvre au survol ou au clic, se ferme avec Échap ou en cliquant ailleurs. */
+function GroupMenu({ group, current, className, children }: { group: NavGroup; current: string | null; className: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const on = items.some(([href]) => isActive(path, href));
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => {
@@ -87,38 +98,76 @@ function MoreMenu({ items, path }: { items: readonly NavItem[]; path: string }) 
       document.removeEventListener("keydown", close);
     };
   }, [open]);
+  const hover = (v: boolean) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(v), v ? 80 : 180);
+  };
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 transition ${on || open ? "text-gold" : "text-dim hover:bg-elev hover:text-ink"}`}
-      >
-        Plus
+    <div ref={ref} className="relative" onMouseEnter={() => hover(true)} onMouseLeave={() => hover(false)}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className={className}>
+        {children}
         <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 top-full z-40 mt-2 w-56 animate-rise rounded-xl border border-line bg-elev/95 p-1.5 shadow-[0_20px_40px_-12px_#000] backdrop-blur-xl">
-          {items.map(([href, label]) => (
-            <Link
-              key={href}
-              href={href}
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className={`flex items-center gap-2.5 rounded-lg px-3 py-2 ${isActive(path, href) ? "bg-gold/10 text-gold" : "text-dim hover:bg-elev-2 hover:text-ink"}`}
-            >
-              <span className="text-gold">{ICONS[href]?.("h-4 w-4")}</span>
-              {label}
-              {href === "/atelier" && <span className="ml-auto rounded-full bg-gold/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold">nouveau</span>}
-            </Link>
-          ))}
+        <div role="menu" className="absolute left-0 top-full z-40 mt-2 w-80 animate-rise rounded-2xl border border-line bg-elev/95 p-1.5 shadow-[0_20px_40px_-12px_#000] backdrop-blur-xl">
+          {group.pages.map((p) => {
+            const on = current === p.href;
+            return (
+              <Link
+                key={p.href}
+                href={p.href}
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className={`flex items-start gap-3 rounded-xl px-3 py-2.5 ${on ? "bg-gold/10" : "hover:bg-elev-2"}`}
+              >
+                <span className={`mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg border ${on ? "border-gold/50 text-gold" : "border-line text-gold/80"}`}>{ICONS[p.href]?.("h-4 w-4")}</span>
+                <span className="min-w-0">
+                  <span className={`flex items-center gap-2 font-medium ${on ? "text-gold" : "text-ink"}`}>
+                    {p.label}
+                    {p.badge && <span className="rounded-full bg-gold/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold">{p.badge}</span>}
+                  </span>
+                  <span className="block text-xs text-dim">{p.desc}</span>
+                </span>
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Onglets de rubrique, en haut des pages d'une rubrique à plusieurs pages :
+ * on passe de « Salle de guerre » à « Atelier » sans rouvrir le menu.
+ */
+export function SectionTabs() {
+  const path = usePathname();
+  const m = matchPage(path);
+  if (!m || m.group.pages.length < 2 || m.page.href !== path) return null;
+  return (
+    <nav aria-label={m.group.label} className="-mx-4 mb-6 overflow-x-auto px-4 [scrollbar-width:none]">
+      <ul className="flex w-max gap-1 rounded-xl border border-line bg-elev/60 p-1 text-sm">
+        {m.group.pages.map((p) => {
+          const on = p.href === m.page.href;
+          return (
+            <li key={p.href}>
+              <Link
+                href={p.href}
+                aria-current={on ? "page" : undefined}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 transition ${on ? "bg-gold/15 text-gold" : "text-dim hover:bg-elev-2 hover:text-ink"}`}
+              >
+                {ICONS[p.href]?.("h-3.5 w-3.5")}
+                {p.short ? <><span className="sm:hidden">{p.short}</span><span className="hidden sm:inline">{p.label}</span></> : p.label}
+                {p.badge && !on && <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-label={p.badge} />}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
@@ -131,9 +180,16 @@ export function SearchIconLink() {
   );
 }
 
-/** Menu mobile : bouton ☰ qui déplie la recherche et toutes les rubriques. */
-export function MobileMenu({ items }: { items: readonly NavItem[] }) {
-  const path = usePathname();
+/** Sections du menu mobile : les rubriques d'une seule page sont réunies dans « Au quotidien ». */
+const MOBILE_SECTIONS = (() => {
+  const multi = NAV_GROUPS.filter((g) => g.pages.length > 1).map((g) => ({ label: g.label, pages: g.pages }));
+  const daily = { label: "Au quotidien", pages: NAV_GROUPS.filter((g) => g.pages.length === 1).flatMap((g) => g.pages) };
+  return [...multi.slice(0, 2), daily, ...multi.slice(2)];
+})();
+
+/** Menu mobile : bouton ☰ qui déplie la recherche et toutes les rubriques, rangées par groupe. */
+export function MobileMenu() {
+  const cur = useCurrent();
   const [open, setOpen] = useState(false);
   return (
     <div className="lg:hidden">
@@ -150,19 +206,27 @@ export function MobileMenu({ items }: { items: readonly NavItem[] }) {
         </svg>
       </button>
       {open && (
-        <div id="mobile-menu" className="absolute inset-x-0 top-full border-b border-line bg-bg/95 px-4 pb-4 pt-3 shadow-xl backdrop-blur">
+        <div id="mobile-menu" className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-line bg-bg px-4 pb-24 pt-3 shadow-xl backdrop-blur">
           <div className="md:hidden"><SearchBox /></div>
-          <nav className="mt-3 grid grid-cols-2 gap-1 text-sm">
-            {items.map(([href, label]) => (
-              <Link
-                key={href}
-                href={href}
-                onClick={() => setOpen(false)}
-                className={`flex items-center gap-2 rounded-lg px-3 py-2.5 ${isActive(path, href) ? "bg-elev text-gold" : "text-dim hover:bg-elev hover:text-ink"}`}
-              >
-                {ICONS[href]?.("h-4 w-4")}
-                {label}
-              </Link>
+          <nav className="mt-3 space-y-3 text-sm" aria-label="Toutes les rubriques">
+            {MOBILE_SECTIONS.map((sec) => (
+              <div key={sec.label}>
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-gold/80">{sec.label}</p>
+                <div className="grid grid-cols-2 gap-1">
+                  {sec.pages.map((p) => (
+                    <Link
+                      key={p.href}
+                      href={p.href}
+                      onClick={() => setOpen(false)}
+                      className={`flex items-center gap-1.5 rounded-lg px-2.5 py-2.5 ${cur.page === p.href ? "bg-elev text-gold" : "text-dim hover:bg-elev hover:text-ink"}`}
+                    >
+                      <span className="text-gold/80">{ICONS[p.href]?.("h-4 w-4")}</span>
+                      <span className="min-w-0 truncate">{p.short ?? p.label}</span>
+                      {p.badge && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" aria-label={p.badge} />}
+                    </Link>
+                  ))}
+                </div>
+              </div>
             ))}
           </nav>
         </div>
@@ -171,17 +235,17 @@ export function MobileMenu({ items }: { items: readonly NavItem[] }) {
   );
 }
 
-const TAB_BAR: NavItem[] = [
-  ["/", "Accueil"],
-  ["/rankings", "Classements"],
-  ["/kingdoms", "Royaumes"],
-  ["/kvk", "KvK"],
-  ["/search", "Recherche"],
+/** Barre d'onglets fixe en bas de l'écran sur mobile (le pouce y arrive). */
+const TAB_BAR: { href: string; label: string; group: string | null }[] = [
+  { href: "/", label: "Accueil", group: null },
+  { href: "/rankings", label: "Classements", group: "classements" },
+  { href: "/kvk", label: "KvK", group: "kvk" },
+  { href: "/gift-codes", label: "Cadeaux", group: "codes" },
+  { href: "/search", label: "Recherche", group: null },
 ];
 
-/** Barre d'onglets fixe en bas de l'écran sur mobile (le pouce y arrive). */
 export function MobileTabBar() {
-  const path = usePathname();
+  const cur = useCurrent();
   return (
     <nav
       aria-label="Navigation rapide"
@@ -189,13 +253,13 @@ export function MobileTabBar() {
     >
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-gold/40 to-transparent" />
       <ul className="mx-auto grid max-w-lg grid-cols-5">
-        {TAB_BAR.map(([href, label]) => {
-          const on = isActive(path, href);
+        {TAB_BAR.map((t) => {
+          const on = t.group ? cur.group === t.group : cur.path === t.href;
           return (
-            <li key={href}>
-              <Link href={href} aria-current={on ? "page" : undefined} className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${on ? "text-gold" : "text-dim"}`}>
-                <span className={`grid h-7 w-11 place-items-center rounded-full transition ${on ? "bg-gold/15" : ""}`}>{ICONS[href]?.("h-5 w-5")}</span>
-                {label}
+            <li key={t.href}>
+              <Link href={t.href} aria-current={on ? "page" : undefined} className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${on ? "text-gold" : "text-dim"}`}>
+                <span className={`grid h-7 w-11 place-items-center rounded-full transition ${on ? "bg-gold/15" : ""}`}>{ICONS[t.href]?.("h-5 w-5")}</span>
+                {t.label}
               </Link>
             </li>
           );
