@@ -1,5 +1,5 @@
 import { PremiumGate } from "@/components/premium";
-import { getCurrentUser, isPremium } from "@/lib/auth/session";
+import { getCurrentUser, hasKvkTools } from "@/lib/auth/session";
 import Link from "next/link";
 import { WinGauge } from "@/components/charts";
 import { CompareTable, PairForm } from "@/components/compare-table";
@@ -20,7 +20,7 @@ const METRICS: MetricDef<KingdomStrength>[] = [
 
 export default async function CompareKingdomsPage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
   const user = await getCurrentUser();
-  if (!isPremium(user)) {
+  if (!hasKvkTools(user)) {
     return (
       <div className="space-y-6">
         <PageTitle kicker="Face à face" title="Comparer deux royaumes" />

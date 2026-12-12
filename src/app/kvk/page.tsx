@@ -7,7 +7,7 @@ import { ConquestChart, HallOfFame, SeasonRecap } from "@/components/kvk/kvk-sec
 import { WarRoomPanel } from "@/components/kvk/war-room";
 import { SeasonTimeline } from "@/components/season-timeline";
 import { Card, Empty } from "@/components/ui";
-import { getCurrentUser, isPremium } from "@/lib/auth/session";
+import { getCurrentUser, hasKvkTools } from "@/lib/auth/session";
 import { getCurrentSeasonPlan } from "@/lib/calendar";
 import { prisma } from "@/lib/db";
 import { formatDateTime, formatPercent } from "@/lib/format";
@@ -98,7 +98,8 @@ export default async function KvkPage({ searchParams }: { searchParams: Promise<
               Ton affiche face-à-face, les pronostics de chaque bataille, {summaries.length} saisons d&apos;historique et le panthéon des royaumes.
             </p>
             <div className="mt-6 flex flex-wrap gap-2 text-sm">
-              <a href="#affiches" className="btn-gold inline-flex items-center gap-2 rounded-xl px-4 py-2.5">{Glyph.swords("h-4 w-4")}Toutes les affiches</a>
+              <Link href="/kvk/prep" className="btn-gold inline-flex items-center gap-2 rounded-xl px-4 py-2.5">{Glyph.castle("h-4 w-4")}Atelier : prévision et préparation</Link>
+              <a href="#affiches" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.swords("h-4 w-4")}Toutes les affiches</a>
               <Link href="/kvk/predict" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.trend("h-4 w-4")}Simulateur</Link>
               <Link href="/calendar" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.hourglass("h-4 w-4")}Calendrier</Link>
             </div>
@@ -154,7 +155,7 @@ export default async function KvkPage({ searchParams }: { searchParams: Promise<
 
       <div id="affiches" className="scroll-mt-24">
         <Card title={season ? `Affiches de la saison ${season.number}` : "Affiches"}>
-          {rows.length === 0 ? <Empty>Aucune affiche enregistrée pour l&apos;instant : elles arrivent avec la synchro KvK.</Empty> : <KvkBoard rows={rows} premium={isPremium(user)} pinMine={false} />}
+          {rows.length === 0 ? <Empty>Aucune affiche enregistrée pour l&apos;instant : elles arrivent avec la synchro KvK.</Empty> : <KvkBoard rows={rows} premium={hasKvkTools(user)} pinMine={false} />}
         </Card>
       </div>
     </div>

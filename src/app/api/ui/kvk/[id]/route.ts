@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { getCurrentUser, isPremium } from "@/lib/auth/session";
+import { getCurrentUser, hasKvkTools } from "@/lib/auth/session";
 import { getMightPulse } from "@/lib/sync/client";
 import { refreshMatchIfStale } from "@/lib/sync/kvk";
 import { uiRoute } from "@/lib/ui-api";
@@ -15,7 +15,7 @@ export const GET = uiRoute(async (_req: Request, ctx: { params: Promise<{ id: st
   if (!match) return { ok: false, error: "not_found" };
   if (!match.winnerKingdomId) await refreshMatchIfStale(match, getMightPulse());
   const m = await prisma.kvkMatch.findUnique({ where: { id }, include: { season: { select: { number: true } } } });
-  const premium = isPremium(await getCurrentUser());
+  const premium = hasKvkTools(await getCurrentUser());
   return {
     ok: true,
     match: {

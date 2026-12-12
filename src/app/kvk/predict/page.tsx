@@ -1,5 +1,5 @@
 import { PremiumGate } from "@/components/premium";
-import { getCurrentUser, isPremium } from "@/lib/auth/session";
+import { getCurrentUser, hasKvkTools } from "@/lib/auth/session";
 import { WinGauge } from "@/components/charts";
 import { PairForm } from "@/components/compare-table";
 import { Card, Empty, PageTitle, td, trow } from "@/components/ui";
@@ -13,7 +13,7 @@ const BASIS = { top100: "puissance du top 100", active: "puissance des joueurs a
 
 export default async function PredictPage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string; days?: string }> }) {
   const user = await getCurrentUser();
-  if (!isPremium(user)) {
+  if (!hasKvkTools(user)) {
     return (
       <div className="space-y-6">
         <PageTitle kicker="Simulateur" title="Qui gagnerait le KvK ?" />

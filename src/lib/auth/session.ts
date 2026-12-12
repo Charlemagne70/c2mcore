@@ -22,6 +22,13 @@ export function effectiveTier(u: Pick<User, "tier" | "premiumUntil">, now = new 
 
 export const isPremium = (u: CurrentUser | null | undefined) => u?.effectiveTier === "PREMIUM";
 
+/**
+ * Outils KvK Premium (simulateur, prévisions, préparation) : ouverts à tous
+ * pour l'instant. Passer à false pour les réserver aux membres Premium.
+ */
+export const KVK_TOOLS_OPEN = true;
+export const hasKvkTools = (u: CurrentUser | null | undefined) => KVK_TOOLS_OPEN || isPremium(u);
+
 export function cookieOptions(maxAgeSeconds: number) {
   return {
     httpOnly: true,
