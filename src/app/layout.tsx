@@ -25,6 +25,7 @@ const PRIMARY = [
   ["/gift-codes", "Codes cadeaux"],
 ] as const;
 const MORE = [
+  ["/atelier", "Atelier KvK"],
   ["/compare", "Comparer"],
   ["/transfers", "Transferts"],
 ] as const;

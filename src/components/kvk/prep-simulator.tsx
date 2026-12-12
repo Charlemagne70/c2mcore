@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { allocate, DAY_INFO, DAYS, GROUP_LABEL, ITEMS, MILESTONES, unitPoints, type Inventory, type PrepItem, type Points } from "@/lib/kvk/prep";
+import { allocate, DAY_INFO, DAYS, GROUP_LABEL, ITEMS, MILESTONES, unitPoints, type Day, type Inventory, type PrepItem, type Points } from "@/lib/kvk/prep";
 
 const INV_KEY = "c2m:kvk-inventory";
 const PTS_KEY = "c2m:kvk-points";
@@ -35,12 +35,38 @@ function NumberField({ value, onChange, label, step = 1 }: { value: number | und
   );
 }
 
+/** Équivalent du manque en objets du jour : « ≈ 4 h d'accélérateurs ou 1 or vrai trempé ». */
+function hint(d: Day, missing: number) {
+  const best = ITEMS.filter((i) => i.days.includes(d) && i.key !== "govGearScore" && i.key !== "charmScore" && (i.group !== "troops" || i.key === "troopT10"))
+    .sort((a, b) => unitPoints(b, {}) - unitPoints(a, {}));
+  const pick = [best.find((i) => i.perMinuteFromHours) ?? best[1], best[0]].filter((v, i, a) => v && a.indexOf(v) === i);
+  const txt = pick.map((i) => {
+    const q = missing / unitPoints(i, {});
+    return i.perMinuteFromHours ? `${q.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} h d'accélérateurs` : `${Math.ceil(q).toLocaleString("fr-FR")} ${i.label.charAt(0).toLowerCase()}${i.label.slice(1)}`;
+  });
+  return txt.length ? <> · ≈ {txt.join(" ou ")}</> : null;
+}
+
+function planText(result: ReturnType<typeof allocate>) {
+  const lines = ["Plan de préparation KvK (C2M Core)"];
+  for (const d of DAYS) {
+    lines.push(`\nJ${d} ${DAY_INFO[d].name} : ${fmt(result.totals[d])} pts (${result.reached[d]}/3 paliers)`);
+    for (const r of [...result.plan[d]].sort((a, b) => b.points - a.points)) {
+      const it = byKey.get(r.key)!;
+      lines.push(`• ${it.label} : ${it.perMinuteFromHours ? `${r.qty.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} h` : fmt(r.qty)}`);
+    }
+  }
+  lines.push(`\nTotal : ${fmt(result.grandTotal)} pts`);
+  return lines.join("\n");
+}
+
 export function PrepSimulator() {
   const [inv, setInv] = useState<Inventory>({});
   const [pts, setPts] = useState<Points>({});
   const [ready, setReady] = useState(false);
   const [editPoints, setEditPoints] = useState(false);
   const [open, setOpen] = useState<PrepItem["group"]>("speedups");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     // Lecture du navigateur après le rendu serveur
@@ -163,7 +189,7 @@ export function PrepSimulator() {
                     ))}
                   </div>
                   <p className="mt-1 text-[11px] text-dim">
-                    {result.reached[d] === 3 ? <span className="text-good">✓ 3 paliers sur 3</span> : <>Palier {result.reached[d] + 1} à {short(next!)} · il manque <span className="num text-ink">{short(next! - total)}</span></>}
+                    {result.reached[d] === 3 ? <span className="text-good">✓ 3 paliers sur 3</span> : <>Palier {result.reached[d] + 1} à {short(next!)} · il manque <span className="num text-ink">{short(next! - total)}</span>{hint(d, next! - total)}</>}
                   </p>
                 </div>
               );
@@ -172,7 +198,14 @@ export function PrepSimulator() {
         </div>
 
         <div className="panel p-4 sm:p-5">
-          <h3 className="font-semibold">Ton plan, jour par jour</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-semibold">Ton plan, jour par jour</h3>
+            {filled > 0 && (
+              <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(planText(result)); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* presse-papiers refusé */ } }} className="rounded-lg border border-line px-2.5 py-1.5 text-xs text-dim hover:border-gold hover:text-gold">
+                {copied ? "✓ Copié" : "Copier le plan"}
+              </button>
+            )}
+          </div>
           <p className="mt-1 text-xs text-dim">Les objets valables plusieurs jours sont répartis pour franchir le plus de paliers possible ; le surplus va au jour le moins rempli.</p>
           {filled === 0 ? (
             <p className="mt-4 rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-dim">Saisis ton inventaire pour voir quoi utiliser chaque jour.</p>

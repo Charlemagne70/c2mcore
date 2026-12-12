@@ -37,7 +37,11 @@ export interface Forecast {
   expectedWin: number;
   /** Rang du royaume par top 100 dans sa tranche d'âge (1 = le plus fort). */
   rankInPool: number;
+  /** Part des royaumes de la tranche contre lesquels on est favori. */
+  beatShare: number;
   candidates: ForecastCandidate[];
+  /** Toute la tranche d'âge, pour le nuage de points. */
+  field: { id: number; top100: number; ageDiffDays: number; prob: number }[];
 }
 
 const DAY = 86_400_000;
@@ -77,6 +81,8 @@ export function forecastNextKvk(me: ForecastKingdom, all: ForecastKingdom[], day
     pool: pool.length,
     expectedWin,
     rankInPool,
-    candidates: scored.sort((a, b) => b.weight - a.weight).slice(0, limit),
+    beatShare: scored.filter((c) => c.prob > 0.5).length / scored.length,
+    field: scored.map((c) => ({ id: c.id, top100: c.top100, ageDiffDays: c.ageDiffDays, prob: c.prob })),
+    candidates: [...scored].sort((a, b) => b.weight - a.weight).slice(0, limit),
   };
 }

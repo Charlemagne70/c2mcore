@@ -98,8 +98,7 @@ export default async function KvkPage({ searchParams }: { searchParams: Promise<
               Ton affiche face-à-face, les pronostics de chaque bataille, {summaries.length} saisons d&apos;historique et le panthéon des royaumes.
             </p>
             <div className="mt-6 flex flex-wrap gap-2 text-sm">
-              <Link href="/kvk/prep" className="btn-gold inline-flex items-center gap-2 rounded-xl px-4 py-2.5">{Glyph.castle("h-4 w-4")}Atelier : prévision et préparation</Link>
-              <a href="#affiches" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.swords("h-4 w-4")}Toutes les affiches</a>
+              <a href="#affiches" className="btn-gold inline-flex items-center gap-2 rounded-xl px-4 py-2.5">{Glyph.swords("h-4 w-4")}Toutes les affiches</a>
               <Link href="/kvk/predict" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.trend("h-4 w-4")}Simulateur</Link>
               <Link href="/calendar" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.hourglass("h-4 w-4")}Calendrier</Link>
             </div>

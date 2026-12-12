@@ -16,6 +16,7 @@ const ICONS: Record<string, (c?: string) => ReactNode> = {
   "/rankings": Glyph.trend,
   "/kingdoms": Glyph.castle,
   "/kvk": Glyph.swords,
+  "/atelier": Glyph.shield,
   "/calendar": Glyph.hourglass,
   "/compare": Glyph.users,
   "/transfers": Glyph.arrows,
@@ -112,6 +113,7 @@ function MoreMenu({ items, path }: { items: readonly NavItem[]; path: string }) 
             >
               <span className="text-gold">{ICONS[href]?.("h-4 w-4")}</span>
               {label}
+              {href === "/atelier" && <span className="ml-auto rounded-full bg-gold/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold">nouveau</span>}
             </Link>
           ))}
         </div>

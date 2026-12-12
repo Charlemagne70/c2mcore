@@ -27,6 +27,8 @@ describe("forecastNextKvk", () => {
     expect(f.expectedWin).toBeGreaterThan(0.3);
     expect(f.expectedWin).toBeLessThan(0.7);
     expect(f.rankInPool).toBe(2);
+    expect(f.beatShare).toBeCloseTo(1 / 3);
+    expect(f.field).toHaveLength(3);
   });
 
   it("renvoie null sans mesure", () => {
