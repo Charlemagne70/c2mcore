@@ -243,3 +243,84 @@ export async function getHeroUsage(): Promise<{ total: number; byHero: Map<strin
   ]);
   return { total: players.length, byHero: new Map(rows.map((r) => [r.heroId, r._count._all])) };
 }
+
+export interface KingdomBoardRow {
+  id: number;
+  power: number;
+  top100: number | null;
+  gain: number | null;
+  pct: number | null;
+  kills: number | null;
+  players: number;
+  active: number | null;
+  alliances: number | null;
+  /** Ouverture du royaume (ms epoch). */
+  opened: number | null;
+  games: number;
+  wins: number;
+  elo: number | null;
+  /** Rang en puissance aujourd'hui et il y a 7 jours (puissance − progression). */
+  rank: number;
+  prevRank: number | null;
+}
+
+/** Classement complet des royaumes : dernier relevé, âge, palmarès KvK et Elo. */
+export async function getKingdomBoard(): Promise<KingdomBoardRow[]> {
+  const [rows, elo] = await Promise.all([
+    prisma.$queryRaw<
+      {
+        kingdomId: number;
+        totalPower: bigint;
+        top100Power: bigint | null;
+        powerGain7d: bigint | null;
+        totalKills: bigint | null;
+        playerCount: number;
+        activePlayers: number | null;
+        allianceCount: number | null;
+        openedAt: Date | null;
+        games: bigint | null;
+        wins: bigint | null;
+      }[]
+    >`
+      WITH l AS (
+        SELECT DISTINCT ON ("kingdomId") "kingdomId", "totalPower", "top100Power", "powerGain7d", "totalKills", "playerCount", "activePlayers", "allianceCount"
+        FROM "KingdomSnapshot" ORDER BY "kingdomId", "capturedAt" DESC
+      ), rec AS (
+        SELECT k, count(*) FILTER (WHERE w IS NOT NULL) AS games, count(*) FILTER (WHERE w = k) AS wins
+        FROM (
+          SELECT "kingdomAId" AS k, "winnerKingdomId" AS w FROM "KvkMatch"
+          UNION ALL SELECT "kingdomBId", "winnerKingdomId" FROM "KvkMatch"
+        ) x GROUP BY k
+      )
+      SELECT l.*, kd."openedAt", rec.games, rec.wins
+      FROM l JOIN "Kingdom" kd ON kd.id = l."kingdomId" LEFT JOIN rec ON rec.k = l."kingdomId"`,
+    getEloTable(),
+  ]);
+  const out: KingdomBoardRow[] = rows.map((r) => {
+    const power = Number(r.totalPower);
+    const gain = r.powerGain7d != null ? Number(r.powerGain7d) : null;
+    return {
+      id: r.kingdomId,
+      power,
+      top100: r.top100Power != null ? Number(r.top100Power) : null,
+      gain,
+      pct: gain != null && power - gain > 0 ? gain / (power - gain) : null,
+      kills: r.totalKills != null ? Number(r.totalKills) : null,
+      players: r.playerCount,
+      active: r.activePlayers,
+      alliances: r.allianceCount,
+      opened: r.openedAt?.getTime() ?? null,
+      games: Number(r.games ?? 0),
+      wins: Number(r.wins ?? 0),
+      elo: elo.get(r.kingdomId)?.rating != null ? Math.round(elo.get(r.kingdomId)!.rating) : null,
+      rank: 0,
+      prevRank: null,
+    };
+  });
+  out.sort((a, b) => b.power - a.power).forEach((r, i) => (r.rank = i + 1));
+  [...out]
+    .filter((r) => r.gain != null)
+    .sort((a, b) => b.power - b.gain! - (a.power - a.gain!))
+    .forEach((r, i) => (r.prevRank = i + 1));
+  return out;
+}

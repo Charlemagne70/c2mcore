@@ -1,41 +1,85 @@
+import Link from "next/link";
 import { connection } from "next/server";
-import { DataTable, type Column, type Row } from "@/components/data-table";
-import { Card, Empty, PageTitle } from "@/components/ui";
-import { getKingdomRanking } from "@/lib/queries";
+import { CountUp } from "@/components/count-up";
+import { Glyph } from "@/components/glyphs";
+import { KingdomBoard } from "@/components/kingdom-board";
+import { Empty, PageTitle } from "@/components/ui";
+import { formatPercent, formatPower } from "@/lib/format";
+import { getKingdomBoard } from "@/lib/queries";
+import { nowMs } from "@/lib/time";
 
 export const metadata = { title: "Royaumes" };
 
-const COLUMNS: Column[] = [
-  { key: "kingdom", label: "Royaume", kind: "kingdom" },
-  { key: "total", label: "Puissance", kind: "power" },
-  { key: "top100", label: "Top 100", kind: "power" },
-  { key: "players", label: "Joueurs", kind: "int", wide: true },
-  { key: "active", label: "Actifs", kind: "int" },
-  { key: "measured", label: "Mesuré le", kind: "date", wide: true },
+const MEDALS = [
+  { label: "1er", badge: "bg-gold text-bg", ring: "border-gold/70 shadow-[0_0_40px_-12px_var(--gold)]" },
+  { label: "2e", badge: "bg-slate-300 text-bg", ring: "border-slate-300/40" },
+  { label: "3e", badge: "bg-amber-700 text-ink", ring: "border-amber-700/50" },
 ];
 
 export default async function KingdomsPage() {
   await connection();
-  const ranking = await getKingdomRanking();
-  const rows: Row[] = ranking.map((k) => ({
-    kingdom: k.kingdomId,
-    total: Number(k.totalPower),
-    top100: k.top100Power != null ? Number(k.top100Power) : null,
-    players: k.playerCount || null,
-    active: k.activePlayers,
-    measured: k.capturedAt.toISOString(),
-  }));
+  const rows = await getKingdomBoard();
+  const now = nowMs();
+  if (rows.length === 0) return <Empty>Aucun royaume indexé.</Empty>;
+
+  const podium = rows.slice(0, 3);
+  const total = rows.reduce((s, r) => s + r.power, 0);
+  const players = rows.reduce((s, r) => s + r.players, 0);
+  const rising = [...rows].filter((r) => r.pct != null && r.power > 5e10).sort((a, b) => b.pct! - a.pct!)[0];
+  const climber = [...rows].filter((r) => r.prevRank != null).sort((a, b) => b.prevRank! - b.rank - (a.prevRank! - a.rank))[0];
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageTitle kicker="Classement" title="Royaumes">
-        {rows.length.toLocaleString("fr-FR")} royaumes indexés. Clique sur une colonne pour trier, tape un numéro pour filtrer.
+        Puissance, progression, top 100, kills et palmarès KvK de {rows.length.toLocaleString("fr-FR")} royaumes. Choisis un critère, filtre par âge de royaume pour te comparer à ta génération.
       </PageTitle>
-      <Card>
-        {rows.length === 0 ? <Empty>Aucun royaume indexé.</Empty> : (
-          <DataTable columns={COLUMNS} rows={rows} initialSort={{ key: "total", desc: true }} placeholder="N° de royaume…" />
+
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        {podium.map((k, i) => (
+          <Link
+            key={k.id}
+            href={`/kingdoms/${k.id}`}
+            className={`panel group relative overflow-hidden border px-3 py-3 transition sm:px-5 sm:py-5 hover:-translate-y-1 ${MEDALS[i].ring} ${i === 0 ? "sm:order-2" : i === 1 ? "sm:order-1" : "sm:order-3"}`}
+          >
+            <div className="flex items-center justify-between">
+              <span className={`num rounded-full px-1.5 py-0.5 text-[10px] font-black sm:px-2 sm:text-[11px] ${MEDALS[i].badge}`}>{MEDALS[i].label}</span>
+              {i === 0 && <span className="text-gold">{Glyph.crown("h-5 w-5")}</span>}
+            </div>
+            <p className="mt-2 font-[family-name:var(--font-display)] text-xl font-bold sm:mt-3 sm:text-3xl text-ink group-hover:text-gold">#{k.id}</p>
+            <p className="num mt-1 text-base font-black text-gold sm:text-2xl">{formatPower(k.power)}</p>
+            <dl className="mt-3 hidden grid-cols-3 gap-2 text-xs sm:grid">
+              <div><dt className="text-dim">Top 100</dt><dd className="num font-semibold text-ink">{formatPower(k.top100)}</dd></div>
+              <div><dt className="text-dim">7 jours</dt><dd className="num font-semibold text-good">{k.pct != null ? `+${formatPercent(k.pct)}` : "—"}</dd></div>
+              <div><dt className="text-dim">KvK</dt><dd className="num font-semibold text-ink">{k.wins}V–{k.games - k.wins}D</dd></div>
+            </dl>
+          </Link>
+        ))}
+      </div>
+
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="tile px-4 py-3">
+          <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Puissance cumulée</dt>
+          <dd className="num mt-1 text-xl font-bold text-ink">{formatPower(total)}</dd>
+        </div>
+        <div className="tile px-4 py-3">
+          <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Joueurs recensés</dt>
+          <dd className="mt-1 text-xl font-bold text-ink"><CountUp value={players} /></dd>
+        </div>
+        {rising && (
+          <Link href={`/kingdoms/${rising.id}`} className="tile px-4 py-3">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Plus forte hausse (7 j)</dt>
+            <dd className="mt-1 text-xl font-bold text-ink">#{rising.id} <span className="num text-base text-good">+{formatPercent(rising.pct!)}</span></dd>
+          </Link>
         )}
-      </Card>
+        {climber && climber.prevRank! > climber.rank && (
+          <Link href={`/kingdoms/${climber.id}`} className="tile px-4 py-3">
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Plus belle remontée (7 j)</dt>
+            <dd className="mt-1 text-xl font-bold text-ink">#{climber.id} <span className="num text-base text-good">▲{climber.prevRank! - climber.rank}</span></dd>
+          </Link>
+        )}
+      </dl>
+
+      <KingdomBoard rows={rows} now={now} />
     </div>
   );
 }
