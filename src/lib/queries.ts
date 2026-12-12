@@ -1,12 +1,18 @@
+import { memo } from "@/lib/cache";
+import type { PastMatch } from "@/lib/kvk/history";
 import { prisma } from "@/lib/db";
 import { computeElo, type EloRating } from "@/lib/kvk/elo";
 import type { KingdomStrength } from "@/lib/kvk/predict";
 
 const DAY = 24 * 3600 * 1000;
 
-export async function getEloTable(): Promise<Map<number, EloRating>> {
+export function getEloTable(): Promise<Map<number, EloRating>> {
+  return memo("elo", 10 * 60_000, computeEloTable);
+}
+
+async function computeEloTable(): Promise<Map<number, EloRating>> {
   const matches = await prisma.kvkMatch.findMany({
-    include: { season: { select: { startsAt: true } } },
+    select: { kingdomAId: true, kingdomBId: true, winnerKingdomId: true, season: { select: { startsAt: true } } },
   });
   return computeElo(
     matches.map((m) => ({
@@ -265,7 +271,11 @@ export interface KingdomBoardRow {
 }
 
 /** Classement complet des royaumes : dernier relevé, âge, palmarès KvK et Elo. */
-export async function getKingdomBoard(): Promise<KingdomBoardRow[]> {
+export function getKingdomBoard(): Promise<KingdomBoardRow[]> {
+  return memo("kingdom-board", 5 * 60_000, computeKingdomBoard);
+}
+
+async function computeKingdomBoard(): Promise<KingdomBoardRow[]> {
   const [rows, elo] = await Promise.all([
     prisma.$queryRaw<
       {
@@ -323,4 +333,26 @@ export async function getKingdomBoard(): Promise<KingdomBoardRow[]> {
     .sort((a, b) => b.power - b.gain! - (a.power - a.gain!))
     .forEach((r, i) => (r.prevRank = i + 1));
   return out;
+}
+
+/** Toutes les affiches KvK jouées ou en cours, allégées (bilans, séries, faits marquants). */
+export function getPastMatches(): Promise<PastMatch[]> {
+  return memo("kvk-past", 10 * 60_000, async () => {
+    const rows = await prisma.kvkMatch.findMany({
+      select: {
+        kingdomAId: true, kingdomBId: true, winnerKingdomId: true, prepWinnerId: true, outcome: true, scoreA: true, scoreB: true,
+        season: { select: { number: true } },
+      },
+    });
+    return rows.map((r) => ({
+      season: r.season.number,
+      a: r.kingdomAId,
+      b: r.kingdomBId,
+      winner: r.winnerKingdomId,
+      prepWinner: r.prepWinnerId,
+      outcome: r.outcome,
+      scoreA: r.scoreA != null ? Number(r.scoreA) : null,
+      scoreB: r.scoreB != null ? Number(r.scoreB) : null,
+    }));
+  });
 }

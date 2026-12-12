@@ -156,7 +156,7 @@ function MatchDetail({ id, a, b, premium, onScores }: { id: string; a: number; b
  * Tableau KvK interactif : filtre par royaume, tris, scores rafraîchis chaque
  * minute, détail en direct d'un match au clic.
  */
-export function KvkBoard({ rows: initial, premium }: { rows: KvkRow[]; premium: boolean }) {
+export function KvkBoard({ rows: initial, premium, pinMine = true }: { rows: KvkRow[]; premium: boolean; pinMine?: boolean }) {
   const [rows, setRows] = useState(initial);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<keyof typeof SORTS>("default");
@@ -268,7 +268,7 @@ export function KvkBoard({ rows: initial, premium }: { rows: KvkRow[]; premium: 
 
   return (
     <div>
-      {myRow && (
+      {pinMine && myRow && (
         <section aria-label="Ton affiche" className="mb-6">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold">★ Ton affiche · royaume #{mine}</h3>

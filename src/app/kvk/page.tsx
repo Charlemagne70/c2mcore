@@ -1,34 +1,42 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { Countdown } from "@/components/countdown";
+import { Glyph } from "@/components/glyphs";
 import { KvkBoard, type KvkRow } from "@/components/kvk-board";
+import { ConquestChart, HallOfFame, SeasonRecap } from "@/components/kvk/kvk-sections";
+import { WarRoomPanel } from "@/components/kvk/war-room";
 import { SeasonTimeline } from "@/components/season-timeline";
-import { Card, Empty, PageTitle, StatTile } from "@/components/ui";
+import { Card, Empty } from "@/components/ui";
 import { getCurrentUser, isPremium } from "@/lib/auth/session";
 import { getCurrentSeasonPlan } from "@/lib/calendar";
 import { prisma } from "@/lib/db";
-import { formatDate, formatPercent } from "@/lib/format";
+import { formatDateTime, formatPercent } from "@/lib/format";
+import { records, seasonHighlights, seasonSummaries } from "@/lib/kvk/history";
 import { brierScore, predictKvk } from "@/lib/kvk/predict";
 import { nowMs } from "@/lib/time";
-import { getEloTable, getKingdomStrengths, getLatestSeason } from "@/lib/queries";
+import { getEloTable, getKingdomBoard, getKingdomStrengths, getLatestSeason, getPastMatches } from "@/lib/queries";
 
 export const metadata = { title: "KvK & prédictions" };
 
 export default async function KvkPage() {
   await connection();
-  const [season, elo, history, user, plan] = await Promise.all([
+  const [season, elo, history, user, plan, past, board] = await Promise.all([
     getLatestSeason(),
     getEloTable(),
     prisma.kvkMatch.findMany({ where: { winnerKingdomId: { not: null }, predictedProbA: { not: null } }, select: { predictedProbA: true, winnerKingdomId: true, kingdomAId: true } }),
     getCurrentUser(),
     getCurrentSeasonPlan(),
+    getPastMatches(),
+    getKingdomBoard(),
   ]);
+  const now = nowMs();
 
   const results = history.map((m) => ({ predictedProbA: m.predictedProbA!, aWon: m.winnerKingdomId === m.kingdomAId }));
   const brier = brierScore(results);
   const hits = results.filter((r) => (r.predictedProbA >= 0.5) === r.aWon).length;
 
   const matches = season?.matches ?? [];
-  const daysAhead = season ? Math.max(0, (season.startsAt.getTime() - nowMs()) / 86_400_000) : 0;
+  const daysAhead = season ? Math.max(0, (season.startsAt.getTime() - now) / 86_400_000) : 0;
   const strengths = await getKingdomStrengths(matches.flatMap((m) => [m.kingdomAId, m.kingdomBId]), elo);
   const rows: KvkRow[] = matches
     .map((m) => {
@@ -51,33 +59,97 @@ export default async function KvkPage() {
       };
     })
     .sort((x, y) => x.a - y.a);
-  const scored = rows.filter((r) => r.scoreA != null).length;
-  const finished = rows.length > 0 && rows.every((r) => r.winner != null);
+
+  // Historique toutes saisons
+  const summaries = seasonSummaries(past);
+  const decided = past.filter((m) => m.winner != null && m.prepWinner != null);
+  const conquestRate = decided.length ? decided.filter((m) => m.winner === m.prepWinner).length / decided.length : null;
+  const lastFinished = [...summaries].reverse().find((s) => past.some((m) => m.season === s.season && m.winner != null));
+  const recapMatches = lastFinished ? past.filter((m) => m.season === lastFinished.season) : [];
+  const recs = [...records(past).values()];
+  const eloTop = board.filter((r) => r.elo != null).sort((a, b) => b.elo! - a.elo!).map((r) => ({ id: r.id, elo: r.elo!, rank: r.rank }));
+
+  // Prochaine échéance de la saison à venir
+  const draw = plan?.drawAt ?? null;
+  const battle = plan?.battleAt ?? null;
+  const target = draw && draw.getTime() > now ? { at: draw, label: "Tirage des affiches" } : battle && battle.getTime() > now ? { at: battle, label: "Bataille" } : null;
 
   return (
-    <div className="space-y-6">
-      <PageTitle kicker="Kingdom vs Kingdom" title="KvK & prédictions">
-        Pronostics à partir de la puissance (top 100 en priorité), de la croissance récente et de l&apos;historique KvK (Elo).
-        Clique sur une affiche pour ses scores en direct.{" "}
-        <Link href="/kvk/predict" className="text-gold hover:underline">Simulateur →</Link>
-      </PageTitle>
+    <div className="space-y-8">
+      <section className="panel relative overflow-hidden px-6 py-10 md:px-12 md:py-14">
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          <div className="absolute -left-40 -top-24 h-[28rem] w-[28rem] rounded-full bg-series-a/25 blur-3xl" />
+          <div className="absolute -right-40 -top-24 h-[28rem] w-[28rem] rounded-full bg-series-b/25 blur-3xl" />
+          <div className="absolute -bottom-40 left-1/2 h-80 w-[40rem] -translate-x-1/2 rounded-full bg-gold/10 blur-3xl" />
+          <span className="absolute -right-10 top-1/2 hidden -translate-y-1/2 rotate-12 text-gold/[0.06] lg:block">{Glyph.swords("h-[26rem] w-[26rem]")}</span>
+        </div>
 
-      {plan && plan.number !== season?.number && (
-        <section className="panel px-5 py-6 sm:px-8">
-          <SeasonTimeline season={plan} now={new Date()} />
-        </section>
-      )}
+        <div className="relative grid items-center gap-10 lg:grid-cols-[1.25fr_1fr]">
+          <div>
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">
+              <span className="h-px w-8 bg-gradient-to-r from-transparent to-gold" aria-hidden />Kingdom vs Kingdom
+            </p>
+            <h1 className="mt-4 font-[family-name:var(--font-display)] text-[2.6rem] font-black leading-[1.02] tracking-wide sm:text-6xl md:text-7xl">
+              <span className="gold-text animate-sheen">Salle de guerre</span>
+            </h1>
+            <p className="mt-4 max-w-xl text-lg text-dim">
+              Ton affiche face-à-face, les pronostics de chaque bataille, {summaries.length} saisons d&apos;historique et le panthéon des royaumes.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2 text-sm">
+              <a href="#affiches" className="btn-gold inline-flex items-center gap-2 rounded-xl px-4 py-2.5">{Glyph.swords("h-4 w-4")}Toutes les affiches</a>
+              <Link href="/kvk/predict" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.trend("h-4 w-4")}Simulateur</Link>
+              <Link href="/calendar" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.hourglass("h-4 w-4")}Calendrier</Link>
+            </div>
+          </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatTile label={finished ? "Dernière saison" : "Saison en cours"} value={season ? `S${season.number}` : "—"} hint={season ? (finished ? `bataille du ${formatDate(season.battleAt ?? season.startsAt)}` : `suivie depuis le ${formatDate(season.startsAt)}`) : undefined} />
-        <StatTile label="Affiches" value={rows.length} hint={`${scored} avec scores`} />
-        <StatTile label="Précision du modèle" value={results.length ? formatPercent(hits / results.length) : "—"} hint={`${results.length} KvK passés`} />
-        <StatTile label="Fiabilité (Brier)" value={brier != null ? brier.toFixed(3) : "—"} hint="0 = parfait · 0,25 = au hasard" />
+          {target && plan && (
+            <div className="rounded-3xl border border-gold/30 bg-bg/60 p-6 text-center shadow-[0_0_60px_-20px_var(--gold)] backdrop-blur-md">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-gold">Saison {plan.number} · {target.label}</p>
+              <div className="mt-4 flex justify-center [&_span.text-2xl]:text-3xl sm:[&_span.text-2xl]:text-4xl">
+                <Countdown to={target.at.toISOString()} />
+              </div>
+              <p className="mt-3 text-xs text-dim">{formatDateTime(target.at)}{target.at === draw && " · estimation"}</p>
+            </div>
+          )}
+        </div>
+
+        {plan && (
+          <div className="relative mt-10 rounded-2xl border border-line bg-bg/40 px-4 py-6 backdrop-blur sm:px-8">
+            <SeasonTimeline season={plan} now={new Date(now)} />
+          </div>
+        )}
+
+        <dl className="relative mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line/60 md:grid-cols-4">
+          {(
+            [
+              ["Saisons archivées", summaries.length.toLocaleString("fr-FR"), `S${summaries[0]?.season ?? "?"} → S${summaries.at(-1)?.season ?? "?"}`],
+              ["Batailles jouées", decided.length.toLocaleString("fr-FR"), "issue connue"],
+              ["Taux de conquête", conquestRate != null ? formatPercent(conquestRate) : "—", "l'attaquant l'emporte"],
+              ["Précision du modèle", results.length ? formatPercent(hits / results.length) : "—", `${results.length} pronostics figés · Brier ${brier != null ? brier.toFixed(3) : "—"}`],
+            ] as const
+          ).map(([label, value, hint]) => (
+            <div key={label} className="bg-bg/70 px-4 py-3 backdrop-blur">
+              <dt className="text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">{label}</dt>
+              <dd className="num mt-1 text-2xl font-black text-ink">{value}</dd>
+              <dd className="text-[11px] text-dim">{hint}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      <WarRoomPanel />
+
+      {lastFinished && <SeasonRecap season={lastFinished.season} matches={recapMatches} highlights={seasonHighlights(recapMatches)} />}
+
+      <ConquestChart seasons={summaries} />
+
+      <HallOfFame records={recs} elo={eloTop} />
+
+      <div id="affiches" className="scroll-mt-24">
+        <Card title={season ? `Affiches de la saison ${season.number}` : "Affiches"}>
+          {rows.length === 0 ? <Empty>Aucune affiche enregistrée pour l&apos;instant : elles arrivent avec la synchro KvK.</Empty> : <KvkBoard rows={rows} premium={isPremium(user)} pinMine={false} />}
+        </Card>
       </div>
-
-      <Card title={season ? `Affiches de la saison ${season.number}` : "Affiches"}>
-        {rows.length === 0 ? <Empty>Aucune affiche enregistrée pour l&apos;instant : elles arrivent avec la synchro KvK.</Empty> : <KvkBoard rows={rows} premium={isPremium(user)} />}
-      </Card>
     </div>
   );
 }
