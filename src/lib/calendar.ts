@@ -36,3 +36,11 @@ export async function getMilestones(now = new Date()): Promise<Milestone[]> {
   }
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
+
+/** Prochaine saison KvK (bataille à venir), ou la dernière si aucune n'est annoncée. */
+export async function getCurrentSeasonPlan(now = new Date()) {
+  return (
+    (await prisma.kvkSeason.findFirst({ where: { battleAt: { gt: now } }, orderBy: { battleAt: "asc" } })) ??
+    (await prisma.kvkSeason.findFirst({ orderBy: { number: "desc" } }))
+  );
+}
