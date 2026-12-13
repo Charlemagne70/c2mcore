@@ -133,12 +133,16 @@ const inflightIsland = new Map<string, Promise<void>>();
  * Île d'une fiche ouverte : relue dans le jeu si elle n'a jamais été relevée
  * ou date de plus de 24 h (un seul appel même à plusieurs visiteurs).
  */
-export async function ensureIsland(client: JeabslistClient | null, id: string): Promise<{ status: IslandStatus; fetched: boolean }> {
+export async function ensureIsland(
+  client: JeabslistClient | null,
+  id: string,
+  opts: { staleMs?: number } = {},
+): Promise<{ status: IslandStatus; fetched: boolean }> {
   const read = () => prisma.player.findUnique({ where: { id }, select: { islandAt: true, island: { select: { playerId: true } } } });
   let p = await read();
   if (!p) return { status: "unavailable", fetched: false };
   let fetched = false;
-  const stale = !p.islandAt || Date.now() - p.islandAt.getTime() >= ISLAND_STALE_MS;
+  const stale = !p.islandAt || Date.now() - p.islandAt.getTime() >= (opts.staleMs ?? ISLAND_STALE_MS);
   if (stale && client) {
     let job = inflightIsland.get(id);
     if (!job) {
@@ -162,6 +166,12 @@ export async function ensureIsland(client: JeabslistClient | null, id: string): 
 /** Une île se re-rend au plus une fois par 24 h ; un appel en vol par île. */
 export const RENDER_STALE_MS = 24 * 3600_000;
 const renderInflight = new Map<string, Promise<RenderState>>();
+/**
+ * Dernière image confirmée prête par la source, par île : la source peut
+ * renvoyer son image en cache (date de rendu ancienne), on ne la redemande
+ * alors pas avant le délai demandé.
+ */
+const renderAsked = new Map<string, number>();
 
 export type RenderState =
   | { status: "ready"; fetched: boolean }
@@ -172,10 +182,12 @@ export type RenderState =
  * Image à jour d'une île : demande un rendu si l'image manque ou a plus de
  * 24 h, puis enregistre l'empreinte quand elle est prête.
  */
-export async function ensureIslandRender(client: JeabslistClient | null, id: string): Promise<RenderState> {
+export async function ensureIslandRender(client: JeabslistClient | null, id: string, opts: { staleMs?: number } = {}): Promise<RenderState> {
   const isl = await prisma.playerIsland.findUnique({ where: { playerId: id }, select: { imageHash: true, renderedAt: true } });
   if (!isl || !client) return { status: "unavailable" };
-  if (isl.imageHash && isl.renderedAt && Date.now() - isl.renderedAt.getTime() < RENDER_STALE_MS) return { status: "ready", fetched: false };
+  const staleMs = opts.staleMs ?? RENDER_STALE_MS;
+  const seen = Math.max(isl.renderedAt?.getTime() ?? 0, renderAsked.get(id) ?? 0);
+  if (isl.imageHash && Date.now() - seen < staleMs) return { status: "ready", fetched: false };
   let job = renderInflight.get(id);
   if (!job) {
     job = (async (): Promise<RenderState> => {
@@ -184,9 +196,12 @@ export async function ensureIslandRender(client: JeabslistClient | null, id: str
         if (!r.ready) return { status: "rendering", retryAfter: r.retryAfter };
         const renderedAt = r.renderedAt && !Number.isNaN(Date.parse(r.renderedAt)) ? new Date(r.renderedAt) : new Date();
         await prisma.playerIsland.update({ where: { playerId: id }, data: { imageHash: r.imageHash, renderedAt } });
+        if (renderAsked.size > 5000) renderAsked.clear();
+        renderAsked.set(id, Date.now());
         return { status: "ready", fetched: true };
       } catch (e) {
-        if (!(e instanceof JeabslistError)) console.error("[island] rendu", id, e);
+        if (e instanceof JeabslistError) console.warn("[island] rendu", id, e.code, e.message);
+        else console.error("[island] rendu", id, e);
         return { status: "unavailable" };
       }
     })().finally(() => renderInflight.delete(id));

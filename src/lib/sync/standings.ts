@@ -56,10 +56,10 @@ export async function saveStandings(playerId: string, kingdomId: number, standin
 const inflight = new Map<string, Promise<boolean>>();
 
 /** Relit les positions d'une fiche si elles ont plus de 24 h. Renvoie true si elles ont été relues. */
-export async function ensureStandings(client: JeabslistClient | null, id: string): Promise<boolean> {
+export async function ensureStandings(client: JeabslistClient | null, id: string, opts: { staleMs?: number } = {}): Promise<boolean> {
   if (!client) return false;
   const p = await prisma.player.findUnique({ where: { id }, select: { kingdomId: true, standingsAt: true } });
-  if (!p || (p.standingsAt && Date.now() - p.standingsAt.getTime() < STANDINGS_STALE_MS)) return false;
+  if (!p || (p.standingsAt && Date.now() - p.standingsAt.getTime() < (opts.staleMs ?? STANDINGS_STALE_MS))) return false;
   let job = inflight.get(id);
   if (!job) {
     job = (async () => {

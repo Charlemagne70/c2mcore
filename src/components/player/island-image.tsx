@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ISLAND_RENDER } from "@/components/live-refresh";
 
 const subscribe = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
@@ -25,9 +26,27 @@ export function IslandImage({ id, nickname, hash, renderedLabel, stale, tab = "i
   const [state, setState] = useState<"idle" | "rendering" | "failed">("idle");
   const [elapsed, setElapsed] = useState(0);
   const started = useRef(false);
+  /** Rendu lancé par le bouton « Mettre à jour » (suivi par la barre de mise à jour). */
+  const [external, setExternal] = useState(false);
 
   useEffect(() => {
-    if (!stale || !open || started.current) return;
+    const on = (e: Event) => setExternal(!!(e as CustomEvent<boolean>).detail);
+    window.addEventListener(ISLAND_RENDER, on);
+    return () => window.removeEventListener(ISLAND_RENDER, on);
+  }, []);
+
+  useEffect(() => {
+    if (!external) return;
+    const t0 = Date.now();
+    const tick = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000);
+    return () => {
+      clearInterval(tick);
+      setElapsed(0);
+    };
+  }, [external]);
+
+  useEffect(() => {
+    if (!stale || !open || started.current || external) return;
     started.current = true;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,23 +83,24 @@ export function IslandImage({ id, nickname, hash, renderedLabel, stale, tab = "i
       clearTimeout(timer);
       clearInterval(tick);
     };
-  }, [id, stale, open, hash, router]);
+  }, [id, stale, open, hash, router, external]);
 
+  const shown = external ? "rendering" : state;
   const src = hash ? `/img/island/${id}/${hash}.webp` : null;
   return (
     <figure className="mb-5 overflow-hidden rounded-xl border border-line bg-bg/40">
       {src ? (
         <a href={src} target="_blank" rel="noopener" title="Voir l'île en grand" className="relative block">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={`Île de ${nickname}`} width={1920} height={1493} loading="lazy" decoding="async" className={`h-auto w-full transition-opacity ${state === "rendering" ? "opacity-60" : ""}`} />
+          <img src={src} alt={`Île de ${nickname}`} width={1920} height={1493} loading="lazy" decoding="async" className={`h-auto w-full transition-opacity ${shown === "rendering" ? "opacity-60" : ""}`} />
         </a>
       ) : (
         <div className="grid aspect-[1920/1493] w-full place-items-center bg-gradient-to-b from-sky-900/40 to-bg/60 text-center text-sm text-dim">
-          {state === "failed" ? "Image de l'île indisponible pour le moment." : state === "rendering" ? "" : "Image de l'île pas encore générée."}
+          {shown === "failed" ? "Image de l'île indisponible pour le moment." : shown === "rendering" ? "" : "Image de l'île pas encore générée."}
         </div>
       )}
       <figcaption className="flex items-center gap-2 px-3 py-1.5 text-[11px] text-dim">
-        {state === "rendering" ? (
+        {shown === "rendering" ? (
           <>
             <span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
             <span role="status">Rendu de l&apos;île actuelle en cours… {elapsed > 0 && <span className="num">{elapsed} s</span>} (environ 20 s)</span>

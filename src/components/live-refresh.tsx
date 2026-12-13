@@ -8,13 +8,16 @@ const LIVE_STALE_MS = 60 * 60_000; // même délai que le serveur (refresh.ts)
 const ASK = "c2m:refresh-player";
 /** Barre -> bouton : mise à jour en cours ou non. */
 const BUSY = "c2m:refresh-busy";
+/** Barre -> image de l'île : rendu à jour en cours (true) ou terminé (false). */
+export const ISLAND_RENDER = "c2m:island-render";
 const RETRY_MS = 15_000;
+const RENDER_POLLS = 12;
 const MAX_TRIES = 3;
 
 type State =
   | { kind: "idle" }
   | { kind: "loading"; slow: boolean; startedAt: number }
-  | { kind: "done"; gear: Gear | null; already?: boolean }
+  | { kind: "done"; gear: Gear | null; already?: boolean; rendering?: boolean }
   | { kind: "failed"; message: string };
 
 type Status = "ok" | "hidden" | "unavailable";
@@ -58,6 +61,7 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
   const [state, setState] = useState<State>({ kind: "idle" });
   const [pct, setPct] = useState(0);
   const started = useRef(0);
+  const rendering = useRef(false);
   const run = useRef<(force: boolean) => void>(() => {});
 
   const busy = state.kind === "loading";
@@ -88,6 +92,35 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let renderTimer: ReturnType<typeof setTimeout> | undefined;
+
+    /** Image de l'île en cours de rendu (~20 s) : suivie en arrière-plan, page rechargée quand elle est prête. */
+    const followRender = (first: number, force: boolean) => {
+      if (rendering.current) return;
+      rendering.current = true;
+      window.dispatchEvent(new CustomEvent(ISLAND_RENDER, { detail: true }));
+      const stop = (reload: boolean) => {
+        rendering.current = false;
+        window.dispatchEvent(new CustomEvent(ISLAND_RENDER, { detail: false }));
+        if (reload && !cancelled) router.refresh();
+      };
+      const poll = async (n: number) => {
+        if (cancelled) return stop(false);
+        try {
+          const res = await fetch(`/api/ui/players/${encodeURIComponent(id)}/island/render${force ? "?force=1" : ""}`, { method: "POST" });
+          const b = (await res.json()) as { status?: string; retryAfter?: number };
+          if (b.status === "ready") return stop(true);
+          if (b.status === "rendering" && n < RENDER_POLLS) {
+            renderTimer = setTimeout(() => void poll(n + 1), (b.retryAfter ?? 10) * 1000);
+            return;
+          }
+        } catch {
+          /* réseau : on abandonne, l'onglet « Île » réessaiera */
+        }
+        stop(false);
+      };
+      renderTimer = setTimeout(() => void poll(1), first * 1000);
+    };
 
     const attempt = async (n: number, force = false) => {
       if (n === 1) started.current = Date.now();
@@ -96,29 +129,38 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
       let updatedAt: string | null = null;
       let gear: Gear | null = null;
       let standings = false;
+      let islandFetched = false;
+      let render: { status?: string; fetched?: boolean; retryAfter?: number } | null = null;
       try {
         const res = await fetch(`/api/ui/players/${encodeURIComponent(id)}/refresh${force ? "?force=1" : ""}`, { method: "POST" });
-        const body = (await res.json()) as { outcome?: string; error?: string; refreshedAt?: string | null; gear?: Gear | null; standings?: boolean };
+        const body = (await res.json()) as {
+          outcome?: string; error?: string; refreshedAt?: string | null; gear?: Gear | null; standings?: boolean;
+          island?: { fetched?: boolean } | null; render?: { status?: string; fetched?: boolean; retryAfter?: number } | null;
+        };
         outcome = body.outcome ?? (res.status === 429 ? "rate_limited" : (body.error ?? "error"));
         updatedAt = body.refreshedAt ?? null;
         gear = body.gear ?? null;
         standings = !!body.standings;
+        islandFetched = !!body.island?.fetched;
+        render = body.render ?? null;
       } catch {
         /* réseau : traité comme une erreur */
       }
       if (cancelled) return;
       const changed = !!updatedAt && updatedAt !== refreshedAt;
-      if (changed || outcome === "refreshed" || gear?.fetched || standings) {
+      const rendering = render?.status === "rendering";
+      if (rendering) followRender(render?.retryAfter ?? 10, force);
+      if (changed || outcome === "refreshed" || gear?.fetched || standings || islandFetched || render?.fetched) {
         router.refresh();
         setPct(100);
-        setState({ kind: "done", gear });
+        setState({ kind: "done", gear, rendering });
         timer = setTimeout(() => !cancelled && setState({ kind: "idle" }), gearOk(gear) ? 5000 : 8000);
       } else if (outcome === "pending" && n < MAX_TRIES && !(force && gear)) {
         timer = setTimeout(() => void attempt(n + 1, force), RETRY_MS);
       } else if (force && (outcome === "fresh" || (outcome === "pending" && gear))) {
         // Relue il y a moins de 2 min (par un autre visiteur ou ce bouton) : rien de plus récent.
         setPct(100);
-        setState({ kind: "done", gear, already: true });
+        setState({ kind: "done", gear, already: true, rendering });
         timer = setTimeout(() => !cancelled && setState({ kind: "idle" }), 5000);
       } else if (outcome === "fresh") {
         setState({ kind: "idle" });
@@ -135,6 +177,9 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      clearTimeout(renderTimer);
+      if (rendering.current) window.dispatchEvent(new CustomEvent(ISLAND_RENDER, { detail: false }));
+      rendering.current = false;
     };
     // Une seule mise à jour par fiche ouverte ; refreshedAt change après router.refresh().
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -152,8 +197,9 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
         {state.kind === "done" && <span aria-hidden>✓</span>}
         {state.kind === "failed" && <span aria-hidden>!</span>}
         <span>
-          {state.kind === "loading" && (state.slow ? "Le jeu prépare les données, encore quelques secondes…" : "Mise à jour du profil en cours…")}
-          {state.kind === "done" && `${state.already ? "Profil déjà à jour (relu il y a moins de 2 min)" : "Profil mis à jour"}${gearNote(state.gear) ? ` · ${gearNote(state.gear)}` : ""}.`}
+          {state.kind === "loading" && (state.slow ? "Le jeu prépare les données, encore quelques secondes…" : "Mise à jour de la fiche (profil, équipement, classements, île)…")}
+          {state.kind === "done" &&
+            `${state.already ? "Fiche déjà à jour (relue il y a moins de 2 min)" : "Fiche mise à jour"}${gearNote(state.gear) ? ` · ${gearNote(state.gear)}` : ""}${state.rendering ? " · image de l'île en préparation (~20 s)" : ""}.`}
           {state.kind === "failed" && state.message}
           {(state.kind === "loading" || state.kind === "done") && <b aria-hidden className="num ml-2">{pct} %</b>}
         </span>
