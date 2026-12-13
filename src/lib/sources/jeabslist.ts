@@ -68,6 +68,9 @@ export interface JlPlayer {
   vip?: number | null;
   /** Équipe de défense, renvoyée par get_player (et get_player_hero_gear). */
   hero_gear?: { heroes?: JlHero[] | null } | null;
+  /** Apparences équipées ({ skintype, id, expire_ts }) et niveaux des troupes. */
+  decorations?: unknown;
+  troops_unlocked?: unknown;
 }
 
 /** Relevé de l'historique d'un joueur (get_player_history), du plus récent au plus ancien. */
@@ -116,7 +119,9 @@ export interface JlHeroGear {
     /** "battle_report" : relevé dans un rapport de combat partagé (profil masqué). */
     lord_equipment_source?: string | null;
     lord_equipment_captured_at?: string | null;
+    skins?: unknown;
   } | null;
+  troops_unlocked?: unknown;
   fetched_at?: string | null;
 }
 

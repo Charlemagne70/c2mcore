@@ -11,7 +11,7 @@ interface Origin {
 }
 
 const ORIGINS: Origin[] = [
-  { prefix: "jl/", url: "https://jeabslist.com/", paths: /^(avatars\/[a-f0-9]{8,64}|assets\/preset_avatars\/\d{1,8})\.(png|webp|jpe?g)$/ },
+  { prefix: "jl/", url: "https://jeabslist.com/", paths: /^(avatars\/[a-f0-9]{8,64}|assets\/preset_avatars\/\d{1,8}|assets\/avatar_frames\/\d{1,10}|assets\/decorate\/(skin_icons|chat|assemble)\/[\w-]{1,80})\.(png|webp|jpe?g)$/ },
   { prefix: "", url: "https://mightpulse.com/", paths: /^(assets\/icons|static\/charms)\/[\w.-]{1,120}\.(png|webp|jpe?g)$/ },
 ];
 

@@ -136,6 +136,11 @@ model Player {
   /// "battle_report" (rapport de combat partagé), et date de ce rapport.
   govGearSource     String?
   govGearReportAt   DateTime?
+  /// Niveaux des troupes [{ type, tier, tg, at }] (rapports de combat) et
+  /// apparences équipées [{ type, id, expiresAt }], avec la date du relevé.
+  troops            Json?
+  skins             Json?
+  looksAt           DateTime?
   /// Dernière relecture de l'île (même sans île connue), pour la file du relevé de fond.
   islandAt          DateTime?
   /// Position de la ville (cases du royaume) et date du relevé.

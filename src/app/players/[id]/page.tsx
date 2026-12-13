@@ -23,6 +23,7 @@ import { img } from "@/lib/img";
 import { LiveRefresh, RefreshPlayerButton } from "@/components/live-refresh";
 import { canRefreshPlayer, getCurrentUser } from "@/lib/auth/session";
 import { IslandCard } from "@/components/player/island-card";
+import { SkinsCard, TroopsCard } from "@/components/player/looks-card";
 import { IslandRefresh } from "@/components/player/island-refresh";
 import { ISLAND_STALE_MS } from "@/lib/sync/jeabslist-island";
 import { govGearShown } from "@/lib/sync/jeabslist-gear";
@@ -452,7 +453,12 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         ]}
         panels={[
           overview,
-          <>{heroCard}{govGear}</>,
+          <>
+            {heroCard}
+            {govGear}
+            <TroopsCard troops={p.troops} checkedAt={p.looksAt} />
+            <SkinsCard skins={p.skins} checkedAt={p.looksAt} />
+          </>,
           islandPanel,
           <Card key="r" title={`Classements dans le royaume #${p.kingdomId}`}>
             {rankRows.length === 0 ? <Empty>Aucun classement connu pour ce joueur.</Empty> : <RankBoard rows={rankRows} groups={BOARD_GROUPS} />}

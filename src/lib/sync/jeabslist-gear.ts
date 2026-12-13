@@ -10,6 +10,7 @@ import { gearObservation, heroObservation, type GearObservation } from "@/lib/in
 import { JeabslistError, type JeabslistClient } from "@/lib/sources/jeabslist";
 import { jlHeroToObservation, jlLordEquipment } from "@/lib/sources/jeabslist-map";
 import type { JlHeroGear } from "@/lib/sources/jeabslist";
+import { saveLooks } from "./looks";
 import { heroNames } from "./refresh";
 
 /** Équipement du gouverneur d'une réponse get_player_hero_gear, validé. */
@@ -95,6 +96,7 @@ export async function runJeabslistGear(client: JeabslistClient, opts: { maxMs?: 
             return parsed.success ? [parsed.data] : [];
           });
         await saveHeroGear(id, heroes, new Date(), govGearOf(res), govGearMetaOf(res));
+        await saveLooks(id, { troops: res.troops_unlocked, skins: res.extras?.skins });
         r.players++;
         if (heroes.some((h) => h.gear?.length)) r.withGear++;
         else r.hidden++;
@@ -156,7 +158,7 @@ export async function ensureHeroGear(
     const [heroes, gov, p] = await Promise.all([
       prisma.playerHero.findMany({ where: { playerId: id }, select: { gear: true } }),
       prisma.playerGear.findMany({ where: { playerId: id }, select: { charms: true } }),
-      prisma.player.findUnique({ where: { id }, select: { govGearHidden: true, govGearSource: true, govGearReportAt: true, heroGearAt: true } }),
+      prisma.player.findUnique({ where: { id }, select: { govGearHidden: true, govGearSource: true, govGearReportAt: true, heroGearAt: true, looksAt: true } }),
     ]);
     const equipped = heroes.filter((h) => Array.isArray(h.gear) && h.gear.length > 0).length;
     const charms = gov.reduce((n, g) => n + g.charms.filter((c) => c > 0).length, 0);
@@ -164,6 +166,7 @@ export async function ensureHeroGear(
       heroes: heroes.length, equipped, govPieces: gov.length, charms,
       govHidden: p?.govGearHidden ?? null, govSource: p?.govGearSource ?? null, reportAt: p?.govGearReportAt ?? null,
       heroGearAt: p?.heroGearAt ?? null,
+      looksAt: p?.looksAt ?? null,
     };
   };
   let c = await count();
@@ -177,7 +180,9 @@ export async function ensureHeroGear(
   const missing =
     c.equipped === 0 ||
     (c.govPieces === 0 && (c.govHidden !== true || dayOld)) ||
-    (c.govSource === "battle_report" && dayOld);
+    (c.govSource === "battle_report" && dayOld) ||
+    // Troupes et apparences jamais relevées pour cette fiche (même réponse que l'équipement).
+    c.looksAt === null;
   if ((missing || opts.force) && client && !recent) {
     let job = inflightGear.get(id);
     if (!job) {
@@ -193,6 +198,7 @@ export async function ensureHeroGear(
               return parsed.success ? [parsed.data] : [];
             });
           await saveHeroGear(id, heroes, new Date(), govGearOf(res), govGearMetaOf(res));
+          await saveLooks(id, { troops: res.troops_unlocked, skins: res.extras?.skins });
         } catch (e) {
           if (!(e instanceof JeabslistError)) console.error("[gear] fiche", id, e);
         }
