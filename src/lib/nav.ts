@@ -40,6 +40,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/kvk", label: "Salle de guerre", desc: "Affiches, pronostics et historique" },
       { href: "/atelier", label: "Atelier de préparation", short: "Atelier", desc: "Prévision, planning et simulateur de points", badge: "nouveau" },
       { href: "/kvk/predict", label: "Duel de royaumes", short: "Duel", desc: "Qui gagnerait entre deux royaumes" },
+      { href: "/tyrant", label: "Flamedragon Tyrant", short: "Tyrant", desc: "Divisions, Tyrans régnants et Hall des Tyrans", badge: "nouveau" },
     ],
   },
   { key: "calendrier", label: "Calendrier", href: "/calendar", pages: [{ href: "/calendar", label: "Calendrier", desc: "Événements de ton royaume" }] },

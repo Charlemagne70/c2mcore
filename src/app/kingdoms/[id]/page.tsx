@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DataTable, type Column } from "@/components/data-table";
 import { KingdomEvents } from "@/components/kingdom-events";
+import { KingdomLive } from "@/components/kingdom/kingdom-live";
 import { TimeChart } from "@/components/time-chart";
 import { Card, Empty, KingdomBadge, PageTitle, StatTile, td, th, trow } from "@/components/ui";
 import { prisma } from "@/lib/db";
@@ -126,6 +127,8 @@ export default async function KingdomPage({ params }: { params: Promise<{ id: st
           {events.length === 0 ? <Empty>Aucun événement connu pour ce royaume.</Empty> : <KingdomEvents events={events.slice(0, 10)} now={now} stacked />}
         </Card>
       </div>
+
+      <KingdomLive kid={id} />
 
       <Card
         title={`Historique KvK (${matches.length})`}
