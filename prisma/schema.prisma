@@ -145,6 +145,14 @@ model Player {
   standingsAt       DateTime?
   /// Dernière relecture de l'île (même sans île connue), pour la file du relevé de fond.
   islandAt          DateTime?
+  /// Note de préparation KvK (Prep Rating) et performances par saison, telles que relevées.
+  prep              Json?
+  prepAt            DateTime?
+  /// Scores aux événements spéciaux (Compétition d'armement, Projet Officier…), du plus récent au plus ancien.
+  eventScores       Json?
+  eventsAt          DateTime?
+  /// Bilan des combats (victoires, défaites, kills…) relevé avec l'équipement.
+  battleRecord      Json?
   /// Position de la ville (cases du royaume) et date du relevé.
   x                 Int?
   y                 Int?

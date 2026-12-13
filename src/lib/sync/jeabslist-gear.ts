@@ -96,7 +96,7 @@ export async function runJeabslistGear(client: JeabslistClient, opts: { maxMs?: 
             return parsed.success ? [parsed.data] : [];
           });
         await saveHeroGear(id, heroes, new Date(), govGearOf(res), govGearMetaOf(res));
-        await saveLooks(id, { troops: res.troops_unlocked, skins: res.extras?.skins });
+        await saveLooks(id, { troops: res.troops_unlocked, skins: res.extras?.skins, battle: res.battle_record });
         r.players++;
         if (heroes.some((h) => h.gear?.length)) r.withGear++;
         else r.hidden++;
@@ -198,7 +198,7 @@ export async function ensureHeroGear(
               return parsed.success ? [parsed.data] : [];
             });
           await saveHeroGear(id, heroes, new Date(), govGearOf(res), govGearMetaOf(res));
-          await saveLooks(id, { troops: res.troops_unlocked, skins: res.extras?.skins });
+          await saveLooks(id, { troops: res.troops_unlocked, skins: res.extras?.skins, battle: res.battle_record });
         } catch (e) {
           if (!(e instanceof JeabslistError)) console.error("[gear] fiche", id, e);
         }

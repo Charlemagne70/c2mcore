@@ -28,6 +28,8 @@ import { getTransferContext, groupOf } from "@/lib/transfer-hub";
 import { transferPasses } from "@/lib/transfer-pass";
 import { govGearStats, govPieceStat, pct, slotTroop, TROOPS } from "@/lib/gear-stats";
 import { IslandRefresh } from "@/components/player/island-refresh";
+import { BattleRecordCard, EventScoresCard, PrepCard } from "@/components/player/events-card";
+import { PLAYER_EVENTS_STALE_MS } from "@/lib/sync/player-events";
 import { ISLAND_STALE_MS, RENDER_STALE_MS } from "@/lib/sync/jeabslist-island";
 import { govGearShown } from "@/lib/sync/jeabslist-gear";
 import { nowMs } from "@/lib/time";
@@ -377,6 +379,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   );
 
   const islandRank = p.island ? await getIslandRank(p.kingdomId, p.island.prosperity) : null;
+  const eventsStale = [p.prepAt, p.eventsAt].some((at) => !at || nowMs() - at.getTime() >= PLAYER_EVENTS_STALE_MS);
   const islandStale = !p.islandAt || nowMs() - p.islandAt.getTime() >= ISLAND_STALE_MS;
   const islandPanel = (
     <div key="i">
@@ -497,6 +500,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
           { key: "heros", label: "Héros & équipement", badge: p.heroes.length || undefined },
           { key: "ile", label: "Île" },
           { key: "classements", label: "Classements", badge: rankRows.length || undefined },
+          { key: "evenements", label: "KvK & événements" },
           { key: "historique", label: "Historique", badge: p.transfers.length + p.nameHistory.length || undefined },
           { key: "carte", label: "📍 Localisation" },
         ]}
@@ -512,6 +516,12 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
           <Card key="r" title={`Classements dans le royaume #${p.kingdomId}`}>
             {rankRows.length === 0 ? <Empty>Aucun classement connu pour ce joueur.</Empty> : <RankBoard rows={rankRows} groups={BOARD_GROUPS} />}
           </Card>,
+          <div key="e" className="space-y-5">
+            <IslandRefresh id={p.id} stale={eventsStale} tab="evenements" path="events" label="Relevé de la préparation KvK et des événements…" />
+            <PrepCard prep={p.prep} checkedAt={p.prepAt} />
+            <EventScoresCard scores={p.eventScores} checkedAt={p.eventsAt} />
+            <BattleRecordCard record={p.battleRecord} />
+          </div>,
           history,
           <Card key="c" title="Trouver le joueur">
             <PlayerLocator

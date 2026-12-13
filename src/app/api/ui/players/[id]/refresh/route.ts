@@ -4,6 +4,7 @@ import { within } from "@/lib/sync/budget";
 import { getJeabslist } from "@/lib/sync/client";
 import { ensureHeroGear, type GearStatus } from "@/lib/sync/jeabslist-gear";
 import { ensureIsland, ensureIslandRender, type IslandStatus, type RenderState } from "@/lib/sync/jeabslist-island";
+import { ensureEventScores, ensurePrep } from "@/lib/sync/player-events";
 import { ensureStandings } from "@/lib/sync/standings";
 import { ensureFreshPlayer, LIVE_STALE_MS, type RefreshOutcome } from "@/lib/sync/refresh";
 import { uiRoute } from "@/lib/ui-api";
@@ -17,7 +18,8 @@ const FORCE_RENDER_MS = 60 * 60_000;
 /**
  * Mise à jour en direct de toute la fiche : profil (relu s'il date de plus
  * d'1 h), puis en parallèle équipement (héros, chef, troupes, apparences),
- * positions dans les classements, île et image de l'île.
+ * positions dans les classements, île et image de l'île, note de préparation
+ * KvK et scores aux événements spéciaux.
  * `?force=1` : bouton « Mettre à jour », réservé à terme aux membres Premium.
  */
 export const POST = uiRoute(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
@@ -30,12 +32,12 @@ export const POST = uiRoute(async (req: Request, ctx: { params: Promise<{ id: st
   const outcome = await within(ensureFreshPlayer(id, { staleMs, waitSeconds: 15, liveFallback: true }), 20_000, "pending" as RefreshOutcome);
   if (outcome === "not_found" || outcome === "disabled") {
     const p = await prisma.player.findUnique({ where: { id }, select: { refreshedAt: true } });
-    return { ok: true, outcome, refreshedAt: p?.refreshedAt ?? null, gear: null, standings: false, island: null, render: null };
+    return { ok: true, outcome, refreshedAt: p?.refreshedAt ?? null, gear: null, standings: false, island: null, render: null, events: false };
   }
 
   const jl = getJeabslist();
   const dataMs = force ? FORCE_DATA_MS : undefined;
-  const [gear, standings, islandAndRender] = await Promise.all([
+  const [gear, standings, islandAndRender, events] = await Promise.all([
     within(ensureHeroGear(jl, id, { force }), 10_000, {
       status: "unavailable" as GearStatus, heroes: 0, equipped: 0, fetched: false,
       gov: { status: "unavailable" as GearStatus, pieces: 0, charms: 0 },
@@ -51,7 +53,12 @@ export const POST = uiRoute(async (req: Request, ctx: { params: Promise<{ id: st
           : null;
       return { island, render };
     })(),
+    // Note de préparation KvK et scores aux événements spéciaux.
+    Promise.all([
+      within(ensurePrep(jl, id, { staleMs: dataMs }), 8_000, false),
+      within(ensureEventScores(jl, id, { staleMs: dataMs }), 8_000, false),
+    ]).then(([a, b]) => a || b),
   ]);
   const p = await prisma.player.findUnique({ where: { id }, select: { refreshedAt: true } });
-  return { ok: true, outcome, refreshedAt: p?.refreshedAt ?? null, gear, standings, ...islandAndRender };
+  return { ok: true, outcome, refreshedAt: p?.refreshedAt ?? null, gear, standings, ...islandAndRender, events };
 });

@@ -121,6 +121,7 @@ export interface JlHeroGear {
     lord_equipment_captured_at?: string | null;
     skins?: unknown;
   } | null;
+  battle_record?: unknown;
   troops_unlocked?: unknown;
   fetched_at?: string | null;
 }
