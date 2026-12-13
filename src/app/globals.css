@@ -220,12 +220,3 @@ html[data-festive] body::before {
   .festive-snow { display: none !important; }
 }
 
-/* Barre de mise à jour en direct d'une fiche joueur */
-@keyframes live-refresh-slide {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(300%); }
-}
-.live-refresh-bar { animation: live-refresh-slide 1.2s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .live-refresh-bar { animation: none; width: 100%; opacity: 0.6; }
-}
