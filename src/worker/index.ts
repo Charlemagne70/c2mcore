@@ -76,6 +76,13 @@ async function main() {
     return;
   }
 
+  // Tâches restées « en cours » : le worker précédent a été arrêté (redéploiement).
+  const stale = await prisma.syncRun.updateMany({
+    where: { status: "running", job: { in: Object.keys(jobs) }, startedAt: { lt: new Date() } },
+    data: { status: "interrupted", finishedAt: new Date(), message: "Interrompue par un redémarrage du worker" },
+  });
+  if (stale.count) console.log(`[worker] ${stale.count} tâche(s) interrompue(s) marquée(s)`);
+
   const run = async (job: keyof typeof jobs) => {
     if (await coolingDown(job)) return;
     try {

@@ -1,4 +1,4 @@
-import { IMG_ORIGIN, proxiedPath } from "@/lib/img";
+import { proxiedSource } from "@/lib/img";
 
 /** Cache mémoire des icônes (petites, en nombre limité) : évite de recontacter le CDN. */
 const cache = new Map<string, { body: ArrayBuffer; type: string }>();
@@ -12,15 +12,16 @@ const headersFor = (type: string) => ({
 });
 
 export async function GET(_req: Request, ctx: { params: Promise<{ path: string[] }> }) {
-  const path = proxiedPath((await ctx.params).path.join("/"));
-  if (!path) return new Response("Not found", { status: 404 });
+  const path = (await ctx.params).path.join("/");
+  const source = proxiedSource(path);
+  if (!source) return new Response("Not found", { status: 404 });
 
   const hit = cache.get(path);
   if (hit) return new Response(hit.body, { headers: headersFor(hit.type) });
 
   let res: Response;
   try {
-    res = await fetch(IMG_ORIGIN + path, {
+    res = await fetch(source, {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; c2mcore-img/1.0)", Accept: "image/*" },
       signal: AbortSignal.timeout(8000),
     });

@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Card, Empty, PageTitle, StatTile, td, th, trow } from "@/components/ui";
 import { prisma } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
-import { JOB_LABELS } from "@/lib/labels";
+import { jobLabel } from "@/lib/labels";
 import { getJeabslist, getMightPulse } from "@/lib/sync/client";
 import { hoursAgo } from "@/lib/time";
 
@@ -29,6 +29,13 @@ export default async function StatusPage() {
       (SELECT count(*) FROM "Player" WHERE "allianceId" IS NOT NULL) AS with_alliance,
       (SELECT count(DISTINCT "playerId") FROM "PlayerHero") AS with_heroes`;
   const K = Number(cov.kingdoms) || 1;
+  // Une seule API vue du public : capacité = la plus basse des collectes.
+  const caps = [
+    usage ? Math.round((usage.daily.remaining / usage.daily.limit) * 100) : null,
+    jl && jlUsed != null ? Math.max(0, Math.round((1 - jlUsed / jl.limits.perDay) * 100)) : null,
+  ].filter((v): v is number => v != null);
+  const capacity = caps.length ? Math.min(...caps) : null;
+  const online = caps.length > 0;
   const coverage = [
     { label: "Royaumes avec alliances à jour", n: Number(cov.with_alliances), of: K },
     { label: "Royaumes avec historique KvK", n: Number(cov.war), of: K },
@@ -39,15 +46,14 @@ export default async function StatusPage() {
   return (
     <div className="space-y-6">
       <PageTitle kicker="Transparence" title="État des données">
-        L&apos;API C2M Core collecte et consolide les gouverneurs, alliances, royaumes et KvK. Synchro complète chaque jour ; une fiche consultée est remise à jour si elle a plus de 24 h.
+        C2MCore API collecte et consolide les gouverneurs, alliances, royaumes et KvK. Synchro complète chaque jour ; une fiche consultée est remise à jour en direct si elle a plus d'1 h.
       </PageTitle>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Joueurs indexés" value={players.toLocaleString("fr-FR")} />
         <StatTile label="À jour (< 24 h)" value={fresh.toLocaleString("fr-FR")} />
-        <StatTile label="Collecte principale" value={usage ? `${Math.round((usage.daily.remaining / usage.daily.limit) * 100)} %` : "—"} hint={usage ? "capacité restante aujourd'hui" : client ? "injoignable" : "non configurée"} />
-        <StatTile label="Collecte secondaire" value={jl && jlUsed != null ? `${Math.max(0, Math.round((1 - jlUsed / jl.limits.perDay) * 100))} %` : "—"} hint={jl ? "capacité restante aujourd'hui" : "non configurée"} />
+        <StatTile label="C2MCore API" value={online ? "En ligne" : "Hors ligne"} hint={capacity != null ? `capacité restante aujourd'hui : ${capacity} %` : null} />
+        <StatTile label="En attente" value={leads.toLocaleString("fr-FR")} hint="gouverneurs à compléter" />
       </div>
-      {leads > 0 && <p className="text-sm text-dim">{leads.toLocaleString("fr-FR")} gouverneurs découverts attendent leur fiche détaillée.</p>}
       <Card title="Couverture des données">
         <ul className="space-y-4">
           {coverage.map((c) => {
@@ -71,14 +77,15 @@ export default async function StatusPage() {
       <Card title="Dernières synchros">
         {runs.length === 0 ? <Empty>Aucune synchro pour l&apos;instant.</Empty> : (
           <table className="w-full text-sm">
-            <thead><tr><th className={th}>Tâche</th><th className={th}>Début</th><th className={th}>Statut</th><th className={`${th} text-right`}>Requêtes</th><th className={`${th} text-right`}>Éléments</th></tr></thead>
+            <thead><tr><th className={th}>Tâche</th><th className={`${th} hidden sm:table-cell`}>Source</th><th className={th}>Début</th><th className={th}>Statut</th><th className={`${th} text-right`}>Requêtes</th><th className={`${th} text-right`}>Éléments</th></tr></thead>
             <tbody>
               {runs.map((r) => (
                 <tr key={r.id} className={trow}>
-                  <td className={td}>{JOB_LABELS[r.job] ?? r.job}</td>
+                  <td className={td}>{jobLabel(r.job)}</td>
+                  <td className={`${td} hidden sm:table-cell`}><span className="rounded-md border border-gold/40 bg-gold/10 px-1.5 py-0.5 text-[11px] font-semibold text-gold">{r.job === "giftcodes" ? "Codes officiels" : "C2MCore API"}</span></td>
                   <td className={`${td} text-dim`}>{formatDateTime(r.startedAt)}</td>
                   <td className={`${td} ${r.status === "ok" ? "text-good" : r.status === "error" ? "text-critical" : "text-dim"}`}>
-                    {r.status === "ok" ? "✔ ok" : r.status === "error" ? "✖ erreur" : "… en cours"}
+                    {r.status === "ok" ? "✔ ok" : r.status === "error" ? "✖ erreur" : r.status === "interrupted" ? "⏸ interrompue" : r.status === "partial" ? "◐ partielle" : "… en cours"}
                   </td>
                   <td className={`${td} num text-right`}>{r.requests}</td>
                   <td className={`${td} num text-right`}>{r.items}</td>

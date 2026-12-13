@@ -64,7 +64,7 @@ export function PlayerLocator({ id, nickname, initial }: { id: string; nickname:
               {pos.coordsAt ? `Relevée le ${formatDateTime(new Date(pos.coordsAt))}` : "Actualise pour la relever."}
               {state === "live" && <span className="ml-2 font-semibold text-good">· à jour</span>}
               {state === "cached" && <span className="ml-2">· dernière position connue (relue il y a moins de 2 min)</span>}
-              {state === "error" && <span className="ml-2 text-critical">· la source n&apos;a pas répondu</span>}
+              {state === "error" && <span className="ml-2 text-critical">· C2MCore API n&apos;a pas répondu</span>}
             </div>
           </div>
         </div>

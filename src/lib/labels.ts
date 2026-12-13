@@ -131,7 +131,16 @@ export const JOB_LABELS: Record<string, string> = {
   kvk: "Affiches KvK",
   "kvk-scores": "Scores KvK",
   jeabslist: "Royaumes et historiques KvK",
+  "jeabslist-leads": "Nouveaux gouverneurs",
+  "jeabslist-gear": "Équipement des héros",
   giftcodes: "Codes cadeaux",
   "on-demand": "Consultation",
 };
-export const JOB_IDS: Record<string, string> = { jeabslist: "kingdoms" };
+/** Identifiants publics des tâches (API) : jamais le nom d'une source externe. */
+export const JOB_IDS: Record<string, string> = { jeabslist: "kingdoms", "jeabslist-leads": "new-players", "jeabslist-gear": "hero-gear" };
+
+const SOURCE_NAME = /jeabslist|mightpulse/i;
+/** Libellé affiché d'une tâche ; une tâche inconnue ne montre jamais le nom d'une source. */
+export const jobLabel = (job: string) => JOB_LABELS[job] ?? (SOURCE_NAME.test(job) ? "Synchro" : job);
+/** Identifiant public d'une tâche (API). */
+export const jobId = (job: string) => JOB_IDS[job] ?? (SOURCE_NAME.test(job) ? "sync" : job);

@@ -4,6 +4,7 @@
  */
 import { connection } from "next/server";
 import { toJSONSafe } from "@/lib/format";
+import { img } from "@/lib/img";
 import { guardApi } from "@/lib/ratelimit";
 
 const BASE_HEADERS = {
@@ -12,7 +13,33 @@ const BASE_HEADERS = {
 };
 
 export function ok(data: Record<string, unknown>, status = 200) {
-  return Response.json(toJSONSafe({ ok: true, ...data }), { status, headers: BASE_HEADERS });
+  return Response.json(brand(toJSONSafe({ ok: true, ...data })), { status, headers: BASE_HEADERS });
+}
+
+const SOURCE_KEY = /jeabslist|mightpulse/i;
+const SOURCE_VALUES = new Set(["MIGHTPULSE", "JEABSLIST"]);
+const BASE_URL = (process.env.APP_URL ?? "").replace(/\/$/, "");
+
+/**
+ * Une seule source vue de l'extérieur : C2MCore API. Retire les champs internes
+ * nommés d'après une source, remplace leur nom dans les valeurs et sert les
+ * images depuis notre domaine.
+ */
+export function brand(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(brand);
+  if (v && typeof v === "object") {
+    return Object.fromEntries(
+      Object.entries(v as Record<string, unknown>).filter(([k]) => !SOURCE_KEY.test(k)).map(([k, x]) => [k, brand(x)]),
+    );
+  }
+  if (typeof v === "string") {
+    if (SOURCE_VALUES.has(v)) return "C2MCORE_API";
+    if (v.startsWith("https://")) {
+      const local = img(v);
+      if (local && local !== v) return BASE_URL + local;
+    }
+  }
+  return v;
 }
 
 export function fail(error: string, status: number, message?: string) {

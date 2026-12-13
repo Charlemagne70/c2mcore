@@ -33,9 +33,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 const REFRESH_NOTE: Partial<Record<RefreshOutcome, string>> = {
   refreshed: "Fiche mise à jour à l'instant.",
-  pending: "Mise à jour en cours chez la source : recharge la page dans une minute.",
+  pending: "Mise à jour en cours sur C2MCore API : recharge la page dans une minute.",
   no_budget: "Quota de mise à jour du jour atteint : données de la dernière synchro.",
-  error: "La source n'a pas répondu : données de la dernière synchro.",
+  error: "C2MCore API n'a pas répondu : données de la dernière synchro.",
 };
 
 export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
