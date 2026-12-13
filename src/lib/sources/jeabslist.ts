@@ -228,7 +228,14 @@ export class JeabslistClient {
         }
         throw new JeabslistError(429, "quota", opts.ultra ? "Quota Ultra Jeabslist du jour atteint" : "Jeabslist : trop de requêtes");
       }
-      if (!res.ok) throw new JeabslistError(res.status, "upstream", `Jeabslist HTTP ${res.status}`);
+      if (!res.ok) {
+        // Panne passagère côté Jeabslist : deux nouveaux essais espacés.
+        if ([502, 503, 504].includes(res.status) && attempt < 2) {
+          await sleep(attempt === 0 ? 3_000 : 10_000);
+          continue;
+        }
+        throw new JeabslistError(res.status, "upstream", `Jeabslist HTTP ${res.status}`);
+      }
       return parseToolReply<T>(text);
     }
   }

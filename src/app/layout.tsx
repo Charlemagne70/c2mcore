@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Cinzel, Inter } from "next/font/google";
 import Link from "next/link";
 import { Crest } from "@/components/crest";
+import { FESTIVE_SCRIPT, SantaHat, Snow } from "@/components/festive";
 import { SearchBox } from "@/components/search-box";
 import { AnnounceBar } from "@/components/announce-bar";
 import { HeaderShell, MobileMenu, MobileTabBar, NavLinks, SearchIconLink, SectionTabs } from "@/components/site-nav";
@@ -21,12 +22,20 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr" className={`${inter.variable} ${cinzel.variable}`}>
+    <html lang="fr" className={`${inter.variable} ${cinzel.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Thème de Noël posé avant l'affichage (pas de clignotement) */}
+        <script dangerouslySetInnerHTML={{ __html: FESTIVE_SCRIPT }} />
+      </head>
       <body className="min-h-screen antialiased">
+        <Snow />
         <AnnounceBar />
         <HeaderShell>
             <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label={`${SITE.name} — accueil`}>
-              <Crest className="h-9 w-9 transition-transform duration-300 group-hover:scale-110" />
+              <span className="relative">
+                <Crest className="h-9 w-9 transition-transform duration-300 group-hover:scale-110" />
+                <SantaHat />
+              </span>
               <span className="whitespace-nowrap font-[family-name:var(--font-display)] text-xl font-bold tracking-wide">
                 {SITE.short}
                 <span className="gold-text"> Core</span>

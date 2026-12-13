@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Glyph } from "@/components/glyphs";
+import { FestiveToggle, Garland } from "@/components/festive";
 import { SearchBox } from "@/components/search-box";
 import { matchPage, NAV_GROUPS, type NavGroup } from "@/lib/nav";
 
@@ -51,6 +52,7 @@ export function HeaderShell({ children }: { children: ReactNode }) {
       className="sticky top-0 z-30 border-b border-line/70 bg-bg/70 backdrop-blur-xl transition-[background-color,box-shadow] duration-300 data-[scrolled]:bg-bg/90 data-[scrolled]:shadow-[0_10px_30px_-12px_rgba(0,0,0,0.7)]"
     >
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-gold/50 to-transparent" />
+      <Garland />
       <div className={`mx-auto flex max-w-7xl items-center gap-3 px-4 transition-[height] duration-300 lg:gap-4 ${scrolled ? "h-14" : "h-16"}`}>{children}</div>
     </header>
   );
@@ -74,7 +76,7 @@ export function NavLinks() {
         return g.pages.length === 1 ? (
           <Link key={g.key} href={g.href} aria-current={on ? "page" : undefined} className={cls}>{inner}</Link>
         ) : (
-          <GroupMenu key={g.key} group={g} current={cur.page} className={cls}>{inner}</GroupMenu>
+          <GroupMenu key={g.key} group={g} current={cur.page} className={cls} extra={g.key === "outils" ? <FestiveToggle /> : undefined}>{inner}</GroupMenu>
         );
       })}
     </nav>
@@ -82,7 +84,7 @@ export function NavLinks() {
 }
 
 /** Menu déroulant d'une rubrique : s'ouvre au survol ou au clic, se ferme avec Échap ou en cliquant ailleurs. */
-function GroupMenu({ group, current, className, children }: { group: NavGroup; current: string | null; className: string; children: ReactNode }) {
+function GroupMenu({ group, current, className, children, extra }: { group: NavGroup; current: string | null; className: string; children: ReactNode; extra?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -133,6 +135,7 @@ function GroupMenu({ group, current, className, children }: { group: NavGroup; c
               </Link>
             );
           })}
+          {extra && <div className="mt-1 border-t border-line-soft pt-1">{extra}</div>}
         </div>
       )}
     </div>
@@ -229,6 +232,9 @@ export function MobileMenu() {
               </div>
             ))}
           </nav>
+          <div className="mt-3 rounded-xl border border-line-soft bg-elev/40 p-1 text-sm">
+            <FestiveToggle />
+          </div>
         </div>
       )}
     </div>

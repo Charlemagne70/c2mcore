@@ -177,3 +177,45 @@ a.tile:hover, .tile-hover:hover {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---------- Thème de Noël (html[data-festive], désactivable dans le menu) ---------- */
+.festive-only { display: none; }
+html[data-festive] .festive-only { display: block; }
+
+/* Ciel d'hiver : halos rouge et vert sapin à la place du bleu et du pourpre. */
+html[data-festive] body::before {
+  background:
+    radial-gradient(1100px 600px at 12% -8%, #3b1420 0%, transparent 62%),
+    radial-gradient(900px 520px at 100% -4%, #12382a 0%, transparent 58%),
+    radial-gradient(1200px 700px at 50% 120%, #0f2a3a 0%, transparent 60%),
+    var(--bg);
+}
+
+.festive-snow { z-index: -1; }
+.festive-flake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fff 0%, #ffffffcc 45%, transparent 70%);
+  animation-name: festive-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes festive-fall {
+  from { transform: translate3d(0, -5vh, 0); }
+  to { transform: translate3d(var(--drift, 0px), 105vh, 0); }
+}
+
+.festive-bulb {
+  box-shadow: 0 0 6px 1px currentColor;
+  animation: festive-blink 2s ease-in-out infinite;
+}
+@keyframes festive-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-flake, .festive-bulb { animation: none; }
+  .festive-snow { display: none !important; }
+}
