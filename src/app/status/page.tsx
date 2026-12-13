@@ -46,7 +46,7 @@ export default async function StatusPage() {
   return (
     <div className="space-y-6">
       <PageTitle kicker="Transparence" title="État des données">
-        C2MCore API collecte et consolide les gouverneurs, alliances, royaumes et KvK. Synchro complète chaque jour ; une fiche consultée est remise à jour en direct si elle a plus d'1 h.
+        C2MCore API collecte et consolide les gouverneurs, alliances, royaumes et KvK. Synchro complète chaque jour ; une fiche consultée est remise à jour en direct si elle a plus d&apos;1 h.
       </PageTitle>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatTile label="Joueurs indexés" value={players.toLocaleString("fr-FR")} />
