@@ -26,6 +26,7 @@ import { IslandCard } from "@/components/player/island-card";
 import { SkinsCard, TroopsCard } from "@/components/player/looks-card";
 import { getTransferContext, groupOf } from "@/lib/transfer-hub";
 import { transferPasses } from "@/lib/transfer-pass";
+import { govGearStats, govPieceStat, pct, slotTroop, TROOPS } from "@/lib/gear-stats";
 import { IslandRefresh } from "@/components/player/island-refresh";
 import { ISLAND_STALE_MS, RENDER_STALE_MS } from "@/lib/sync/jeabslist-island";
 import { govGearShown } from "@/lib/sync/jeabslist-gear";
@@ -240,11 +241,41 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
                 )}
                 <div className="mt-3 text-[11px] uppercase tracking-wider text-dim">{slotLabel(g.slot)}</div>
                 {g.name && <div className="w-full truncate text-sm font-semibold text-ink" title={g.name}>{g.name}</div>}
+                {slotTroop(g.slot) && (
+                  <div className="num text-[11px] text-dim" title={`Attaque et défense de la ${slotTroop(g.slot)!.toLowerCase()} (niveau ${g.level} sur 58, estimation)`}>
+                    {pct(govPieceStat(g.level))} att./déf.
+                  </div>
+                )}
               </li>
             );
           })}
         </ul>
       )}
+      {govShown && (() => {
+        const st = govGearStats(gear);
+        return (
+          <div className="mt-6 border-t border-line/60 pt-4">
+            <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-dim">Statistiques (estimation)</h3>
+            <dl className="grid gap-3 sm:grid-cols-3">
+              {TROOPS.map((t) => (
+                <div key={t} className="rounded-xl border border-line bg-elev/60 px-4 py-3">
+                  <dt className="text-xs font-semibold text-ink">{t}</dt>
+                  <dd className="mt-1.5 flex items-baseline justify-between gap-2 text-xs text-dim">
+                    Attaque et défense <span className="num text-sm font-bold text-gold">{pct(st.byTroop[t].attackDefense)}</span>
+                  </dd>
+                  <dd className="mt-1 flex items-baseline justify-between gap-2 text-xs text-dim" title="Santé et létalité des talismans de cette troupe">
+                    Talismans <span className="num text-sm font-bold text-ink">{pct(st.byTroop[t].charms)}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-xs text-dim">
+              Bonus d&apos;ensemble : défense <b className="num text-ink">{pct(st.setDefense)}</b> (3 pièces) · attaque <b className="num text-ink">{pct(st.setAttack)}</b> (6 pièces), pour toutes les troupes.
+              Valeurs calculées avec les tables communautaires du jeu : l&apos;écran du jeu fait foi.
+            </p>
+          </div>
+        );
+      })()}
     </Card>
   );
 
@@ -303,7 +334,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
                           {pieces.map((g) => {
                             const d = heroGearDisplay(g);
                             return (
-                              <GearTile key={g.slot} label={slotLabel(g.slot)} title={`${g.name ?? slotLabel(g.slot)} — amélioration ${g.level}, raffinage ${g.refine}`}
+                              <GearTile key={g.slot} label={slotLabel(g.slot)} title={`${g.name ?? slotLabel(g.slot)} — amélioration ${g.level}/${d.red ? 200 : 100}, maîtrise ${g.refine}`}
                                 top={`+${d.plus}`} lvl={d.lvl} tone={g.quality} icon={g.iconUrl} />
                             );
                           })}
@@ -329,7 +360,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
                                 <span className="text-dim">{slotLabel(g.slot)}</span> · {g.name ?? "—"}
                               </span>
                               <span className={`text-xs ${d.red ? "text-rose-300" : "text-gold"}`}>{d.red ? "Rouge" : tierLabel(g.quality ?? "")}</span>
-                              <span className="num w-24 text-right text-xs"><b>+{d.plus}</b> · Nv {d.lvl}</span>
+                              <span className="num w-36 text-right text-xs" title="Niveau d'amélioration et niveau de maîtrise (forge)">amél. <b>{g.level}</b>/{d.red ? 200 : 100} · maîtrise <b>{d.lvl}</b></span>
                             </li>
                           );
                         })}
