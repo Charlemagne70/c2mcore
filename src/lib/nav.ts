@@ -51,6 +51,7 @@ export const NAV_GROUPS: NavGroup[] = [
     href: "/compare",
     pages: [
       { href: "/compare", label: "Comparer deux joueurs", short: "Comparer joueurs", desc: "Puissance, héros et progression côte à côte" },
+      { href: "/simulator", label: "Simulateur de combat", short: "Simulateur", desc: "Deux armées, héros et bonus : qui gagne ?", badge: "nouveau" },
       { href: "/compare/kingdoms", label: "Comparer deux royaumes", short: "Comparer royaumes", desc: "Forces, top 100 et pronostic" },
       { href: "/status", label: "État des données", desc: "Fraîcheur et couverture des relevés" },
     ],

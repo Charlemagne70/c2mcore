@@ -19,6 +19,7 @@ const ICONS: Record<string, (c?: string) => ReactNode> = {
   "/atelier": Glyph.shield,
   "/kvk/predict": Glyph.crown,
   "/tyrant": Glyph.crown,
+  "/simulator": Glyph.swords,
   "/calendar": Glyph.hourglass,
   "/gift-codes": Glyph.gift,
   "/compare": Glyph.users,
