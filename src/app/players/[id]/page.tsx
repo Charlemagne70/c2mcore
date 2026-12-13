@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TimeChart } from "@/components/time-chart";
@@ -19,6 +20,7 @@ import { within } from "@/lib/sync/budget";
 import { ensurePlayerHistory } from "@/lib/sync/player-history";
 import { ensureFreshPlayer, type RefreshOutcome } from "@/lib/sync/refresh";
 import { img } from "@/lib/img";
+import { LiveRefresh } from "@/components/live-refresh";
 
 const DAY = 24 * 3600 * 1000;
 const HERO_MAX_LEVEL = 80;
@@ -38,8 +40,10 @@ const REFRESH_NOTE: Partial<Record<RefreshOutcome, string>> = {
 
 export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  // Politique de fraîcheur : 24 h, sauf quand quelqu'un ouvre la fiche.
-  const outcome = await within(ensureFreshPlayer(id), 10_000, "pending" as RefreshOutcome);
+  // Fiche déjà connue : affichée tout de suite, la mise à jour se fait en direct
+  // dans le navigateur (LiveRefresh). Fiche inconnue : on attend la source.
+  const known = /^\d{1,12}$/.test(id) && (await prisma.player.count({ where: { id } })) > 0;
+  const outcome = known ? null : await within(ensureFreshPlayer(id), 10_000, "pending" as RefreshOutcome);
   // Historique (anciens pseudos, transferts, puissance passée) : une fois, puis chaque semaine.
   await within(ensurePlayerHistory(id), 8_000, null);
   const p = await getPlayerFull(id);
@@ -344,9 +348,10 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   return (
     <div className="space-y-6">
       <TrackVisit player={{ id: p.id, nickname: p.nickname, avatarUrl: p.avatarUrl, kingdomId: p.kingdomId, power: p.power != null ? Number(p.power) : null }} />
+      <LiveRefresh id={p.id} refreshedAt={p.refreshedAt?.toISOString() ?? null} />
       <section className="panel relative overflow-hidden p-5 md:p-7">
         {p.avatarUrl && (
-          <div aria-hidden className="pointer-events-none absolute -inset-10 bg-cover bg-center opacity-25 blur-3xl saturate-150" style={{ backgroundImage: `url("${p.avatarUrl}")` }} />
+          <div aria-hidden className="pointer-events-none absolute -inset-10 bg-cover bg-center opacity-25 blur-3xl saturate-150" style={{ backgroundImage: `url("${img(p.avatarUrl)}")` }} />
         )}
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-br from-gold/10 via-transparent to-bg/80" />
 
@@ -399,7 +404,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         <div className="relative mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/60 pt-3 text-xs text-dim">
           <span>Données du {formatDateTime(p.lastSeenAt)}</span>
           {p.lastActiveAt && <span>· Dernière activité le {formatDate(p.lastActiveAt)}</span>}
-          {REFRESH_NOTE[outcome] && <span>· {REFRESH_NOTE[outcome]}</span>}
+          {outcome && REFRESH_NOTE[outcome] && <span>· {REFRESH_NOTE[outcome]}</span>}
           <a href="#carte" className="ml-auto inline-flex items-center gap-1 rounded-full border border-gold/50 bg-gold/10 px-3 py-1 font-semibold text-gold hover:bg-gold/20">
             📍 Trouver le joueur{p.x != null && p.y != null && <span className="num font-normal text-ink/80"> · X {p.x} Y {p.y}</span>}
           </a>

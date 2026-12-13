@@ -1,3 +1,4 @@
+import { img } from "@/lib/img";
 import Link from "next/link";
 import { connection } from "next/server";
 import { CountUp } from "@/components/count-up";
@@ -236,7 +237,7 @@ export default async function Home() {
                     className={`group panel relative flex flex-col items-center overflow-hidden px-4 pb-5 pt-6 text-center transition duration-300 hover:-translate-y-1 ${m.glow}`}
                   >
                     {p.avatarUrl && (
-                      <div aria-hidden className="pointer-events-none absolute -inset-8 bg-cover bg-center opacity-15 blur-2xl" style={{ backgroundImage: `url("${p.avatarUrl}")` }} />
+                      <div aria-hidden className="pointer-events-none absolute -inset-8 bg-cover bg-center opacity-15 blur-2xl" style={{ backgroundImage: `url("${img(p.avatarUrl)}")` }} />
                     )}
                     <span className={`num absolute left-3 top-3 rounded-full px-2 py-0.5 text-[11px] font-black ${m.badge}`}>{m.label}</span>
                     {i === 0 && <span className="relative -mb-1 text-gold drop-shadow-[0_0_12px_var(--gold)] animate-float">{Glyph.crown("h-7 w-7")}</span>}

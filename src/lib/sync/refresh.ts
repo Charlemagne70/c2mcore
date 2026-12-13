@@ -28,7 +28,13 @@ const DETAIL_RETRY_MS = 6 * 3600_000;
  * à la recherche d'un Governor ID. Ne coûte une requête que si la fiche a
  * plus de 24 h (ou n'existe pas encore), et jamais sous la réserve du jour.
  */
-export async function ensureFreshPlayer(id: string, opts: { force?: boolean; waitSeconds?: number } = {}): Promise<RefreshOutcome> {
+/** Fraîcheur visée quand un visiteur ouvre la fiche : mise à jour en direct au-delà. */
+export const LIVE_STALE_MS = 10 * 60_000;
+
+export async function ensureFreshPlayer(
+  id: string,
+  opts: { force?: boolean; waitSeconds?: number; staleMs?: number } = {},
+): Promise<RefreshOutcome> {
   if (!/^\d{1,12}$/.test(id)) return "not_found";
   if (!getMightPulse() && !getJeabslist()) return "disabled";
 
@@ -38,14 +44,15 @@ export async function ensureFreshPlayer(id: string, opts: { force?: boolean; wai
   // jour » mais sans héros est quand même complétée quand quelqu'un l'ouvre.
   // Idem pour le VIP, absent des classements : seule la fiche complète le donne.
   const missingDetail = !!existing && (existing._count.heroes === 0 || existing.vip == null) && Date.now() - (detailTried.get(id) ?? 0) > DETAIL_RETRY_MS;
-  if (!opts.force && age < SYNC.staleMs && !missingDetail) return "fresh";
+  const staleMs = opts.staleMs ?? SYNC.staleMs;
+  if (!opts.force && age < staleMs && !missingDetail) return "fresh";
   if (missingDetail) detailTried.set(id, Date.now());
 
   const running = inflight.get(id);
   if (running) return running;
   const p = (async (): Promise<RefreshOutcome> => {
     try {
-      const mp = await fromMightPulse(id, opts.waitSeconds);
+      const mp = await fromMightPulse(id, opts.waitSeconds, Math.min(3600, Math.round(staleMs / 1000)));
       // MightPulse d'abord (héros, équipement) ; Jeabslist si MightPulse n'a
       // rien donné, ou s'il met à jour en arrière-plan une fiche encore inconnue.
       if (mp === "refreshed" || mp === "fresh" || (mp === "pending" && existing)) {
@@ -65,13 +72,13 @@ export async function ensureFreshPlayer(id: string, opts: { force?: boolean; wai
   return p;
 }
 
-async function fromMightPulse(id: string, waitSeconds?: number): Promise<RefreshOutcome> {
+async function fromMightPulse(id: string, waitSeconds?: number, maxAge = 3600): Promise<RefreshOutcome> {
   const client = getMightPulse();
   if (!client) return "disabled";
   const remaining = client.lastRate?.remainingDay;
   if (remaining != null && remaining <= 50) return "no_budget";
   try {
-    const { data, status } = await client.player(id, { wait: waitSeconds ?? 8, maxAge: 3600 });
+    const { data, status } = await client.player(id, { wait: waitSeconds ?? 8, maxAge });
     if (status === 202 || !data.player) return "pending";
     const obs = playerObservation.parse(envelopeToObservation(data));
     await ingestPlayer(obs, "MIGHTPULSE", { markRefreshed: true });
