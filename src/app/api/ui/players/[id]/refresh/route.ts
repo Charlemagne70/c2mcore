@@ -5,7 +5,7 @@ import { uiRoute } from "@/lib/ui-api";
 
 /**
  * Mise à jour en direct d'une fiche ouverte par un visiteur : relue chez la
- * source si elle date de plus de 10 min (un seul appel même à plusieurs visiteurs).
+ * source si elle date de plus d'1 h (un seul appel même à plusieurs visiteurs).
  */
 export const POST = uiRoute(async (_req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const { id } = await ctx.params;

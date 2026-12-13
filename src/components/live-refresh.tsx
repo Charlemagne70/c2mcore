@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-const LIVE_STALE_MS = 10 * 60_000;
+const LIVE_STALE_MS = 60 * 60_000; // même délai que le serveur (refresh.ts)
 const RETRY_MS = 15_000;
 const MAX_TRIES = 3;
 
@@ -19,7 +19,7 @@ const FAILED: Record<string, string> = {
 };
 
 /**
- * Barre de mise à jour en direct : à l'ouverture d'une fiche de plus de 10 min,
+ * Barre de mise à jour en direct : à l'ouverture d'une fiche de plus d'1 h,
  * relit le joueur chez la source puis recharge la page avec les données fraîches.
  */
 export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: string | null }) {

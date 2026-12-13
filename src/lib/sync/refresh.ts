@@ -28,8 +28,8 @@ const DETAIL_RETRY_MS = 6 * 3600_000;
  * à la recherche d'un Governor ID. Ne coûte une requête que si la fiche a
  * plus de 24 h (ou n'existe pas encore), et jamais sous la réserve du jour.
  */
-/** Fraîcheur visée quand un visiteur ouvre la fiche : mise à jour en direct au-delà. */
-export const LIVE_STALE_MS = 10 * 60_000;
+/** Fraîcheur visée quand un visiteur ouvre la fiche : au-delà d'1 h, mise à jour en direct. */
+export const LIVE_STALE_MS = 60 * 60_000;
 
 export async function ensureFreshPlayer(
   id: string,
