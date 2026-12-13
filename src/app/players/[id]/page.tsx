@@ -20,7 +20,8 @@ import { within } from "@/lib/sync/budget";
 import { ensurePlayerHistory } from "@/lib/sync/player-history";
 import { ensureFreshPlayer, type RefreshOutcome } from "@/lib/sync/refresh";
 import { img } from "@/lib/img";
-import { LiveRefresh } from "@/components/live-refresh";
+import { LiveRefresh, RefreshPlayerButton } from "@/components/live-refresh";
+import { canRefreshPlayer, getCurrentUser } from "@/lib/auth/session";
 
 const DAY = 24 * 3600 * 1000;
 const HERO_MAX_LEVEL = 80;
@@ -404,6 +405,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         </div>
 
         <div className="relative mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/60 pt-3 text-xs text-dim">
+          <RefreshPlayerButton id={p.id} allowed={canRefreshPlayer(await getCurrentUser())} />
           <span>Données du {formatDateTime(p.lastSeenAt)}</span>
           {p.lastActiveAt && <span>· Dernière activité le {formatDate(p.lastActiveAt)}</span>}
           {outcome && REFRESH_NOTE[outcome] && <span>· {REFRESH_NOTE[outcome]}</span>}

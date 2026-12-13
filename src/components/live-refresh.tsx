@@ -4,13 +4,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 const LIVE_STALE_MS = 60 * 60_000; // même délai que le serveur (refresh.ts)
+/** Bouton « Mettre à jour » -> barre : même fiche, relecture forcée. */
+const ASK = "c2m:refresh-player";
+/** Barre -> bouton : mise à jour en cours ou non. */
+const BUSY = "c2m:refresh-busy";
 const RETRY_MS = 15_000;
 const MAX_TRIES = 3;
 
 type State =
   | { kind: "idle" }
   | { kind: "loading"; slow: boolean; startedAt: number }
-  | { kind: "done"; gear: Gear | null }
+  | { kind: "done"; gear: Gear | null; already?: boolean }
   | { kind: "failed"; message: string };
 
 type Status = "ok" | "hidden" | "unavailable";
@@ -37,6 +41,8 @@ const gearOk = (g: Gear | null) => !g?.gov || g.gov.status === "ok";
 const FAILED: Record<string, string> = {
   no_budget: "Quota de mise à jour du jour atteint : données de la dernière synchro.",
   not_found: "Le jeu ne renvoie plus ce profil : données de la dernière synchro.",
+  premium: "La mise à jour à la demande est réservée aux membres Premium.",
+  rate_limited: "Trop de demandes d'affilée : réessaie dans une minute.",
 };
 
 /**
@@ -48,6 +54,21 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
   const [state, setState] = useState<State>({ kind: "idle" });
   const [pct, setPct] = useState(0);
   const started = useRef(0);
+  const run = useRef<(force: boolean) => void>(() => {});
+
+  const busy = state.kind === "loading";
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent(BUSY, { detail: { id, busy } }));
+  }, [busy, id]);
+
+  // Bouton « Mettre à jour » de la fiche.
+  useEffect(() => {
+    const onAsk = (e: Event) => {
+      if ((e as CustomEvent<string>).detail === id) run.current(true);
+    };
+    window.addEventListener(ASK, onAsk);
+    return () => window.removeEventListener(ASK, onAsk);
+  }, [id]);
 
   // La source ne donne pas d'avancement : estimation d'après la durée habituelle
   // (~2-3 s), qui ralentit en approchant de 95 % et ne passe à 100 % qu'à la fin.
@@ -61,20 +82,19 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
   }, [state]);
 
   useEffect(() => {
-    if (refreshedAt && Date.now() - new Date(refreshedAt).getTime() < LIVE_STALE_MS) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    const attempt = async (n: number) => {
+    const attempt = async (n: number, force = false) => {
       if (n === 1) started.current = Date.now();
       setState({ kind: "loading", slow: n > 1, startedAt: started.current });
       let outcome = "error";
       let updatedAt: string | null = null;
       let gear: Gear | null = null;
       try {
-        const res = await fetch(`/api/ui/players/${encodeURIComponent(id)}/refresh`, { method: "POST" });
-        const body = (await res.json()) as { outcome?: string; refreshedAt?: string | null; gear?: Gear | null };
-        outcome = body.outcome ?? (res.status === 429 ? "rate_limited" : "error");
+        const res = await fetch(`/api/ui/players/${encodeURIComponent(id)}/refresh${force ? "?force=1" : ""}`, { method: "POST" });
+        const body = (await res.json()) as { outcome?: string; error?: string; refreshedAt?: string | null; gear?: Gear | null };
+        outcome = body.outcome ?? (res.status === 429 ? "rate_limited" : (body.error ?? "error"));
         updatedAt = body.refreshedAt ?? null;
         gear = body.gear ?? null;
       } catch {
@@ -87,8 +107,13 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
         setPct(100);
         setState({ kind: "done", gear });
         timer = setTimeout(() => !cancelled && setState({ kind: "idle" }), gearOk(gear) ? 5000 : 8000);
-      } else if (outcome === "pending" && n < MAX_TRIES) {
-        timer = setTimeout(() => void attempt(n + 1), RETRY_MS);
+      } else if (outcome === "pending" && n < MAX_TRIES && !(force && gear)) {
+        timer = setTimeout(() => void attempt(n + 1, force), RETRY_MS);
+      } else if (force && (outcome === "fresh" || (outcome === "pending" && gear))) {
+        // Relue il y a moins de 2 min (par un autre visiteur ou ce bouton) : rien de plus récent.
+        setPct(100);
+        setState({ kind: "done", gear, already: true });
+        timer = setTimeout(() => !cancelled && setState({ kind: "idle" }), 5000);
       } else if (outcome === "fresh") {
         setState({ kind: "idle" });
       } else {
@@ -96,7 +121,11 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
         timer = setTimeout(() => !cancelled && setState({ kind: "idle" }), 8000);
       }
     };
-    void attempt(1);
+    run.current = (force) => {
+      clearTimeout(timer);
+      void attempt(1, force);
+    };
+    if (!refreshedAt || Date.now() - new Date(refreshedAt).getTime() >= LIVE_STALE_MS) void attempt(1);
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -118,7 +147,7 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
         {state.kind === "failed" && <span aria-hidden>!</span>}
         <span>
           {state.kind === "loading" && (state.slow ? "Le jeu prépare les données, encore quelques secondes…" : "Mise à jour du profil en cours…")}
-          {state.kind === "done" && (gearNote(state.gear) ? `Profil mis à jour · ${gearNote(state.gear)}.` : "Profil mis à jour à l'instant.")}
+          {state.kind === "done" && `${state.already ? "Profil déjà à jour (relu il y a moins de 2 min)" : "Profil mis à jour"}${gearNote(state.gear) ? ` · ${gearNote(state.gear)}` : ""}.`}
           {state.kind === "failed" && state.message}
           {(state.kind === "loading" || state.kind === "done") && <b aria-hidden className="num ml-2">{pct} %</b>}
         </span>
@@ -132,5 +161,44 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Bouton « Mettre à jour » d'une fiche joueur. `allowed` = droit d'utiliser la
+ * mise à jour à la demande (ouverte à tous pour l'instant, Premium ensuite).
+ */
+export function RefreshPlayerButton({ id, allowed }: { id: string; allowed: boolean }) {
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const onBusy = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; busy: boolean }>).detail;
+      if (d.id === id) setBusy(d.busy);
+    };
+    window.addEventListener(BUSY, onBusy);
+    return () => window.removeEventListener(BUSY, onBusy);
+  }, [id]);
+
+  if (!allowed) {
+    return (
+      <a href="/account" title="Mise à jour à la demande : fonction Premium" className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-dim hover:border-gold/60 hover:text-gold">
+        <span aria-hidden>🔒</span> Mettre à jour · Premium
+      </a>
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        window.dispatchEvent(new CustomEvent(ASK, { detail: id }));
+      }}
+      className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-3 py-1 font-semibold text-gold transition hover:bg-gold/20 disabled:cursor-wait disabled:opacity-60"
+    >
+      <span aria-hidden className={busy ? "inline-block animate-spin" : ""}>↻</span>
+      {busy ? "Mise à jour…" : "Mettre à jour"}
+    </button>
   );
 }

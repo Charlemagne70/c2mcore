@@ -136,6 +136,7 @@ const inflightGear = new Map<string, Promise<void>>();
 export async function ensureHeroGear(
   client: JeabslistClient | null,
   id: string,
+  opts: { force?: boolean } = {},
 ): Promise<{ status: GearStatus; heroes: number; equipped: number; fetched: boolean; gov: GovGearInfo }> {
   const count = async () => {
     const [heroes, gov, p] = await Promise.all([
@@ -149,10 +150,11 @@ export async function ensureHeroGear(
   };
   let c = await count();
   let fetched = false;
-  const recent = Date.now() - (lastLive.get(id) ?? 0) < 3600_000;
+  // Relecture forcée (bouton) : au plus toutes les 2 min ; sinon toutes les heures.
+  const recent = Date.now() - (lastLive.get(id) ?? 0) < (opts.force ? 2 * 60_000 : 3600_000);
   // Héros sans équipement, ou gouverneur sans équipement connu (et pas masqué) : une relecture couvre les deux.
   const missing = c.equipped === 0 || (c.govPieces === 0 && c.govHidden !== true);
-  if (missing && client && !recent) {
+  if ((missing || opts.force) && client && !recent) {
     let job = inflightGear.get(id);
     if (!job) {
       lastLive.set(id, Date.now());

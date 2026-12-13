@@ -28,6 +28,9 @@ export const isPremium = (u: CurrentUser | null | undefined) => u?.effectiveTier
  */
 export const KVK_TOOLS_OPEN = true;
 export const hasKvkTools = (u: CurrentUser | null | undefined) => KVK_TOOLS_OPEN || isPremium(u);
+/** Bouton « Mettre à jour » d'une fiche joueur : ouvert à tous pour l'instant, Premium ensuite (passer à false). */
+export const MANUAL_REFRESH_OPEN = true;
+export const canRefreshPlayer = (u: CurrentUser | null | undefined) => MANUAL_REFRESH_OPEN || isPremium(u);
 
 export function cookieOptions(maxAgeSeconds: number) {
   return {
