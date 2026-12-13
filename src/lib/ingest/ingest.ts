@@ -5,6 +5,25 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { GearObservation, HeroObservation, PlayerObservation, RankObservation } from "./schema";
 import { detectTransfer } from "./transfers";
 
+/**
+ * Transaction rejouée en cas de conflit d'écriture ou d'interblocage (P2034) :
+ * plusieurs fiches enregistrées en même temps touchent les mêmes héros,
+ * alliances ou royaumes. Passager, un nouvel essai suffit.
+ */
+export async function withTxRetry<T>(fn: () => Promise<T>, tries = 4): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const code = (e as { code?: unknown })?.code;
+      const msg = e instanceof Error ? e.message : "";
+      const conflict = code === "P2034" || /write conflict|deadlock/i.test(msg);
+      if (!conflict || attempt >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 50 * attempt + Math.random() * 100));
+    }
+  }
+}
+
 export interface IngestResult {
   playerId: string;
   created: boolean;
@@ -23,7 +42,7 @@ export async function ingestPlayer(
 ): Promise<IngestResult> {
   const capturedAt = obs.capturedAt ?? new Date();
 
-  return prisma.$transaction(async (tx) => {
+  return withTxRetry(() => prisma.$transaction(async (tx) => {
     await tx.kingdom.upsert({ where: { id: obs.kingdomId }, create: { id: obs.kingdomId }, update: {} });
 
     let allianceId: string | null = null;
@@ -192,7 +211,7 @@ export async function ingestPlayer(
     }
 
     return { playerId: obs.playerId, created: !existing, transfer, renamed };
-  });
+  }));
 }
 
 /**
@@ -219,7 +238,8 @@ async function resolveHeroIds(heroes: HeroObservation[]): Promise<HeroObservatio
 
 /** Équipe actuelle d'un joueur : un héros sorti de l'équipe n'y figure plus. */
 async function upsertHeroes(tx: Prisma.TransactionClient, playerId: string, raw: HeroObservation[]) {
-  const heroes = await resolveHeroIds(raw);
+  // Ordre fixe : deux transactions verrouillent les héros dans le même ordre.
+  const heroes = (await resolveHeroIds(raw)).sort((a, b) => (a.heroId < b.heroId ? -1 : a.heroId > b.heroId ? 1 : 0));
   await tx.playerHero.deleteMany({ where: { playerId, heroId: { notIn: heroes.map((h) => h.heroId) } } });
   for (const h of heroes) {
     await tx.hero.upsert({
@@ -259,7 +279,7 @@ export async function saveHeroGear(
   govGear: GearObservation[] = [],
   meta: GovGearMeta = { source: "live" },
 ): Promise<boolean> {
-  return prisma.$transaction(async (tx) => {
+  return withTxRetry(() => prisma.$transaction(async (tx) => {
     const p = await tx.player.findUnique({ where: { id: playerId }, select: { id: true, govGearSource: true, govGearAt: true, govGearReportAt: true } });
     if (!p) return false;
     if (heroes.length) await upsertHeroes(tx, playerId, heroes);
@@ -279,7 +299,7 @@ export async function saveHeroGear(
     }
     await tx.player.update({ where: { id: playerId }, data: { heroGearAt: at, ...gov } });
     return true;
-  });
+  }));
 }
 
 /** Équipement du gouverneur, pièce par pièce (emplacement = clé). */
