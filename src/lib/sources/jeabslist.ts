@@ -8,8 +8,7 @@
  * le site et le worker, et survivre aux redémarrages.
  *
  * Clé Ultra : 160 000 appels / jour (180 / min) pour les outils classiques, et
- * un quota à part de 1 000 appels / jour pour les outils Ultra (players_batch…),
- * qui ne passent donc pas par le compteur ApiUsage.
+ * les outils Ultra (players_batch…), comptés eux aussi dans ApiUsage par prudence.
  */
 import { prisma } from "@/lib/db";
 
@@ -264,8 +263,10 @@ export class JeabslistClient {
 
   async call<T>(tool: string, args: Record<string, unknown>, priority: Priority = "on-demand", opts: { ultra?: boolean } = {}): Promise<T> {
     await this.throttle(priority);
-    // Les outils Ultra ont leur propre quota journalier, compté par Jeabslist.
-    if (!opts.ultra && !(await this.reserve(priority))) throw new JeabslistError(429, "quota", "Quota Jeabslist du jour atteint");
+    // Tout appel compte dans le budget du jour, outils Ultra compris : la doc
+    // Jeabslist les range dans le même budget, et la synchro de fond s'arrête
+    // ainsi toujours avant la réserve des visiteurs.
+    if (!(await this.reserve(priority))) throw new JeabslistError(429, "quota", "Quota Jeabslist du jour atteint");
     this.counted += 1;
 
     for (let attempt = 0; ; attempt++) {

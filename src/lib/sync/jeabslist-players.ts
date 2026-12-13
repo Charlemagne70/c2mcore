@@ -43,6 +43,11 @@ async function ingest(p: JlPlayer): Promise<boolean> {
   return true;
 }
 
+/** Lots Ultra lancés en même temps (chaque lot attend ~5 s la réponse). */
+export function leadsParallel() {
+  return Math.min(8, Math.max(1, Number(process.env.JEABSLIST_LEADS_PARALLEL) || 4));
+}
+
 export function leadsBudgetPerDay() {
   return Number(process.env.JEABSLIST_LEADS_PER_DAY) || 100_000;
 }
@@ -53,34 +58,44 @@ export async function runJeabslistLeads(client: JeabslistClient, opts: { maxMs?:
   const r: LeadsReport = { batches: 0, singles: 0, players: 0, missing: 0, ultraExhausted: ultraExhaustedDay === today(), quotaReached: false };
   if (singlesToday.day !== today()) singlesToday = { day: today(), count: 0 };
 
-  // 1. Lots Ultra de 50
+  // 1. Lots Ultra de 50, plusieurs en parallèle (pistes distinctes)
   let singles = r.ultraExhausted;
+  const parallel = leadsParallel();
   while (!singles && Date.now() < deadline) {
-    const leads = await nextLeads(50);
+    const leads = await nextLeads(50 * parallel);
     if (leads.length === 0) return r;
-    const ids = leads.map((l) => l.id);
-    try {
-      const res = await client.playersBatch(ids, "background");
-      for (const p of res.players ?? []) if (await ingest(p)) r.players++;
-      r.missing += res.missing?.length ?? 0;
-      r.batches++;
-    } catch (e) {
+    const chunks: string[][] = [];
+    for (let i = 0; i < leads.length; i += 50) chunks.push(leads.slice(i, i + 50).map((l) => l.id));
+    const results = await Promise.allSettled(
+      chunks.map(async (ids) => {
+        const res = await client.playersBatch(ids, "background");
+        let players = 0;
+        for (const p of res.players ?? []) if (await ingest(p)) players++;
+        // Trouvés ou introuvables : la piste est traitée.
+        await prisma.playerLead.deleteMany({ where: { id: { in: ids } } });
+        return { players, missing: res.missing?.length ?? 0 };
+      }),
+    );
+    let fatal: unknown = null;
+    for (const res of results) {
+      if (res.status === "fulfilled") {
+        r.players += res.value.players;
+        r.missing += res.value.missing;
+        r.batches++;
+        continue;
+      }
+      const e = res.reason;
       if (isQuota(e)) {
+        if (!r.ultraExhausted) log(`[jeabslist] lots Ultra épuisés pour aujourd'hui (${r.batches} lots cette tranche)`);
         ultraExhaustedDay = today();
         r.ultraExhausted = singles = true;
-        log(`[jeabslist] lots Ultra épuisés pour aujourd'hui (${r.batches} lots cette tranche)`);
-        break;
-      }
-      if (e instanceof JeabslistError && e.code === "tool") {
+      } else if (e instanceof JeabslistError && e.code === "tool") {
         // Lot refusé (ID invalide…) : ces pistes passeront une à une.
         log(`[jeabslist] lot refusé : ${e.message.slice(0, 160)}`);
         singles = true;
-        break;
-      }
-      throw e;
+      } else fatal ??= e;
     }
-    // Trouvés ou introuvables : la piste est traitée.
-    await prisma.playerLead.deleteMany({ where: { id: { in: ids } } });
+    if (fatal) throw fatal;
   }
 
   // 2. Fiches une à une, dans le quota classique
