@@ -112,8 +112,22 @@ export interface JlTransferGroups {
   event?: number;
   event_date?: string;
   window?: { from?: string; to?: string } | null;
-  groups?: { group: number; min_kingdom: number; max_kingdom: number; label?: string }[];
+  groups?: {
+    group: number;
+    min_kingdom: number;
+    max_kingdom: number;
+    label?: string;
+    kingdoms?: number;
+    transfers_in?: number;
+    power_cap?: { ordinary?: number | null; leading?: number | null; tier?: string | null } | null;
+  }[];
   events?: { event_number: number; event_date: string; total_groups?: number; is_announced?: boolean; active?: boolean; upcoming?: boolean }[];
+}
+
+export interface JlTransferGroup {
+  event?: number;
+  group?: { group: number };
+  kingdoms?: { kid: number; transfer_top100?: number | null; transfer_rank100?: number | null; transfer_group_rank?: number | null; leading?: unknown }[];
 }
 
 export interface JlForecast {
@@ -258,6 +272,11 @@ export class JeabslistClient {
 
   transferGroups(priority?: Priority) {
     return this.call<JlTransferGroups>("get_transfer_groups", {}, priority);
+  }
+
+  /** [Premium] Royaumes d'un groupe de transfert : Transfer Score du top 100 et rangs. */
+  transferGroup(group: number, priority?: Priority) {
+    return this.call<JlTransferGroup>("get_transfer_group", { group }, priority);
   }
 
   warRecord(kid: number, priority?: Priority) {

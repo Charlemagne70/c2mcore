@@ -498,3 +498,35 @@ model KingdomMap {
   observedAt DateTime?
   fetchedAt  DateTime @default(now())
 }
+
+/// Groupe de transfert d'un événement : royaumes concernés et plafonds de
+/// puissance pour rejoindre un royaume ordinaire ou « leading ».
+model TransferGroup {
+  event       Int
+  group       Int
+  minKingdom  Int
+  maxKingdom  Int
+  kingdoms    Int
+  transfers   Int?
+  capOrdinary BigInt?
+  capLeading  BigInt?
+  tier        String?
+  updatedAt   DateTime @updatedAt
+
+  @@id([event, group])
+}
+
+/// Transfer Score d'un royaume (somme du top 100) et son rang, par événement.
+model KingdomTransferScore {
+  event      Int
+  kingdomId  Int
+  group      Int
+  top100     BigInt?
+  rankGlobal Int?
+  rankGroup  Int?
+  leading    String?
+  updatedAt  DateTime @updatedAt
+
+  @@id([event, kingdomId])
+  @@index([event, group])
+}

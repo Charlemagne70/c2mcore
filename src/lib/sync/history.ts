@@ -3,7 +3,7 @@
  * saisons), prochain KvK (pronostic Jeabslist) et événements de transfert.
  */
 import { prisma } from "@/lib/db";
-import type { JlForecast, JlTransferGroups, JlWarRecord } from "@/lib/sources/jeabslist";
+import type { JlForecast, JlTransferGroup, JlTransferGroups, JlWarRecord } from "@/lib/sources/jeabslist";
 
 /** Les KvK reviennent tous les 28 jours, pour tous les royaumes en même temps. */
 export const KVK_CYCLE_MS = 28 * 86_400_000;
@@ -57,6 +57,47 @@ export async function saveTransferEvents(t: JlTransferGroups) {
     n++;
   }
   return n;
+}
+
+/** Groupes de l'événement en cours : bornes, plafonds de puissance, palier. */
+export async function saveTransferGroups(t: JlTransferGroups) {
+  if (!Number.isInteger(t.event)) return 0;
+  let n = 0;
+  for (const g of t.groups ?? []) {
+    if (!Number.isInteger(g.group) || !Number.isInteger(g.min_kingdom) || !Number.isInteger(g.max_kingdom)) continue;
+    const cap = (v: number | null | undefined) => (v != null && Number.isFinite(v) && v > 0 ? BigInt(Math.round(v)) : null);
+    const data = {
+      minKingdom: g.min_kingdom,
+      maxKingdom: g.max_kingdom,
+      kingdoms: g.kingdoms ?? g.max_kingdom - g.min_kingdom + 1,
+      transfers: g.transfers_in ?? null,
+      capOrdinary: cap(g.power_cap?.ordinary),
+      capLeading: cap(g.power_cap?.leading),
+      tier: g.power_cap?.tier ?? null,
+    };
+    await prisma.transferGroup.upsert({ where: { event_group: { event: t.event!, group: g.group } }, create: { event: t.event!, group: g.group, ...data }, update: data });
+    n++;
+  }
+  return n;
+}
+
+/** Transfer Score des royaumes d'un groupe (un appel par groupe). */
+export async function saveTransferScores(event: number, group: number, data: JlTransferGroup) {
+  const rows = (data.kingdoms ?? []).filter((k) => Number.isInteger(k.kid) && k.kid > 0);
+  const int = (v: number | null | undefined) => (v != null && Number.isFinite(v) ? Math.round(v) : null);
+  await prisma.$transaction(
+    rows.map((k) => {
+      const d = {
+        group,
+        top100: k.transfer_top100 != null && Number.isFinite(k.transfer_top100) ? BigInt(Math.round(k.transfer_top100)) : null,
+        rankGlobal: int(k.transfer_rank100),
+        rankGroup: int(k.transfer_group_rank),
+        leading: k.leading == null ? null : String(k.leading),
+      };
+      return prisma.kingdomTransferScore.upsert({ where: { event_kingdomId: { event, kingdomId: k.kid } }, create: { event, kingdomId: k.kid, ...d }, update: d });
+    }),
+  );
+  return rows.length;
 }
 
 /**

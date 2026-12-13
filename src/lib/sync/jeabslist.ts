@@ -2,9 +2,9 @@ import { prisma } from "@/lib/db";
 import { recordAllianceSnapshot } from "./alliance-snapshot";
 import { ingestPlayer } from "@/lib/ingest/ingest";
 import { playerObservation } from "@/lib/ingest/schema";
-import { JeabslistError, type JeabslistClient } from "@/lib/sources/jeabslist";
+import { JeabslistError, type JeabslistClient, type JlTransferGroups } from "@/lib/sources/jeabslist";
 import { jlKingdomStat, jlPlayerToObservation } from "@/lib/sources/jeabslist-map";
-import { getSeasonAnchor, importWarRecord, saveForecast, saveTransferEvents } from "./history";
+import { getSeasonAnchor, importWarRecord, saveForecast, saveTransferEvents, saveTransferGroups, saveTransferScores } from "./history";
 
 const big = (v: number | null | undefined) => (v == null ? null : BigInt(Math.round(v)));
 const DAY = 86_400_000;
@@ -97,6 +97,23 @@ async function syncKingdomList(client: JeabslistClient, log: (m: string) => void
     log(`[jeabslist] ${ids.length} royaumes dans les groupes de transfert (${count} nouveaux)`);
   }
   await saveTransferEvents(data);
+  await syncTransferGroups(client, data, log);
+}
+
+/** Groupes de transfert de l'événement en cours et Transfer Score de chaque royaume (1 appel par groupe). */
+export async function syncTransferGroups(client: JeabslistClient, data: JlTransferGroups, log: (m: string) => void) {
+  const groups = await saveTransferGroups(data);
+  if (!groups || !data.event) return;
+  let kingdoms = 0;
+  for (const g of data.groups ?? []) {
+    try {
+      kingdoms += await saveTransferScores(data.event, g.group, await client.transferGroup(g.group, "background"));
+    } catch (e) {
+      if (e instanceof JeabslistError && e.code === "quota") throw e;
+      log(`[jeabslist] groupe de transfert ${g.group} : ${(e as Error).message}`);
+    }
+  }
+  log(`[jeabslist] transferts : ${groups} groupes, Transfer Score de ${kingdoms} royaumes`);
 }
 
 /** Lit une fiche royaume et l'ingère. */
