@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/translate";
 import { memo } from "@/lib/cache";
 import { buildSimRequest, readCatalog, readSimResult, type SimCatalog, type SimInput, type SimResult } from "@/lib/battle-sim";
 import { JeabslistError } from "@/lib/sources/jeabslist";
@@ -23,12 +24,12 @@ export async function runSimulation(input: SimInput): Promise<SimOutcome> {
   const catalog = await simCatalog();
   if (!jl || !catalog) return { ok: false, error: "unavailable" };
   const battle = catalog.battles.find((b) => b.key === input.battle);
-  if (!battle) return { ok: false, error: "invalid", message: "Type de combat inconnu." };
+  if (!battle) return { ok: false, error: "invalid", message: msg("Type de combat inconnu.") };
   const known = new Set(catalog.heroes.map((h) => h.name));
   const unknown = [...input.attacker.heroes, ...input.defender.heroes].find((h) => !known.has(h));
   if (unknown) return { ok: false, error: "invalid", message: `Héros inconnu : ${unknown}.` };
   const req = buildSimRequest(input, battle.rally);
-  if (!req.attacker.troops.length || !req.defender.troops.length) return { ok: false, error: "invalid", message: "Il faut des troupes des deux côtés." };
+  if (!req.attacker.troops.length || !req.defender.troops.length) return { ok: false, error: "invalid", message: msg("Il faut des troupes des deux côtés.") };
   try {
     return { ok: true, result: readSimResult(await jl.call<unknown>("battle_sim_simulate", { request: req }, "on-demand")) };
   } catch (e) {

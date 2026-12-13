@@ -24,6 +24,7 @@ export async function generateMetadata() {
 
 export default async function KvkPage({ searchParams }: { searchParams: Promise<{ k?: string }> }) {
   await connection();
+  const { t, tag } = await getT();
   const { k } = await searchParams;
   const focus = k && /^\d{1,5}$/.test(k) && Number(k) > 0 ? Number(k) : null;
   const [season, elo, history, user, plan, past, board] = await Promise.all([
@@ -78,7 +79,7 @@ export default async function KvkPage({ searchParams }: { searchParams: Promise<
   // Prochaine échéance de la saison à venir
   const draw = plan?.drawAt ?? null;
   const battle = plan?.battleAt ?? null;
-  const target = draw && draw.getTime() > now ? { at: draw, label: "Tirage des affiches" } : battle && battle.getTime() > now ? { at: battle, label: "Bataille" } : null;
+  const target = draw && draw.getTime() > now ? { at: draw, label: t("Tirage des affiches") } : battle && battle.getTime() > now ? { at: battle, label: t("Bataille") } : null;
 
   return (
     <div className="space-y-8">
@@ -96,27 +97,27 @@ export default async function KvkPage({ searchParams }: { searchParams: Promise<
               <span className="h-px w-8 bg-gradient-to-r from-transparent to-gold" aria-hidden />Kingdom vs Kingdom
             </p>
             <h1 className="mt-4 font-[family-name:var(--font-display)] text-[2.6rem] font-black leading-[1.02] tracking-wide sm:text-6xl md:text-7xl">
-              <span className="gold-text animate-sheen">Salle de guerre</span>
+              <span className="gold-text animate-sheen">{t("Salle de guerre")}</span>
             </h1>
             <p className="mt-4 max-w-xl text-lg text-dim">
-              Ton affiche face-à-face, les pronostics de chaque bataille, {summaries.length} saisons d&apos;historique et le panthéon des royaumes.
+              {t("Ton affiche face-à-face, les pronostics de chaque bataille, {n} saisons d'historique et le panthéon des royaumes.", { n: summaries.length })}
             </p>
             <div className="mt-6 flex flex-wrap gap-2 text-sm">
-              <a href="#affiches" className="btn-gold inline-flex items-center gap-2 rounded-xl px-4 py-2.5">{Glyph.swords("h-4 w-4")}Toutes les affiches</a>
-              <Link href="/kvk/predict" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.trend("h-4 w-4")}Simulateur</Link>
-              <Link href="/calendar" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.hourglass("h-4 w-4")}Calendrier</Link>
+              <a href="#affiches" className="btn-gold inline-flex items-center gap-2 rounded-xl px-4 py-2.5">{Glyph.swords("h-4 w-4")}{t("Toutes les affiches")}</a>
+              <Link href="/kvk/predict" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.trend("h-4 w-4")}{t("Simulateur")}</Link>
+              <Link href="/calendar" className="inline-flex items-center gap-2 rounded-xl border border-line bg-bg/40 px-4 py-2.5 text-dim transition hover:border-gold hover:text-gold">{Glyph.hourglass("h-4 w-4")}{t("Calendrier")}</Link>
             </div>
           </div>
 
           {target && plan && (
             <div className="rounded-3xl border border-gold/30 bg-bg/60 p-6 text-center shadow-[0_0_60px_-20px_var(--gold)] backdrop-blur-md">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-gold">Saison {plan.number} · {target.label}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-gold">{t("Saison {n}", { n: plan.number })} · {target.label}</p>
               <div className="mt-4 flex justify-center [&_span.text-2xl]:text-3xl sm:[&_span.text-2xl]:text-4xl">
                 <Countdown to={target.at.toISOString()} />
               </div>
-              <p className="mt-3 text-xs text-dim">{formatDateTime(target.at)}{target.at === draw && " · estimation"}</p>
+              <p className="mt-3 text-xs text-dim">{formatDateTime(target.at, tag)}{target.at === draw && ` · ${t("estimation")}`}</p>
               <a href="/kvk/agenda.ics" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-gold/40 px-3 py-1.5 text-xs font-semibold text-gold transition hover:bg-gold/10">
-                {Glyph.hourglass("h-3.5 w-3.5")}Ajouter à mon agenda
+                {Glyph.hourglass("h-3.5 w-3.5")}{t("Ajouter à mon agenda")}
               </a>
             </div>
           )}
@@ -131,10 +132,10 @@ export default async function KvkPage({ searchParams }: { searchParams: Promise<
         <dl className="relative mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line/60 md:grid-cols-4">
           {(
             [
-              ["Saisons archivées", summaries.length.toLocaleString("fr-FR"), `S${summaries[0]?.season ?? "?"} → S${summaries.at(-1)?.season ?? "?"}`],
-              ["Batailles jouées", decided.length.toLocaleString("fr-FR"), "issue connue"],
-              ["Taux de conquête", conquestRate != null ? formatPercent(conquestRate) : "—", "l'attaquant l'emporte"],
-              ["Précision du modèle", results.length ? formatPercent(hits / results.length) : "—", `${results.length} pronostics figés · Brier ${brier != null ? brier.toFixed(3) : "—"}`],
+              [t("Saisons archivées"), summaries.length.toLocaleString(tag), `S${summaries[0]?.season ?? "?"} → S${summaries.at(-1)?.season ?? "?"}`],
+              [t("Batailles jouées"), decided.length.toLocaleString(tag), t("issue connue")],
+              [t("Taux de conquête"), conquestRate != null ? formatPercent(conquestRate, 0, tag) : "—", t("l'attaquant l'emporte")],
+              [t("Précision du modèle"), results.length ? formatPercent(hits / results.length, 0, tag) : "—", t("{n} pronostics figés · Brier {b}", { n: results.length, b: brier != null ? brier.toFixed(3) : "—" })],
             ] as const
           ).map(([label, value, hint]) => (
             <div key={label} className="bg-bg/70 px-4 py-3 backdrop-blur">
@@ -157,8 +158,8 @@ export default async function KvkPage({ searchParams }: { searchParams: Promise<
       <HallOfFame records={recs} elo={eloTop} />
 
       <div id="affiches" className="scroll-mt-24">
-        <Card title={season ? `Affiches de la saison ${season.number}` : "Affiches"}>
-          {rows.length === 0 ? <Empty>Aucune affiche enregistrée pour l&apos;instant : elles arrivent avec la synchro KvK.</Empty> : <KvkBoard rows={rows} premium={hasKvkTools(user)} pinMine={false} />}
+        <Card title={season ? t("Affiches de la saison {n}", { n: season.number }) : t("Affiches")}>
+          {rows.length === 0 ? <Empty>{t("Aucune affiche enregistrée pour l'instant : elles arrivent avec la synchro KvK.")}</Empty> : <KvkBoard rows={rows} premium={hasKvkTools(user)} pinMine={false} />}
         </Card>
       </div>
     </div>

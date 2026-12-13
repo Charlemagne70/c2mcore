@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { Card, Empty, td, th, trow } from "@/components/ui";
 import { formatCount } from "@/lib/format";
-import { STAT_FR, STATS, TROOP_FR, TROOP_TYPES, type SimCatalog, type SimInput, type SimResult, type SimSide, type TroopType } from "@/lib/battle-sim";
+import { useLocale, useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
+import { battleLabel, STAT_FR, STATS, TROOP_FR, TROOP_TYPES, type SimCatalog, type SimInput, type SimResult, type SimSide, type TroopType } from "@/lib/battle-sim";
 
 type Bonus = NonNullable<SimSide["bonus"]>;
 const emptyBonus = (): Bonus => ({
@@ -18,13 +20,13 @@ const defaultSide = (tg: number, counts: [number, number, number]): SimSide => (
 });
 
 const ERRORS: Record<string, string> = {
-  rate_limited: "Trop de simulations d'affilée : attends une minute.",
-  busy: "Le simulateur est très demandé : réessaie dans un instant.",
-  unavailable: "Simulateur indisponible pour le moment.",
-  invalid: "Saisie invalide.",
+  rate_limited: msg("Trop de simulations d'affilée : attends une minute."),
+  busy: msg("Le simulateur est très demandé : réessaie dans un instant."),
+  unavailable: msg("Simulateur indisponible pour le moment."),
+  invalid: msg("Saisie invalide."),
 };
 
-const pct = (v: number) => `${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`;
+const pct = (v: number, tag: string) => `${v.toLocaleString(tag, { maximumFractionDigits: 1 })} %`;
 
 /** Simulateur de combat : deux armées (troupes, héros, bonus) et 100 combats simulés. */
 export function BattleSimulator() {
@@ -36,6 +38,7 @@ export function BattleSimulator() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SimResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
 
   useEffect(() => {
     fetch("/api/ui/battle-sim/catalog")
@@ -52,20 +55,20 @@ export function BattleSimulator() {
       const res = await fetch("/api/ui/battle-sim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
       const b = (await res.json()) as { ok?: boolean; result?: SimResult; error?: string; message?: string };
       if (b.ok && b.result) setResult(b.result);
-      else setError(b.message ?? ERRORS[b.error ?? (res.status === 429 ? "rate_limited" : "unavailable")] ?? ERRORS.unavailable);
+      else setError(b.message ? t(b.message) : t(ERRORS[b.error ?? (res.status === 429 ? "rate_limited" : "unavailable")] ?? ERRORS.unavailable));
     } catch {
-      setError(ERRORS.unavailable);
+      setError(t(ERRORS.unavailable));
     } finally {
       setBusy(false);
     }
   };
 
-  if (catalogFailed) return <Empty>Simulateur indisponible pour le moment.</Empty>;
+  if (catalogFailed) return <Empty>{t("Simulateur indisponible pour le moment.")}</Empty>;
   if (!catalog) {
     return (
       <p role="status" className="flex items-center gap-2 text-sm text-dim">
         <span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
-        Chargement des héros et des types de combat…
+        {t("Chargement des héros et des types de combat…")}
       </p>
     );
   }
@@ -75,10 +78,10 @@ export function BattleSimulator() {
       <Card>
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex min-w-[16rem] flex-1 flex-col gap-1 text-xs text-dim">
-            Type de combat
+            {t("Type de combat")}
             <select value={battle} onChange={(e) => setBattle(e.target.value)} className="rounded-lg border border-line bg-elev px-3 py-2 text-sm text-ink">
               {catalog.battles.map((b) => (
-                <option key={b.key} value={b.key}>{b.label}{b.rally ? " (ralliement)" : ""}</option>
+                <option key={b.key} value={b.key}>{battleLabel(b.key, b.label, t)}{b.rally ? ` (${t("ralliement")})` : ""}</option>
               ))}
             </select>
           </label>
@@ -91,17 +94,17 @@ export function BattleSimulator() {
             }}
             className="rounded-lg border border-line px-3.5 py-2 text-sm text-ink hover:border-gold"
           >
-            ⇄ Échanger les camps
+            {t("⇄ Échanger les camps")}
           </button>
           <button type="button" onClick={run} disabled={busy} className="btn-gold rounded-lg px-5 py-2 text-sm disabled:opacity-60">
-            {busy ? "Simulation…" : "⚔️ Simuler 100 combats"}
+            {busy ? t("Simulation…") : t("⚔️ Simuler 100 combats")}
           </button>
         </div>
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <SideForm title="Attaquant" tone="text-gold" side={attacker} onChange={setAttacker} catalog={catalog} />
-        <SideForm title="Défenseur" tone="text-series-b" side={defender} onChange={setDefender} catalog={catalog} />
+        <SideForm title={t("Attaquant")} tone="text-gold" side={attacker} onChange={setAttacker} catalog={catalog} />
+        <SideForm title={t("Défenseur")} tone="text-series-b" side={defender} onChange={setDefender} catalog={catalog} />
       </div>
 
       {error && <p role="alert" className="rounded-xl border border-gold/40 bg-gold/10 px-4 py-2 text-sm text-gold">{error}</p>}
@@ -116,9 +119,11 @@ function num(v: string, max: number) {
 }
 
 function SideForm({ title, tone, side, onChange, catalog }: { title: string; tone: string; side: SimSide; onChange: (s: SimSide) => void; catalog: SimCatalog }) {
-  const total = side.troops.reduce((s, t) => s + t.count, 0);
+  const t = useT();
+  const { tag } = useLocale();
+  const total = side.troops.reduce((s, x) => s + x.count, 0);
   const setTroop = (type: TroopType, patch: Partial<SimSide["troops"][number]>) =>
-    onChange({ ...side, troops: side.troops.map((t) => (t.type === type ? { ...t, ...patch } : t)) });
+    onChange({ ...side, troops: side.troops.map((x) => (x.type === type ? { ...x, ...patch } : x)) });
   const setHero = (i: number, name: string) => {
     const heroes = [...side.heroes];
     heroes[i] = name;
@@ -129,24 +134,24 @@ function SideForm({ title, tone, side, onChange, catalog }: { title: string; ton
   const input = "rounded-lg border border-line bg-elev px-2 py-1.5 text-sm text-ink";
 
   return (
-    <Card title={<span className={tone}>{title}</span>} action={<span className="num text-xs text-dim">{formatCount(total)} troupes</span>}>
+    <Card title={<span className={tone}>{title}</span>} action={<span className="num text-xs text-dim">{t("{n} troupes", { n: formatCount(total, tag) })}</span>}>
       <div className="space-y-5">
         <div className="space-y-2">
-          {side.troops.map((t) => (
-            <div key={t.type} className="grid grid-cols-[6.5rem_4.5rem_4.5rem_1fr] items-center gap-2">
-              <span className="text-sm font-semibold text-ink">{TROOP_FR[t.type]}</span>
-              <select aria-label={`Palier ${TROOP_FR[t.type]}`} value={t.tier} onChange={(e) => setTroop(t.type, { tier: Number(e.target.value) })} className={input}>
+          {side.troops.map((tr) => (
+            <div key={tr.type} className="grid grid-cols-[6.5rem_4.5rem_4.5rem_1fr] items-center gap-2">
+              <span className="text-sm font-semibold text-ink">{t(TROOP_FR[tr.type])}</span>
+              <select aria-label={t("Palier {troop}", { troop: t(TROOP_FR[tr.type]) })} value={tr.tier} onChange={(e) => setTroop(tr.type, { tier: Number(e.target.value) })} className={input}>
                 {tiers.map((x) => <option key={x} value={x}>T{x}</option>)}
               </select>
-              <select aria-label={`Or véritable ${TROOP_FR[t.type]}`} value={t.tg} onChange={(e) => setTroop(t.type, { tg: Number(e.target.value) })} className={input}>
+              <select aria-label={t("Or véritable {troop}", { troop: t(TROOP_FR[tr.type]) })} value={tr.tg} onChange={(e) => setTroop(tr.type, { tg: Number(e.target.value) })} className={input}>
                 {tgs.map((x) => <option key={x} value={x}>TG{x}</option>)}
               </select>
               <input
-                aria-label={`Nombre ${TROOP_FR[t.type]}`}
+                aria-label={t("Nombre {troop}", { troop: t(TROOP_FR[tr.type]) })}
                 inputMode="numeric"
-                value={t.count ? t.count.toLocaleString("fr-FR") : ""}
+                value={tr.count ? tr.count.toLocaleString(tag) : ""}
                 placeholder="0"
-                onChange={(e) => setTroop(t.type, { count: num(e.target.value, 50_000_000) })}
+                onChange={(e) => setTroop(tr.type, { count: num(e.target.value, 50_000_000) })}
                 className={`${input} num text-right`}
               />
             </div>
@@ -154,13 +159,13 @@ function SideForm({ title, tone, side, onChange, catalog }: { title: string; ton
         </div>
 
         <div>
-          <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">Héros (jusqu&apos;à 3)</div>
+          <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">{t("Héros (jusqu'à 3)")}</div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <select key={i} aria-label={`Héros ${i + 1}`} value={side.heroes[i] ?? ""} onChange={(e) => setHero(i, e.target.value)} className={input}>
-                <option value="">— aucun —</option>
+              <select key={i} aria-label={t("Héros {n}", { n: i + 1 })} value={side.heroes[i] ?? ""} onChange={(e) => setHero(i, e.target.value)} className={input}>
+                <option value="">{t("— aucun —")}</option>
                 {TROOP_TYPES.map((type) => (
-                  <optgroup key={type} label={TROOP_FR[type]}>
+                  <optgroup key={type} label={t(TROOP_FR[type])}>
                     {catalog.heroes
                       .filter((h) => h.troop === type)
                       .map((h) => (
@@ -178,7 +183,7 @@ function SideForm({ title, tone, side, onChange, catalog }: { title: string; ton
         <div>
           <label className="flex items-center gap-2 text-sm text-ink">
             <input type="checkbox" checked={side.bonus != null} onChange={(e) => onChange({ ...side, bonus: e.target.checked ? emptyBonus() : null })} />
-            Bonus du compte (%, écran « Bonus » du jeu)
+            {t("Bonus du compte (%, écran « Bonus » du jeu)")}
           </label>
           {side.bonus && (
             <div className="mt-3 overflow-x-auto">
@@ -186,17 +191,17 @@ function SideForm({ title, tone, side, onChange, catalog }: { title: string; ton
                 <thead>
                   <tr>
                     <th className={th} />
-                    {STATS.map((s) => <th key={s} className={`${th} text-right`}>{STAT_FR[s]}</th>)}
+                    {STATS.map((s) => <th key={s} className={`${th} text-right`}>{t(STAT_FR[s])}</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {TROOP_TYPES.map((type) => (
                     <tr key={type}>
-                      <td className="py-1 pr-2 text-xs font-semibold text-dim">{TROOP_FR[type]}</td>
+                      <td className="py-1 pr-2 text-xs font-semibold text-dim">{t(TROOP_FR[type])}</td>
                       {STATS.map((s) => (
                         <td key={s} className="py-1 pl-1">
                           <input
-                            aria-label={`${STAT_FR[s]} ${TROOP_FR[type]} (%)`}
+                            aria-label={`${t(STAT_FR[s])} ${t(TROOP_FR[type])} (%)`}
                             inputMode="decimal"
                             value={side.bonus![type][s] || ""}
                             placeholder="0"
@@ -220,43 +225,45 @@ function SideForm({ title, tone, side, onChange, catalog }: { title: string; ton
 }
 
 function ResultView({ r }: { r: SimResult }) {
+  const t = useT();
+  const { tag } = useLocale();
   const verdict =
-    r.winner === "attacker" ? "L'attaquant l'emporte" : r.winner === "defender" ? "Le défenseur tient" : r.winner === "draw" ? "Match nul" : "Issue incertaine";
+    r.winner === "attacker" ? t("L'attaquant l'emporte") : r.winner === "defender" ? t("Le défenseur tient") : r.winner === "draw" ? t("Match nul") : t("Issue incertaine");
   return (
-    <Card title="Résultat" action={<span className="text-xs text-dim">{r.runs} combats simulés</span>}>
+    <Card title={t("Résultat")} action={<span className="text-xs text-dim">{t("{n} combats simulés", { n: r.runs })}</span>}>
       <div className="space-y-5">
         <div>
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-lg font-bold text-ink">{verdict}</span>
             <span className="text-xs text-dim">
-              {r.rounds.median != null && <>≈ {r.rounds.median} rounds{r.rounds.min != null && r.rounds.max != null && r.rounds.min !== r.rounds.max && <> ({r.rounds.min} à {r.rounds.max})</>}</>}
+              {r.rounds.median != null && <>≈ {t("{n} rounds", { n: r.rounds.median })}{r.rounds.min != null && r.rounds.max != null && r.rounds.min !== r.rounds.max && <> ({t("{a} à {b}", { a: r.rounds.min, b: r.rounds.max })})</>}</>}
             </span>
           </div>
-          <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-line/60" role="img" aria-label={`Attaquant ${pct(r.chance.attacker)}, défenseur ${pct(r.chance.defender)}`}>
+          <div className="mt-2 flex h-3 overflow-hidden rounded-full bg-line/60" role="img" aria-label={`${t("Attaquant")} ${pct(r.chance.attacker, tag)}, ${t("Défenseur")} ${pct(r.chance.defender, tag)}`}>
             {r.chance.attacker > 0 && <span className="h-full bg-gold" style={{ width: `${r.chance.attacker}%` }} />}
             {r.chance.draw > 0 && <span className="h-full bg-dim/60" style={{ width: `${r.chance.draw}%` }} />}
             {r.chance.defender > 0 && <span className="h-full flex-1 bg-series-b" />}
           </div>
           <div className="mt-1.5 flex justify-between text-sm">
-            <span className="text-gold">Attaquant {pct(r.chance.attacker)}</span>
-            {r.chance.draw > 0 && <span className="text-dim">Nul {pct(r.chance.draw)}</span>}
-            <span className="text-series-b">Défenseur {pct(r.chance.defender)}</span>
+            <span className="text-gold">{t("Attaquant")} {pct(r.chance.attacker, tag)}</span>
+            {r.chance.draw > 0 && <span className="text-dim">{t("Nul")} {pct(r.chance.draw, tag)}</span>}
+            <span className="text-series-b">{t("Défenseur")} {pct(r.chance.defender, tag)}</span>
           </div>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-2">
-          <SideResultView title="Attaquant" tone="text-gold" s={r.attacker} />
-          <SideResultView title="Défenseur" tone="text-series-b" s={r.defender} />
+          <SideResultView title={t("Attaquant")} tone="text-gold" s={r.attacker} />
+          <SideResultView title={t("Défenseur")} tone="text-series-b" s={r.defender} />
         </div>
 
         {r.notes.length > 0 && (
           <details className="text-xs text-dim">
-            <summary className="cursor-pointer text-ink/80">Remarques du modèle ({r.notes.length})</summary>
+            <summary className="cursor-pointer text-ink/80">{t("Remarques du modèle ({n})", { n: r.notes.length })}</summary>
             <ul className="mt-2 list-disc space-y-1 pl-5">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>
           </details>
         )}
         <p className="text-[11px] text-dim">
-          Combat le plus probable, sur 100 combats simulés. Sans bonus du compte ni étoiles des héros, le résultat reste indicatif.
+          {t("Combat le plus probable, sur 100 combats simulés. Sans bonus du compte ni étoiles des héros, le résultat reste indicatif.")}
         </p>
       </div>
     </Card>
@@ -264,37 +271,39 @@ function ResultView({ r }: { r: SimResult }) {
 }
 
 function SideResultView({ title, tone, s }: { title: string; tone: string; s: SimResult["attacker"] }) {
+  const t = useT();
+  const { tag } = useLocale();
   const lostPct = s.troops ? (s.lost / s.troops) * 100 : 0;
   return (
     <div>
       <h3 className={`mb-2 text-sm font-semibold ${tone}`}>
-        {title} · perd {formatCount(s.lost)} sur {formatCount(s.troops)} ({pct(lostPct)})
+        {title} · {t("perd {lost} sur {total} ({p})", { lost: formatCount(s.lost, tag), total: formatCount(s.troops, tag), p: pct(lostPct, tag) })}
       </h3>
       <table className="w-full text-sm">
         <thead>
           <tr>
-            <th className={th}>Troupe</th>
-            <th className={`${th} text-right`}>Pertes</th>
-            <th className={`${th} text-right`}>Restantes</th>
-            <th className={`${th} text-right`}>Éliminées</th>
+            <th className={th}>{t("Troupe")}</th>
+            <th className={`${th} text-right`}>{t("Pertes")}</th>
+            <th className={`${th} text-right`}>{t("Restantes")}</th>
+            <th className={`${th} text-right`}>{t("Éliminées")}</th>
           </tr>
         </thead>
         <tbody>
-          {s.byType.map((t) => (
-            <tr key={t.type} className={trow}>
-              <td className={td}>{TROOP_FR[t.type]}</td>
-              <td className={`${td} num text-right`}>{formatCount(t.lost)}</td>
-              <td className={`${td} num text-right`}>{formatCount(t.survivors)}</td>
-              <td className={`${td} num text-right`}>{formatCount(t.kills)}</td>
+          {s.byType.map((x) => (
+            <tr key={x.type} className={trow}>
+              <td className={td}>{t(TROOP_FR[x.type])}</td>
+              <td className={`${td} num text-right`}>{formatCount(x.lost, tag)}</td>
+              <td className={`${td} num text-right`}>{formatCount(x.survivors, tag)}</td>
+              <td className={`${td} num text-right`}>{formatCount(x.kills, tag)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="mt-2 text-xs text-dim">
-        {s.severe != null && <>Blessés graves {formatCount(s.severe)} · </>}
-        {s.minor != null && <>légers {formatCount(s.minor)}</>}
+        {s.severe != null && <>{t("Blessés graves {n}", { n: formatCount(s.severe, tag) })} · </>}
+        {s.minor != null && <>{t("légers {n}", { n: formatCount(s.minor, tag) })}</>}
         {s.lostRange && s.lostRange.p10 !== s.lostRange.p90 && (
-          <> · pertes entre {formatCount(s.lostRange.p10)} et {formatCount(s.lostRange.p90)} dans 8 combats sur 10</>
+          <> · {t("pertes entre {a} et {b} dans 8 combats sur 10", { a: formatCount(s.lostRange.p10, tag), b: formatCount(s.lostRange.p90, tag) })}</>
         )}
       </p>
     </div>

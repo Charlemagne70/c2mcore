@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { makeT, msg, type T } from "@/i18n/translate";
 
 /**
  * Simulateur de combat : saisie validée, requête envoyée à la source et
@@ -7,38 +8,39 @@ import { z } from "zod";
 
 export const TROOP_TYPES = ["infantry", "cavalry", "archer"] as const;
 export type TroopType = (typeof TROOP_TYPES)[number];
-export const TROOP_FR: Record<TroopType, string> = { infantry: "Infanterie", cavalry: "Cavalerie", archer: "Archers" };
+export const TROOP_FR: Record<TroopType, string> = { infantry: msg("Infanterie"), cavalry: msg("Cavalerie"), archer: msg("Archers") };
 export const STATS = ["attack", "defense", "lethality", "health"] as const;
-export const STAT_FR: Record<(typeof STATS)[number], string> = { attack: "Attaque", defense: "Défense", lethality: "Létalité", health: "PV" };
+export const STAT_FR: Record<(typeof STATS)[number], string> = { attack: msg("Attaque"), defense: msg("Défense"), lethality: msg("Létalité"), health: msg("PV") };
 
 /** Combats par simulation : au-delà de 100, la source compte une simulation « lourde » (limite plus basse). */
 export const SIM_RUNS = 100;
 
 const BATTLE_FR: Record<string, string> = {
-  city: "Attaque de ville",
-  camp: "Attaque de camp",
-  gatherer: "Attaque de récolteur",
-  alliance_building: "Bâtiment d'alliance",
-  minor_fort: "Petit fort",
-  major_fort: "Grand fort",
-  fort_1: "Fort niveau 1",
-  fort_2: "Fort niveau 2",
-  fort_3: "Fort niveau 3",
-  fort_4: "Fort niveau 4",
-  tower: "Tour",
-  capital: "Capitale",
-  event_city: "Ville d'événement",
-  event_building: "Bâtiment d'événement",
-  event_tower: "Tour d'événement",
-  event_capital: "Capitale d'événement",
-  supremacy_city: "Ville de suprématie",
+  city: msg("Attaque de ville"),
+  camp: msg("Attaque de camp"),
+  gatherer: msg("Attaque de récolteur"),
+  alliance_building: msg("Bâtiment d'alliance"),
+  minor_fort: msg("Petit fort"),
+  major_fort: msg("Grand fort"),
+  fort_1: msg("Fort niveau 1"),
+  fort_2: msg("Fort niveau 2"),
+  fort_3: msg("Fort niveau 3"),
+  fort_4: msg("Fort niveau 4"),
+  tower: msg("Tour"),
+  capital: msg("Capitale"),
+  event_city: msg("Ville d'événement"),
+  event_building: msg("Bâtiment d'événement"),
+  event_tower: msg("Tour d'événement"),
+  event_capital: msg("Capitale d'événement"),
+  supremacy_city: msg("Ville de suprématie"),
 };
 
 /** Nom français d'un type de combat (« _war » = saison de guerre). */
-export function battleLabel(key: string, fallback?: string): string {
+export function battleLabel(key: string, fallback?: string, t: T = makeT({})): string {
   const war = key.endsWith("_war");
   const base = BATTLE_FR[war ? key.slice(0, -4) : key];
-  return base ? `${base}${war ? " · saison de guerre" : ""}` : (fallback ?? key);
+  if (!base) return fallback ?? key;
+  return war ? t("{base} · saison de guerre", { base: t(base) }) : t(base);
 }
 
 /* ── Catalogue ───────────────────────────────────────────────────────── */

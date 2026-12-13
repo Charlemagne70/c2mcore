@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KingdomMapData, MapAlliance } from "@/lib/map/kingdom-map";
 import { formatPower } from "@/lib/format";
+import { useLocale, useT } from "@/i18n/client";
+import { msg, type T } from "@/i18n/translate";
 
 // Ordre fixe validé daltonisme sur fond sombre ; au-delà de 8 alliances : gris.
 const PALETTE = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
@@ -16,24 +18,24 @@ const REFRESH_MS = 5 * 60_000;
 
 type Layer = "territory" | "mines" | "cities" | "structures" | "outposts";
 const LAYERS: { key: Layer; label: string }[] = [
-  { key: "territory", label: "Territoire" },
-  { key: "mines", label: "Mines" },
-  { key: "cities", label: "Villes" },
-  { key: "structures", label: "Bâtiments" },
-  { key: "outposts", label: "Avant-postes" },
+  { key: "territory", label: msg("Territoire") },
+  { key: "mines", label: msg("Mines") },
+  { key: "cities", label: msg("Villes") },
+  { key: "structures", label: msg("Bâtiments") },
+  { key: "outposts", label: msg("Avant-postes") },
 ];
 
-const STRUCT_LABEL: Record<string, string> = { fort: "Fort", capital: "Capitale", tower: "Tour", world_boss: "Boss mondial", nest: "Nid" };
+const STRUCT_LABEL: Record<string, string> = { fort: msg("Fort"), capital: msg("Capitale"), tower: msg("Tour"), world_boss: msg("Boss mondial"), nest: msg("Nid") };
 
 interface Hit { kind: string; title: string; lines: string[]; sx: number; sy: number }
 
-function ago(iso: string | null) {
+function ago(iso: string | null, t: T) {
   if (!iso) return "—";
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
-  if (m < 1) return "à l'instant";
-  if (m < 60) return `il y a ${m} min`;
+  if (m < 1) return t("à l'instant");
+  if (m < 60) return t("il y a {n} min", { n: m });
   const h = Math.round(m / 60);
-  return h < 48 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} j`;
+  return h < 48 ? t("il y a {n} h", { n: h }) : t("il y a {n} j", { n: Math.round(h / 24) });
 }
 
 /**
@@ -50,6 +52,8 @@ const centeredOn = (t: MapTarget, zoom: number, size: number, bound: number) =>
 export function KingdomMap({ kid, target }: { kid: number; target?: MapTarget | null }) {
   const [data, setData] = useState<KingdomMapData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const t = useT();
+  const { tag } = useLocale();
   const [layers, setLayers] = useState<Record<Layer, boolean>>({ territory: true, mines: true, cities: true, structures: true, outposts: true });
   const [focus, setFocus] = useState<number | null>(null);
   const [hit, setHit] = useState<Hit | null>(null);
@@ -74,9 +78,9 @@ export function KingdomMap({ kid, target }: { kid: number; target?: MapTarget | 
         if (j.ok && j.map) {
           setData(j.map);
           setError(null);
-        } else setError(j.error === "rate_limited" ? "Trop de requêtes, réessaie dans un instant." : "Carte indisponible pour ce royaume pour le moment.");
+        } else setError(j.error === "rate_limited" ? msg("Trop de requêtes, réessaie dans un instant.") : msg("Carte indisponible pour ce royaume pour le moment."));
       } catch {
-        if (alive) setError("Connexion impossible.");
+        if (alive) setError(msg("Connexion impossible."));
       }
     };
     load();
@@ -300,20 +304,20 @@ export function KingdomMap({ kid, target }: { kid: number; target?: MapTarget | 
     if (layers.outposts)
       for (const o of data.outposts)
         if (o.x != null && o.y != null)
-          consider(o.x, o.y, (px, py) => ({ kind: "Avant-poste", title: `Avant-poste ${o.id}${o.level ? ` · niv. ${o.level}` : ""}`, lines: [o.tag ? `Tenu par [${o.tag}]` : "Libre", o.state ?? ""].filter(Boolean), sx: px, sy: py }));
+          consider(o.x, o.y, (px, py) => ({ kind: t("Avant-poste"), title: `${t("Avant-poste {id}", { id: o.id })}${o.level ? ` · ${t("niv. {n}", { n: o.level })}` : ""}`, lines: [o.tag ? t("Tenu par [{tag}]", { tag: o.tag }) : t("Libre"), o.state ?? ""].filter(Boolean), sx: px, sy: py }));
     if (layers.structures)
       for (const s of data.structures)
-        consider(s.x, s.y, (px, py) => ({ kind: "Bâtiment", title: STRUCT_LABEL[s.type] ?? s.type, lines: [s.tag ? `Tenu par [${s.tag}]` : "Non occupé", `X ${s.x} · Y ${s.y}`], sx: px, sy: py }));
+        consider(s.x, s.y, (px, py) => ({ kind: t("Bâtiment"), title: STRUCT_LABEL[s.type] ? t(STRUCT_LABEL[s.type]) : s.type, lines: [s.tag ? t("Tenu par [{tag}]", { tag: s.tag }) : t("Non occupé"), `X ${s.x} · Y ${s.y}`], sx: px, sy: py }));
     for (const [code, x, y, a] of data.tiles)
       if (code === 2 && vis(a)) {
         const al = data.alliances[a];
-        consider(x, y, (px, py) => ({ kind: "QG", title: al ? `QG [${al.tag}]${al.name ? ` ${al.name}` : ""}` : "QG d'alliance", lines: [al?.power ? `Puissance ${formatPower(al.power)}` : "", `X ${x} · Y ${y}`].filter(Boolean), sx: px, sy: py }));
+        consider(x, y, (px, py) => ({ kind: t("QG"), title: al ? `${t("QG")} [${al.tag}]${al.name ? ` ${al.name}` : ""}` : t("QG d'alliance"), lines: [al?.power ? t("Puissance {v}", { v: formatPower(al.power) }) : "", `X ${x} · Y ${y}`].filter(Boolean), sx: px, sy: py }));
       }
     if (layers.cities)
       for (const c of data.cities)
         if (vis(c.a)) {
           const al = data.alliances[c.a];
-          consider(c.x, c.y, (px, py) => ({ kind: "Ville", title: c.name, lines: [al ? `[${al.tag}]` : "", c.lvl ? `Château ${c.lvl}` : "", `X ${c.x} · Y ${c.y}`, c.seenAt ? `vue ${ago(c.seenAt)}` : ""].filter(Boolean), sx: px, sy: py }));
+          consider(c.x, c.y, (px, py) => ({ kind: t("Ville"), title: c.name, lines: [al ? `[${al.tag}]` : "", c.lvl ? t("Château {n}", { n: c.lvl }) : "", `X ${c.x} · Y ${c.y}`, c.seenAt ? t("vue {ago}", { ago: ago(c.seenAt, t) }) : ""].filter(Boolean), sx: px, sy: py }));
         }
     return best;
   };
@@ -384,18 +388,18 @@ export function KingdomMap({ kid, target }: { kid: number; target?: MapTarget | 
               aria-pressed={layers[l.key]}
               className={`rounded-full border px-3 py-1.5 font-medium transition ${layers[l.key] ? "border-gold/50 bg-gold/15 text-gold" : "border-line text-dim hover:text-ink"}`}
             >
-              {l.label}
+              {t(l.label)}
             </button>
           ))}
           <span className="ml-auto flex gap-1">
-            <button type="button" onClick={() => zoomAt(1.5, size / 2, size / 2)} className="h-8 w-8 rounded-lg border border-line text-ink hover:border-gold" aria-label="Zoomer">+</button>
-            <button type="button" onClick={() => zoomAt(1 / 1.5, size / 2, size / 2)} className="h-8 w-8 rounded-lg border border-line text-ink hover:border-gold" aria-label="Dézoomer">−</button>
+            <button type="button" onClick={() => zoomAt(1.5, size / 2, size / 2)} className="h-8 w-8 rounded-lg border border-line text-ink hover:border-gold" aria-label={t("Zoomer")}>+</button>
+            <button type="button" onClick={() => zoomAt(1 / 1.5, size / 2, size / 2)} className="h-8 w-8 rounded-lg border border-line text-ink hover:border-gold" aria-label={t("Dézoomer")}>−</button>
             {target && (
               <button type="button" onClick={() => setView(centeredOn(target, Math.max(view.zoom, TARGET_ZOOM), size, bound))} className="h-8 rounded-lg border border-gold/60 bg-gold/15 px-2 font-semibold text-gold hover:bg-gold/25">
-                Centrer sur {target.label}
+                {t("Centrer sur {name}", { name: target.label })}
               </button>
             )}
-            <button type="button" onClick={() => setView({ zoom: 1, x: 0, y: 0 })} className="h-8 rounded-lg border border-line px-2 text-dim hover:border-gold hover:text-ink">Vue entière</button>
+            <button type="button" onClick={() => setView({ zoom: 1, x: 0, y: 0 })} className="h-8 rounded-lg border border-line px-2 text-dim hover:border-gold hover:text-ink">{t("Vue entière")}</button>
           </span>
         </div>
 
@@ -405,7 +409,7 @@ export function KingdomMap({ kid, target }: { kid: number; target?: MapTarget | 
             style={{ width: size, height: size }}
             className="block cursor-grab touch-none active:cursor-grabbing"
             role="img"
-            aria-label={`Carte du royaume ${kid} : territoires des alliances, mines, villes et bâtiments`}
+            aria-label={t("Carte du royaume {id} : territoires des alliances, mines, villes et bâtiments", { id: kid })}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -414,10 +418,10 @@ export function KingdomMap({ kid, target }: { kid: number; target?: MapTarget | 
           />
           {!data && (
             <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-dim">
-              {error ?? (
+              {error ? t(error) : (
                 <span className="flex flex-col items-center gap-3">
                   <span className="h-8 w-8 animate-spin rounded-full border-2 border-gold/30 border-t-gold" aria-hidden />
-                  Lecture de la carte… (jusqu&apos;à 30 s la première fois)
+                  {t("Lecture de la carte… (jusqu'à 30 s la première fois)")}
                 </span>
               )}
             </div>
@@ -448,8 +452,8 @@ export function KingdomMap({ kid, target }: { kid: number; target?: MapTarget | 
         </div>
         {data && (
           <p className="mt-2 text-xs text-dim">
-            Relevé {ago(data.observedAt)}{data.stale ? " (ancien)" : ""} · rechargé {ago(data.fetchedAt)} · actualisation automatique
-            {data.partial ? " · certaines alliances n'ont pas pu être lues, elles apparaîtront au prochain rechargement" : ""}. Les villes ne sont connues que lorsqu&apos;elles ont été repérées.
+            {t("Relevé {ago}", { ago: ago(data.observedAt, t) })}{data.stale ? ` (${t("ancien")})` : ""} · {t("rechargé {ago}", { ago: ago(data.fetchedAt, t) })} · {t("actualisation automatique")}
+            {data.partial ? ` · ${t("certaines alliances n'ont pas pu être lues, elles apparaîtront au prochain rechargement")}` : ""}. {t("Les villes ne sont connues que lorsqu'elles ont été repérées.")}
           </p>
         )}
       </div>
@@ -457,10 +461,10 @@ export function KingdomMap({ kid, target }: { kid: number; target?: MapTarget | 
       <aside className="space-y-4">
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-dim">Alliances</h3>
-            {focus != null && <button type="button" onClick={() => setFocus(null)} className="text-xs text-gold hover:underline">Tout afficher</button>}
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-dim">{t("Alliances")}</h3>
+            {focus != null && <button type="button" onClick={() => setFocus(null)} className="text-xs text-gold hover:underline">{t("Tout afficher")}</button>}
           </div>
-          {!data ? <p className="text-sm text-dim">…</p> : data.alliances.length === 0 ? <p className="text-sm text-dim">Aucune alliance repérée.</p> : (
+          {!data ? <p className="text-sm text-dim">…</p> : data.alliances.length === 0 ? <p className="text-sm text-dim">{t("Aucune alliance repérée.")}</p> : (
             <ul className="max-h-[420px] space-y-1 overflow-y-auto pr-1 text-sm">
               {data.alliances.map((a, i) => (
                 <li key={a.id}>
@@ -483,26 +487,26 @@ export function KingdomMap({ kid, target }: { kid: number; target?: MapTarget | 
         {totals && (
           <dl className="grid grid-cols-2 gap-2 text-xs">
             {[
-              ["QG", totals.halls],
-              ["Drapeaux", totals.flags],
-              ["Mines", totals.mines],
-              ["Villes repérées", data!.cities.length],
+              [t("QG"), totals.halls],
+              [t("Drapeaux"), totals.flags],
+              [t("Mines"), totals.mines],
+              [t("Villes repérées"), data!.cities.length],
             ].map(([k, v]) => (
               <div key={k} className="tile px-3 py-2">
                 <dt className="text-dim">{k}</dt>
-                <dd className="num text-base font-semibold text-ink">{Number(v).toLocaleString("fr-FR")}</dd>
+                <dd className="num text-base font-semibold text-ink">{Number(v).toLocaleString(tag)}</dd>
               </div>
             ))}
           </dl>
         )}
         {data && data.outposts.length > 0 && (
           <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-dim">Avant-postes ({data.outposts.length})</h3>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-dim">{t("Avant-postes ({n})", { n: data.outposts.length })}</h3>
             <ul className="max-h-64 space-y-1 overflow-y-auto pr-1 text-xs">
               {data.outposts.map((o) => (
                 <li key={o.id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 hover:bg-elev-2">
-                  <span>#{o.id}{o.level ? ` · niv. ${o.level}` : ""}</span>
-                  <span className="text-dim">{o.tag ? `[${o.tag}]` : "libre"}</span>
+                  <span>#{o.id}{o.level ? ` · ${t("niv. {n}", { n: o.level })}` : ""}</span>
+                  <span className="text-dim">{o.tag ? `[${o.tag}]` : t("libre")}</span>
                   <span className="text-dim">{o.state ?? ""}</span>
                 </li>
               ))}
