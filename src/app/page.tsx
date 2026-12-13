@@ -50,7 +50,6 @@ export default async function Home() {
   const leader = players[0];
   const maxPower = Math.max(1, Number(leader?.power ?? 1));
   const { climber, hero, added } = highlights;
-  const rest = players.slice(3);
   const topKingdoms = kingdoms.slice(0, 8);
   const maxKingdom = Math.max(1, ...topKingdoms.map((k) => Number(k.totalPower)));
   const maxGain = Math.max(1, ...growth.map((g) => Number(g.gain)));
@@ -269,15 +268,15 @@ export default async function Home() {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title="Top gouverneurs" className="lg:col-span-3" action={<Link href="/rankings" className="text-xs text-gold">Classements →</Link>}>
-          {rest.length === 0 ? (
+          {players.length === 0 ? (
             <Empty>Aucun joueur indexé pour l&apos;instant.</Empty>
           ) : (
             <table className="w-full text-sm">
               <thead><tr><th className={th}>#</th><th className={th}>Joueur</th><th className={`${th} hidden sm:table-cell`}>Royaume</th><th className={`${th} text-right`}>Puissance</th></tr></thead>
               <tbody>
-                {rest.map((p, i) => (
+                {players.map((p, i) => (
                   <tr key={p.id} className={trow}>
-                    <td className={`${td} num w-8 text-dim`}>{i + 4}</td>
+                    <td className={`${td} num w-8 ${i < 3 ? "font-bold text-gold" : "text-dim"}`}>{i + 1}</td>
                     <td className={`${td} max-w-0 sm:max-w-none`}><PlayerCell p={p} /></td>
                     <td className={`${td} hidden sm:table-cell`}><KingdomBadge id={p.kingdomId} /></td>
                     <td className={`${td} w-32 text-right`}>
