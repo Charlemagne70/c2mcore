@@ -197,10 +197,10 @@ export default async function KingdomPage({ params }: { params: Promise<{ id: st
                 const incoming = tf.toKingdomId === id;
                 return (
                   <li key={tf.id} className="flex items-center justify-between gap-2">
-                    <span className={incoming ? "text-good" : "text-critical"}>{incoming ? `▲ ${t("entrée")}` : `▼ ${t("sortie")}`}</span>
-                    <Link href={`/players/${tf.player.id}`} className="truncate hover:text-gold">{tf.player.nickname}</Link>
+                    <span className={`shrink-0 ${incoming ? "text-good" : "text-critical"}`}>{incoming ? `▲ ${t("entrée")}` : `▼ ${t("sortie")}`}</span>
+                    <Link href={`/players/${tf.player.id}`} className="min-w-0 flex-1 truncate hover:text-gold">{tf.player.nickname}</Link>
                     <KingdomBadge id={incoming ? tf.fromKingdomId : tf.toKingdomId} />
-                    <span className="text-xs text-dim">{formatDate(tf.detectedAt, tag)}</span>
+                    <span className="shrink-0 text-xs text-dim">{formatDate(tf.detectedAt, tag)}</span>
                   </li>
                 );
               })}

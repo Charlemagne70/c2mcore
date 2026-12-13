@@ -34,7 +34,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {results.length === 0 ? (
           <Empty>{q ? t("Aucun joueur trouvé.") : t("Tape un pseudo, un Governor ID ou un numéro de royaume.")}</Empty>
         ) : (
-          <table className="w-full text-sm">
+          <div className="-mx-1 overflow-x-auto px-1"><table className="w-full text-sm">
             <thead><tr><th className={th}>{t("Joueur")}</th><th className={th}>ID</th><th className={th}>{t("Royaume")}</th><th className={`${th} text-right`}>{t("Puissance")}</th></tr></thead>
             <tbody>
               {results.map((p) => (
@@ -46,7 +46,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Card>
     </div>

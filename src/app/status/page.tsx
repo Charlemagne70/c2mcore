@@ -82,7 +82,7 @@ export default async function StatusPage() {
 
       <Card title={t("Dernières synchros")}>
         {runs.length === 0 ? <Empty>{t("Aucune synchro pour l'instant.")}</Empty> : (
-          <table className="w-full text-sm">
+          <div className="-mx-1 overflow-x-auto px-1"><table className="w-full text-sm">
             <thead><tr><th className={th}>{t("Tâche")}</th><th className={`${th} hidden sm:table-cell`}>{t("Source")}</th><th className={th}>{t("Début")}</th><th className={th}>{t("Statut")}</th><th className={`${th} text-right`}>{t("Requêtes")}</th><th className={`${th} text-right`}>{t("Éléments")}</th></tr></thead>
             <tbody>
               {runs.map((r) => (
@@ -98,7 +98,7 @@ export default async function StatusPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </Card>
     </div>

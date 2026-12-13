@@ -9,7 +9,7 @@ export function Card({ title, action, children, className = "" }: {
   className?: string;
 }) {
   return (
-    <section className={`panel p-5 md:p-6 ${className}`}>
+    <section className={`panel min-w-0 p-5 md:p-6 ${className}`}>
       {(title || action) && (
         <header className="mb-5 flex items-center justify-between gap-3">
           {title && (

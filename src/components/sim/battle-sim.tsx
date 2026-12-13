@@ -131,15 +131,15 @@ function SideForm({ title, tone, side, onChange, catalog }: { title: string; ton
   };
   const tiers = Array.from({ length: catalog.tiers.max - catalog.tiers.min + 1 }, (_, i) => catalog.tiers.min + i);
   const tgs = Array.from({ length: catalog.tg.max - catalog.tg.min + 1 }, (_, i) => catalog.tg.min + i);
-  const input = "rounded-lg border border-line bg-elev px-2 py-1.5 text-sm text-ink";
+  const input = "min-w-0 rounded-lg border border-line bg-elev px-2 py-1.5 text-sm text-ink";
 
   return (
     <Card title={<span className={tone}>{title}</span>} action={<span className="num text-xs text-dim">{t("{n} troupes", { n: formatCount(total, tag) })}</span>}>
       <div className="space-y-5">
         <div className="space-y-2">
           {side.troops.map((tr) => (
-            <div key={tr.type} className="grid grid-cols-[6.5rem_4.5rem_4.5rem_1fr] items-center gap-2">
-              <span className="text-sm font-semibold text-ink">{t(TROOP_FR[tr.type])}</span>
+            <div key={tr.type} className="grid grid-cols-[5.25rem_4rem_4.5rem_minmax(0,1fr)] items-center gap-1.5 sm:grid-cols-[6.5rem_4.5rem_4.5rem_1fr] sm:gap-2">
+              <span className="hyphens-auto break-words text-xs font-semibold text-ink sm:text-sm">{t(TROOP_FR[tr.type])}</span>
               <select aria-label={t("Palier {troop}", { troop: t(TROOP_FR[tr.type]) })} value={tr.tier} onChange={(e) => setTroop(tr.type, { tier: Number(e.target.value) })} className={input}>
                 {tiers.map((x) => <option key={x} value={x}>T{x}</option>)}
               </select>
@@ -162,7 +162,7 @@ function SideForm({ title, tone, side, onChange, catalog }: { title: string; ton
           <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">{t("Héros (jusqu'à 3)")}</div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <select key={i} aria-label={t("Héros {n}", { n: i + 1 })} value={side.heroes[i] ?? ""} onChange={(e) => setHero(i, e.target.value)} className={input}>
+              <select key={i} aria-label={t("Héros {n}", { n: i + 1 })} value={side.heroes[i] ?? ""} onChange={(e) => setHero(i, e.target.value)} className={`${input} w-full`}>
                 <option value="">{t("— aucun —")}</option>
                 {TROOP_TYPES.map((type) => (
                   <optgroup key={type} label={t(TROOP_FR[type])}>
