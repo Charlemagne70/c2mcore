@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore, type ReactNode } from "react";
+import { useT } from "@/i18n/client";
 
 const subscribe = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
@@ -15,6 +16,7 @@ export function HashTabs({ tabs, panels }: {
   tabs: { key: string; label: string; badge?: ReactNode }[];
   panels: ReactNode[];
 }) {
+  const tr = useT();
   const hash = useSyncExternalStore(subscribe, () => window.location.hash.slice(1), () => "");
   const active = tabs.some((t) => t.key === hash) ? hash : tabs[0].key;
 
@@ -22,7 +24,7 @@ export function HashTabs({ tabs, panels }: {
     <div>
       <nav
         role="tablist"
-        aria-label="Sections de la fiche"
+        aria-label={tr("Sections de la fiche")}
         className="sticky top-2 z-20 -mx-1 mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-line bg-elev/85 p-1 text-sm shadow-lg shadow-black/30 backdrop-blur"
       >
         {tabs.map((t) => {

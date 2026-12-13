@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/translate";
 /**
  * Niveaux des troupes (palier T et or véritable TG, relevés dans les rapports
  * de combat) et apparences équipées (ville, marche, cadre…) d'un joueur.
@@ -19,20 +20,20 @@ export interface Skin {
   expiresAt: string | null;
 }
 
-export const TROOP_NAMES: Record<number, string> = { 1: "Infanterie", 2: "Cavalerie", 3: "Archers" };
+export const TROOP_NAMES: Record<number, string> = { 1: msg("Infanterie"), 2: msg("Cavalerie"), 3: msg("Archers") };
 
 /** Types d'apparence du jeu (numéro skintype) -> libellé. */
 export const SKIN_TYPES: Record<number, string> = {
-  1: "Ville",
-  2: "Marche",
-  3: "Plaque de nom",
-  4: "Cadre d'avatar",
-  5: "Titre",
-  6: "Téléportation",
-  7: "Bulle de discussion",
-  8: "Fond de profil",
-  9: "Carte de profil",
-  11: "Ralliement",
+  1: msg("Ville"),
+  2: msg("Marche"),
+  3: msg("Plaque de nom"),
+  4: msg("Cadre d'avatar"),
+  5: msg("Titre"),
+  6: msg("Téléportation"),
+  7: msg("Bulle de discussion"),
+  8: msg("Fond de profil"),
+  9: msg("Carte de profil"),
+  11: msg("Ralliement"),
 };
 
 export const skinLabel = (type: number) => SKIN_TYPES[type] ?? `Apparence ${type}`;

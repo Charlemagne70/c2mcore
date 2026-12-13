@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useLocale, useT } from "@/i18n/client";
+import { msg, type T } from "@/i18n/translate";
 
 const LIVE_STALE_MS = 60 * 60_000; // même délai que le serveur (refresh.ts)
 /** Bouton « Mettre à jour » -> barre : même fiche, relecture forcée. */
@@ -29,27 +31,26 @@ interface Gear {
   gov?: { status: Status; pieces: number; charms: number; reportAt?: string | null };
 }
 
-const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
-
 /** Ce que la barre dit de l'équipement du chef (gouverneur), vérifié après la mise à jour. */
-function gearNote(g: Gear | null): string | null {
+function gearNote(g: Gear | null, t: T, tag: string): string | null {
   const gov = g?.gov;
   if (!gov) return null;
+  const count = `${gov.pieces > 1 ? t("{n} pièces", { n: gov.pieces }) : t("{n} pièce", { n: gov.pieces })}, ${gov.charms > 1 ? t("{n} talismans", { n: gov.charms }) : t("{n} talisman", { n: gov.charms })}`;
   if (gov.status === "ok" && gov.reportAt) {
-    const d = new Date(gov.reportAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
-    return `équipement du chef d'après un rapport de combat du ${d} : ${plural(gov.pieces, "pièce")}, ${plural(gov.charms, "talisman")}`;
+    const d = new Date(gov.reportAt).toLocaleDateString(tag, { day: "numeric", month: "short", timeZone: "UTC" });
+    return t("équipement du chef d'après un rapport de combat du {date} : {count}", { date: d, count });
   }
-  if (gov.status === "ok") return `équipement du chef à jour : ${plural(gov.pieces, "pièce")}, ${plural(gov.charms, "talisman")}`;
-  if (gov.status === "hidden") return "équipement du chef masqué par le joueur";
-  return "équipement du chef indisponible pour le moment";
+  if (gov.status === "ok") return t("équipement du chef à jour : {count}", { count });
+  if (gov.status === "hidden") return t("équipement du chef masqué par le joueur");
+  return t("équipement du chef indisponible pour le moment");
 }
 const gearOk = (g: Gear | null) => !g?.gov || g.gov.status === "ok";
 
 const FAILED: Record<string, string> = {
-  no_budget: "Quota de mise à jour du jour atteint : données de la dernière synchro.",
-  not_found: "Le jeu ne renvoie plus ce profil : données de la dernière synchro.",
-  premium: "La mise à jour à la demande est réservée aux membres Premium.",
-  rate_limited: "Trop de demandes d'affilée : réessaie dans une minute.",
+  no_budget: msg("Quota de mise à jour du jour atteint : données de la dernière synchro."),
+  not_found: msg("Le jeu ne renvoie plus ce profil : données de la dernière synchro."),
+  premium: msg("La mise à jour à la demande est réservée aux membres Premium."),
+  rate_limited: msg("Trop de demandes d'affilée : réessaie dans une minute."),
 };
 
 /**
@@ -58,6 +59,8 @@ const FAILED: Record<string, string> = {
  */
 export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: string | null }) {
   const router = useRouter();
+  const t = useT();
+  const { tag } = useLocale();
   const [state, setState] = useState<State>({ kind: "idle" });
   const [pct, setPct] = useState(0);
   const started = useRef(0);
@@ -83,8 +86,8 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
   useEffect(() => {
     if (state.kind !== "loading") return;
     const timer = setInterval(() => {
-      const t = (Date.now() - state.startedAt) / 1000;
-      setPct(Math.min(95, Math.round(95 * (1 - Math.exp(-t / 3)))));
+      const s = (Date.now() - state.startedAt) / 1000;
+      setPct(Math.min(95, Math.round(95 * (1 - Math.exp(-s / 3)))));
     }, 100);
     return () => clearInterval(timer);
   }, [state]);
@@ -165,7 +168,7 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
       } else if (outcome === "fresh") {
         setState({ kind: "idle" });
       } else {
-        setState({ kind: "failed", message: FAILED[outcome] ?? "La mise à jour n'a pas abouti : données de la dernière synchro." });
+        setState({ kind: "failed", message: FAILED[outcome] ?? msg("La mise à jour n'a pas abouti : données de la dernière synchro.") });
         timer = setTimeout(() => !cancelled && setState({ kind: "idle" }), 8000);
       }
     };
@@ -186,6 +189,7 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
   }, [id]);
 
   if (state.kind === "idle") return null;
+  const note = state.kind === "done" ? gearNote(state.gear, t, tag) : null;
   const tone =
     state.kind === "done" && !gearOk(state.gear)
       ? "border-gold/40 bg-gold/10 text-gold"
@@ -197,10 +201,10 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
         {state.kind === "done" && <span aria-hidden>✓</span>}
         {state.kind === "failed" && <span aria-hidden>!</span>}
         <span>
-          {state.kind === "loading" && (state.slow ? "Le jeu prépare les données, encore quelques secondes…" : "Mise à jour de la fiche (profil, équipement, classements, île, événements)…")}
+          {state.kind === "loading" && (state.slow ? t("Le jeu prépare les données, encore quelques secondes…") : t("Mise à jour de la fiche (profil, équipement, classements, île, événements)…"))}
           {state.kind === "done" &&
-            `${state.already ? "Fiche déjà à jour (relue il y a moins de 2 min)" : "Fiche mise à jour"}${gearNote(state.gear) ? ` · ${gearNote(state.gear)}` : ""}${state.rendering ? " · image de l'île en préparation (~20 s)" : ""}.`}
-          {state.kind === "failed" && state.message}
+            `${state.already ? t("Fiche déjà à jour (relue il y a moins de 2 min)") : t("Fiche mise à jour")}${note ? ` · ${note}` : ""}${state.rendering ? ` · ${t("image de l'île en préparation (~20 s)")}` : ""}.`}
+          {state.kind === "failed" && t(state.message)}
           {(state.kind === "loading" || state.kind === "done") && <b aria-hidden className="num ml-2">{pct} %</b>}
         </span>
       </div>
@@ -221,6 +225,7 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
  * mise à jour à la demande (ouverte à tous pour l'instant, Premium ensuite).
  */
 export function RefreshPlayerButton({ id, allowed }: { id: string; allowed: boolean }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const onBusy = (e: Event) => {
@@ -233,8 +238,8 @@ export function RefreshPlayerButton({ id, allowed }: { id: string; allowed: bool
 
   if (!allowed) {
     return (
-      <a href="/account" title="Mise à jour à la demande : fonction Premium" className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-dim hover:border-gold/60 hover:text-gold">
-        <span aria-hidden>🔒</span> Mettre à jour · Premium
+      <a href="/account" title={t("Mise à jour à la demande : fonction Premium")} className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-dim hover:border-gold/60 hover:text-gold">
+        <span aria-hidden>🔒</span> {t("Mettre à jour")} · Premium
       </a>
     );
   }
@@ -250,7 +255,7 @@ export function RefreshPlayerButton({ id, allowed }: { id: string; allowed: bool
       className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold/10 px-3 py-1 font-semibold text-gold transition hover:bg-gold/20 disabled:cursor-wait disabled:opacity-60"
     >
       <span aria-hidden className={busy ? "inline-block animate-spin" : ""}>↻</span>
-      {busy ? "Mise à jour…" : "Mettre à jour"}
+      {busy ? t("Mise à jour…") : t("Mettre à jour")}
     </button>
   );
 }

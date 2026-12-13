@@ -2,6 +2,8 @@
 
 import { useId, useMemo, useRef, useState } from "react";
 import { formatDate, formatPower } from "@/lib/format";
+import { useLocale, useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 
 export interface Series {
   name: string;
@@ -20,11 +22,11 @@ function formatPowerDigits(v: number, digits: number): string {
 }
 
 const RANGES = [
-  { key: "7", label: "7 j", ms: 7 * 86_400_000 },
-  { key: "30", label: "30 j", ms: 30 * 86_400_000 },
-  { key: "90", label: "90 j", ms: 90 * 86_400_000 },
-  { key: "365", label: "1 an", ms: 365 * 86_400_000 },
-  { key: "all", label: "Tout", ms: Infinity },
+  { key: "7", label: msg("7 j"), ms: 7 * 86_400_000 },
+  { key: "30", label: msg("30 j"), ms: 30 * 86_400_000 },
+  { key: "90", label: msg("90 j"), ms: 90 * 86_400_000 },
+  { key: "365", label: msg("1 an"), ms: 365 * 86_400_000 },
+  { key: "all", label: msg("Tout"), ms: Infinity },
 ] as const;
 
 /** Valeur d'une série à l'instant t : dernier point connu à cette date. */
@@ -45,7 +47,9 @@ function valueAt(points: [number, number][], t: number): number | null {
  * verticale et valeurs de chaque série à la date pointée.
  */
 export function TimeChart({ series, label, height = 260, unit = "power" }: { series: Series[]; label: string; height?: number; unit?: "power" | "int" }) {
-  const format = unit === "int" ? (v: number) => Math.round(v).toLocaleString("fr-FR") : formatPower;
+  const tr = useT();
+  const { tag } = useLocale();
+  const format = unit === "int" ? (v: number) => Math.round(v).toLocaleString(tag) : formatPower;
   const [range, setRange] = useState<(typeof RANGES)[number]["key"]>("all");
   const [hover, setHover] = useState<number | null>(null);
   const gid = useId().replace(/:/g, "");
@@ -69,7 +73,7 @@ export function TimeChart({ series, label, height = 260, unit = "power" }: { ser
 
   const totalPoints = visible.reduce((n, s) => n + s.pts.length, 0);
   if (series.every((s) => s.points.length < 2)) {
-    return <p className="text-sm text-dim">Pas encore assez d&apos;historique pour tracer une courbe : elle se remplit à chaque synchro quotidienne.</p>;
+    return <p className="text-sm text-dim">{tr("Pas encore assez d'historique pour tracer une courbe : elle se remplit à chaque synchro quotidienne.")}</p>;
   }
 
   const W = 1000;
@@ -113,14 +117,14 @@ export function TimeChart({ series, label, height = 260, unit = "power" }: { ser
   return (
     <figure>
       <div className="mb-2 flex flex-wrap items-center gap-3">
-        <div className="flex gap-1" role="group" aria-label="Période">
+        <div className="flex gap-1" role="group" aria-label={tr("Période")}>
           {RANGES.map((r) => (
             <button
               key={r.key}
               onClick={() => setRange(r.key)}
               className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${range === r.key ? "bg-gold/15 text-gold shadow-[inset_0_0_0_1px_#e8b84a55]" : "text-dim hover:text-ink"}`}
             >
-              {r.label}
+              {tr(r.label)}
             </button>
           ))}
         </div>
@@ -160,8 +164,8 @@ export function TimeChart({ series, label, height = 260, unit = "power" }: { ser
               <text x={pad.l - 8} y={sy(v) + 4} textAnchor="end" fontSize={11} fill="var(--text-dim)">{tickLabel(v)}</text>
             </g>
           ))}
-          <text x={pad.l} y={H - 8} fontSize={11} fill="var(--text-dim)">{formatDate(new Date(x0))}</text>
-          <text x={W - pad.r} y={H - 8} fontSize={11} fill="var(--text-dim)" textAnchor="end">{formatDate(new Date(x1))}</text>
+          <text x={pad.l} y={H - 8} fontSize={11} fill="var(--text-dim)">{formatDate(new Date(x0), tag)}</text>
+          <text x={W - pad.r} y={H - 8} fontSize={11} fill="var(--text-dim)" textAnchor="end">{formatDate(new Date(x1), tag)}</text>
 
           {visible.map((s, i) => {
             if (s.pts.length === 0) return null;
@@ -198,7 +202,7 @@ export function TimeChart({ series, label, height = 260, unit = "power" }: { ser
             className="pointer-events-none absolute top-2 z-10 -translate-x-1/2 rounded-xl border border-gold/30 bg-bg/90 px-3 py-2 text-xs shadow-2xl shadow-black/60 backdrop-blur-md"
             style={{ left: tipLeft }}
           >
-            <div className="mb-1 text-dim">{formatDate(new Date(hover))}</div>
+            <div className="mb-1 text-dim">{formatDate(new Date(hover), tag)}</div>
             {visible.map((s, i) => {
               const v = valueAt(s.pts, hover);
               return (

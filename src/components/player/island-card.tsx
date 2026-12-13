@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, Empty } from "@/components/ui";
 import { formatCount, formatDateTime } from "@/lib/format";
 import { IslandImage } from "./island-image";
+import { getT } from "@/i18n/server";
 import { BONUS_GROUPS, bonusGroup, bonusLabel, formatBonus, readBonuses } from "@/lib/island";
 
 export interface IslandData {
@@ -15,7 +16,7 @@ export interface IslandData {
 }
 
 /** Île d'un joueur : likes, prospérité, place dans le royaume et bonus groupés. */
-export function IslandCard({ id, nickname, island, kingdomId, rank, checkedAt, renderStale = false }: {
+export async function IslandCard({ id, nickname, island, kingdomId, rank, checkedAt, renderStale = false }: {
   /** Image absente ou de plus de 24 h : un rendu à jour sera demandé à l'ouverture de l'onglet. */
   renderStale?: boolean;
   id: string;
@@ -25,32 +26,33 @@ export function IslandCard({ id, nickname, island, kingdomId, rank, checkedAt, r
   rank: { rank: number; total: number } | null;
   checkedAt: Date | null;
 }) {
+  const { t, tag } = await getT();
   if (!island) {
     return (
-      <Card title="Île">
-        <Empty>{checkedAt ? "Aucune île relevée pour ce joueur." : "Île pas encore relevée : elle le sera à l'ouverture de la fiche ou par la synchro de fond."}</Empty>
+      <Card title={t("Île")}>
+        <Empty>{checkedAt ? t("Aucune île relevée pour ce joueur.") : t("Île pas encore relevée : elle le sera à l'ouverture de la fiche ou par la synchro de fond.")}</Empty>
       </Card>
     );
   }
   const bonuses = readBonuses(island.bonuses);
   return (
     <Card
-      title="Île"
-      action={<Link href={`/islands?kid=${kingdomId}`} className="text-xs font-semibold text-gold hover:underline">Classement du royaume →</Link>}
+      title={t("Île")}
+      action={<Link href={`/islands?kid=${kingdomId}`} className="text-xs font-semibold text-gold hover:underline">{t("Classement du royaume →")}</Link>}
     >
       <IslandImage
         id={id}
         nickname={nickname}
         hash={island.imageHash}
-        renderedLabel={island.renderedAt ? formatDateTime(island.renderedAt) : null}
+        renderedLabel={island.renderedAt ? formatDateTime(island.renderedAt, tag) : null}
         stale={renderStale}
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Stat label="Prospérité" value={formatCount(island.prosperity)} />
-        <Stat label="Likes" value={`♥ ${formatCount(island.likes)}`} />
+        <Stat label={t("Prospérité")} value={formatCount(island.prosperity, tag)} />
+        <Stat label={t("Likes")} value={`♥ ${formatCount(island.likes, tag)}`} />
         {rank && rank.total > 1 && (
-          <Stat label={`Royaume #${kingdomId}`} value={`${rank.rank}ᵉ`} hint={`sur ${formatCount(rank.total)} îles relevées`} />
+          <Stat label={t("Royaume #{id}", { id: kingdomId })} value={`#${rank.rank}`} hint={t("sur {n} îles relevées", { n: formatCount(rank.total, tag) })} />
         )}
       </div>
 
@@ -61,12 +63,12 @@ export function IslandCard({ id, nickname, island, kingdomId, rank, checkedAt, r
             if (!list.length) return null;
             return (
               <section key={g.key}>
-                <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-dim">{g.label}</h3>
+                <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-dim">{t(g.label)}</h3>
                 <dl className="divide-y divide-line/50 text-sm">
                   {list.map((b) => (
                     <div key={b.id} className="flex items-baseline justify-between gap-3 py-1.5">
-                      <dt className="min-w-0 text-ink/90">{bonusLabel(b)}</dt>
-                      <dd className="num shrink-0 font-semibold text-gold">{formatBonus(b)}</dd>
+                      <dt className="min-w-0 text-ink/90">{t(bonusLabel(b))}</dt>
+                      <dd className="num shrink-0 font-semibold text-gold">{formatBonus(b, tag)}</dd>
                     </div>
                   ))}
                 </dl>
@@ -75,12 +77,12 @@ export function IslandCard({ id, nickname, island, kingdomId, rank, checkedAt, r
           })}
         </div>
       ) : (
-        <p className="mt-5 text-sm text-dim">Aucun bonus relevé sur cette île.</p>
+        <p className="mt-5 text-sm text-dim">{t("Aucun bonus relevé sur cette île.")}</p>
       )}
 
       <p className="mt-5 text-xs text-dim">
-        Relevée le {formatDateTime(island.capturedAt)}
-        {island.placedObjects != null && <> · {formatCount(island.placedObjects)} objets posés</>}
+        {t("Relevée le {date}", { date: formatDateTime(island.capturedAt, tag) })}
+        {island.placedObjects != null && <> · {t("{n} objets posés", { n: formatCount(island.placedObjects, tag) })}</>}
       </p>
     </Card>
   );

@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/translate";
 /**
  * Bonus des îles : libellés français, groupes d'affichage et lecture du JSON
  * stocké (PlayerIsland.bonuses).
@@ -14,35 +15,35 @@ export interface IslandBonus {
 export type BonusGroup = "combat" | "speed" | "gather" | "other";
 
 const BONUSES: Record<number, [string, BonusGroup]> = {
-  10101: ["Attaque de l'infanterie", "combat"],
-  10102: ["Défense de l'infanterie", "combat"],
-  10105: ["Attaque de la cavalerie", "combat"],
-  10106: ["Défense de la cavalerie", "combat"],
-  10109: ["Attaque des archers", "combat"],
-  10110: ["Défense des archers", "combat"],
-  10113: ["Attaque des troupes", "combat"],
-  10114: ["Défense des troupes", "combat"],
-  10115: ["Létalité des troupes", "combat"],
-  10116: ["Santé des troupes", "combat"],
-  10403: ["Marche de chasse en solo", "speed"],
-  10404: ["Vitesse de recherche", "speed"],
-  10406: ["Vitesse de construction", "speed"],
-  10408: ["Vitesse de soin", "speed"],
-  10410: ["Vitesse d'entraînement", "speed"],
-  10423: ["Vitesse de marche des troupes", "speed"],
-  10418: ["Vitesse de collecte", "gather"],
-  10419: ["Collecte de pain", "gather"],
-  10420: ["Collecte de bois", "gather"],
-  10421: ["Collecte de pierre", "gather"],
-  10422: ["Extraction de fer", "gather"],
-  10506: ["Capacité de déploiement", "other"],
+  10101: [msg("Attaque de l'infanterie"), "combat"],
+  10102: [msg("Défense de l'infanterie"), "combat"],
+  10105: [msg("Attaque de la cavalerie"), "combat"],
+  10106: [msg("Défense de la cavalerie"), "combat"],
+  10109: [msg("Attaque des archers"), "combat"],
+  10110: [msg("Défense des archers"), "combat"],
+  10113: [msg("Attaque des troupes"), "combat"],
+  10114: [msg("Défense des troupes"), "combat"],
+  10115: [msg("Létalité des troupes"), "combat"],
+  10116: [msg("Santé des troupes"), "combat"],
+  10403: [msg("Marche de chasse en solo"), "speed"],
+  10404: [msg("Vitesse de recherche"), "speed"],
+  10406: [msg("Vitesse de construction"), "speed"],
+  10408: [msg("Vitesse de soin"), "speed"],
+  10410: [msg("Vitesse d'entraînement"), "speed"],
+  10423: [msg("Vitesse de marche des troupes"), "speed"],
+  10418: [msg("Vitesse de collecte"), "gather"],
+  10419: [msg("Collecte de pain"), "gather"],
+  10420: [msg("Collecte de bois"), "gather"],
+  10421: [msg("Collecte de pierre"), "gather"],
+  10422: [msg("Extraction de fer"), "gather"],
+  10506: [msg("Capacité de déploiement"), "other"],
 };
 
 export const BONUS_GROUPS: { key: BonusGroup; label: string }[] = [
-  { key: "combat", label: "Combat" },
-  { key: "speed", label: "Vitesses" },
-  { key: "gather", label: "Collecte" },
-  { key: "other", label: "Autres" },
+  { key: "combat", label: msg("Combat") },
+  { key: "speed", label: msg("Vitesses") },
+  { key: "gather", label: msg("Collecte") },
+  { key: "other", label: msg("Autres") },
 ];
 
 /** Ordre d'affichage : celui du tableau ci-dessus, inconnus à la fin. */
@@ -57,9 +58,9 @@ export function bonusGroup(id: number): BonusGroup {
 }
 
 /** « +12,5 % » ou « +5 000 ». */
-export function formatBonus(b: Pick<IslandBonus, "value" | "percent">) {
-  if (b.percent) return `+${(b.value / 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`;
-  return `+${b.value.toLocaleString("fr-FR")}`;
+export function formatBonus(b: Pick<IslandBonus, "value" | "percent">, tag = "fr-FR") {
+  if (b.percent) return `+${(b.value / 100).toLocaleString(tag, { maximumFractionDigits: 1 })} %`;
+  return `+${b.value.toLocaleString(tag)}`;
 }
 
 /** Bonus valides d'une valeur JSON stockée, dans l'ordre d'affichage. */

@@ -67,4 +67,4 @@ export function govGearStats(gear: { slot: string; level: number; charms: number
 }
 
 /** « +107,5 % » */
-export const pct = (v: number) => `+${v.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
+export const pct = (v: number, tag = "fr-FR") => `+${v.toLocaleString(tag, { maximumFractionDigits: 2 })} %`;

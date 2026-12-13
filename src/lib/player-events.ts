@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/translate";
 /**
  * Note de préparation KvK, scores aux événements spéciaux et bilan des
  * combats d'un joueur : lecture tolérante des réponses de la source, telles
@@ -12,19 +13,19 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 /* ── Note de préparation KvK ─────────────────────────────────────────── */
 
 export const PREP_TIERS: Record<string, { label: string; tone: string }> = {
-  bronze: { label: "Bronze", tone: "text-amber-600" },
-  silver: { label: "Argent", tone: "text-slate-300" },
-  gold: { label: "Or", tone: "text-gold" },
-  platinum: { label: "Platine", tone: "text-cyan-300" },
-  diamond: { label: "Diamant", tone: "text-sky-300" },
-  master: { label: "Maître", tone: "text-fuchsia-300" },
-  legend: { label: "Légende", tone: "text-rose-300" },
+  bronze: { label: msg("Bronze"), tone: "text-amber-600" },
+  silver: { label: msg("Argent"), tone: "text-slate-300" },
+  gold: { label: msg("Or"), tone: "text-gold" },
+  platinum: { label: msg("Platine"), tone: "text-cyan-300" },
+  diamond: { label: msg("Diamant"), tone: "text-sky-300" },
+  master: { label: msg("Maître"), tone: "text-fuchsia-300" },
+  legend: { label: msg("Légende"), tone: "text-rose-300" },
 };
 export const tierLabel = (t: string | null) => (t ? (PREP_TIERS[t]?.label ?? t.charAt(0).toUpperCase() + t.slice(1)) : null);
 export const tierTone = (t: string | null) => (t ? (PREP_TIERS[t]?.tone ?? "text-ink") : "text-dim");
 
 const BADGES: Record<string, string> = {
-  all_days: "Présent les 5 jours",
+  all_days: msg("Présent les 5 jours"),
 };
 export const badgeLabel = (b: string) => BADGES[b] ?? b.replace(/_/g, " ");
 
@@ -184,16 +185,16 @@ export function readEventRuns(raw: unknown): EventRun[] {
 /* ── Bilan des combats ───────────────────────────────────────────────── */
 
 export const BATTLE_FIELDS = [
-  ["battle_victories", "Victoires"],
-  ["battle_defeats", "Défaites"],
-  ["attack_victories", "Attaques gagnées"],
-  ["attack_defeats", "Attaques perdues"],
-  ["defense_victories", "Défenses réussies"],
-  ["defense_defeats", "Défenses perdues"],
-  ["city_defense_defeats", "Ville tombée"],
-  ["kills", "Troupes éliminées"],
-  ["units_lost", "Troupes perdues"],
-  ["scouts", "Reconnaissances"],
+  ["battle_victories", msg("Victoires")],
+  ["battle_defeats", msg("Défaites")],
+  ["attack_victories", msg("Attaques gagnées")],
+  ["attack_defeats", msg("Attaques perdues")],
+  ["defense_victories", msg("Défenses réussies")],
+  ["defense_defeats", msg("Défenses perdues")],
+  ["city_defense_defeats", msg("Ville tombée")],
+  ["kills", msg("Troupes éliminées")],
+  ["units_lost", msg("Troupes perdues")],
+  ["scouts", msg("Reconnaissances")],
 ] as const;
 
 /**

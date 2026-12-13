@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useT } from "@/i18n/client";
 
 export interface RankRow {
   key: string;
@@ -26,6 +27,8 @@ function rankTone(rank: number | null) {
 
 /** Classements du joueur : filtre par catégorie, tri par rang, jauge de position dans le top 100. */
 export function RankBoard({ rows, groups }: { rows: RankRow[]; groups: { group: string; label: string }[] }) {
+  const t = useT();
+  const { tag } = useLocale();
   const [filter, setFilter] = useState<string>("all");
   const [sort, setSort] = useState<"cat" | "best">("cat");
   const present = groups.filter((g) => rows.some((r) => r.group === g.group));
@@ -38,14 +41,14 @@ export function RankBoard({ rows, groups }: { rows: RankRow[]; groups: { group: 
   return (
     <div>
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Highlight label="Classements suivis" value={String(rows.length)} />
-        <Highlight label="Dans le top 10" value={String(top10)} gold={top10 > 0} />
-        <Highlight label="Meilleure position" value={best ? `#${best.rank}` : "—"} hint={best?.label} gold={!!best && best.rank! <= 10} />
+        <Highlight label={t("Classements suivis")} value={String(rows.length)} />
+        <Highlight label={t("Dans le top 10")} value={String(top10)} gold={top10 > 0} />
+        <Highlight label={t("Meilleure position")} value={best ? `#${best.rank}` : "—"} hint={best?.label} gold={!!best && best.rank! <= 10} />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Catégorie">
-          {[{ group: "all", label: "Tout" }, ...present].map((g) => (
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("Catégorie")}>
+          {[{ group: "all", label: t("Tout") }, ...present.map((g) => ({ ...g, label: t(g.label) }))].map((g) => (
             <button
               key={g.group}
               type="button"
@@ -65,7 +68,7 @@ export function RankBoard({ rows, groups }: { rows: RankRow[]; groups: { group: 
           onClick={() => setSort(sort === "cat" ? "best" : "cat")}
           className="rounded-lg border border-line px-3 py-1 text-xs text-dim transition-colors hover:border-gold/40 hover:text-ink"
         >
-          Trier : {sort === "cat" ? "par catégorie" : "meilleurs rangs d'abord"}
+          {t("Trier :")} {sort === "cat" ? t("par catégorie") : t("meilleurs rangs d'abord")}
         </button>
       </div>
 
@@ -84,7 +87,7 @@ export function RankBoard({ rows, groups }: { rows: RankRow[]; groups: { group: 
                 <span className="num shrink-0 text-sm font-semibold text-ink">{r.value}</span>
               </div>
               {/* Position dans le top 100 : plus le repère est à droite, mieux c'est. */}
-              <div className="relative mt-1.5 h-1 rounded-full bg-line/70" title={r.rank ? `${r.rank}e du royaume` : "Hors top 100"}>
+              <div className="relative mt-1.5 h-1 rounded-full bg-line/70" title={r.rank ? t("#{rank} du royaume", { rank: r.rank }) : t("Hors top 100")}>
                 {r.rank && (
                   <div
                     className={`absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-elev transition-transform group-hover:scale-125 ${
@@ -96,16 +99,16 @@ export function RankBoard({ rows, groups }: { rows: RankRow[]; groups: { group: 
               </div>
               {(r.globalRank || r.oldDate) && (
                 <div className="mt-1 text-[11px] text-dim">
-                  {r.globalRank && <>🌍 {r.globalRank.toLocaleString("fr-FR")}<sup>e</sup> mondial{r.globalTotal ? ` sur ${r.globalTotal.toLocaleString("fr-FR")}` : ""}</>}
+                  {r.globalRank && <>🌍 {t("#{rank} mondial", { rank: r.globalRank.toLocaleString(tag) })}{r.globalTotal ? ` ${t("sur {n}", { n: r.globalTotal.toLocaleString(tag) })}` : ""}</>}
                   {r.globalRank && r.oldDate && " · "}
-                  {r.oldDate && <>relevé le {r.oldDate}</>}
+                  {r.oldDate && t("relevé le {date}", { date: r.oldDate })}
                 </div>
               )}
             </div>
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-xs text-dim">Jauge : position dans le top 100 du royaume, de la 100e place (à gauche) à la 1re (à droite).</p>
+      <p className="mt-3 text-xs text-dim">{t("Jauge : position dans le top 100 du royaume, de la 100e place (à gauche) à la 1re (à droite).")}</p>
     </div>
   );
 }
