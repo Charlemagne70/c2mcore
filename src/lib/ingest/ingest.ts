@@ -137,7 +137,23 @@ export async function ingestPlayer(
 
     let transfer: IngestResult["transfer"] = null;
     const t = detectTransfer(lastSnapshot, { kingdomId: obs.kingdomId, capturedAt });
-    if (t) {
+    // Retour au royaume de départ moins de 48 h après un transfert : impossible
+    // dans le jeu (fenêtre et délai), c'était une fiche périmée. Les deux s'annulent.
+    const undo = t
+      ? await tx.transfer.findFirst({
+          where: {
+            playerId: obs.playerId,
+            fromKingdomId: t.toKingdomId,
+            toKingdomId: t.fromKingdomId,
+            detectedAt: { gt: new Date(t.detectedAt.getTime() - 48 * 3600_000) },
+          },
+          orderBy: { detectedAt: "desc" },
+          select: { id: true },
+        })
+      : null;
+    if (t && undo) {
+      await tx.transfer.delete({ where: { id: undo.id } });
+    } else if (t) {
       await tx.transfer.create({
         data: {
           playerId: obs.playerId,
