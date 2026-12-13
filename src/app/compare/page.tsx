@@ -6,6 +6,8 @@ import { Card, Empty, KingdomBadge, PageTitle, td, th, trow } from "@/components
 import { compareMetrics, scoreboard, type MetricDef } from "@/lib/compare";
 import { POWER_PARTS } from "@/lib/boards";
 import { gearRank, govTier, slotLabel } from "@/lib/labels";
+import { bonusLabel, formatBonus, KNOWN_BONUS_IDS, readBonuses } from "@/lib/island";
+import { formatCount } from "@/lib/format";
 import { getPlayerFull, type PlayerFull } from "@/lib/queries";
 import { within } from "@/lib/sync/budget";
 import { ensureFreshPlayer } from "@/lib/sync/refresh";
@@ -30,6 +32,27 @@ const METRICS: MetricDef<PlayerFull>[] = [
   { key: "mystic_trial", label: "Épreuve mystique", get: (p) => board(p, "mystic_trial") },
   { key: "rebel_conquest", label: "Conquête rebelle", get: (p) => board(p, "rebel_conquest") },
 ];
+
+/** Îles côte à côte : prospérité, likes puis chaque bonus (0 si l'île ne l'a pas). */
+function islandRows(pa: PlayerFull, pb: PlayerFull) {
+  const ba = new Map(readBonuses(pa.island?.bonuses).map((b) => [b.id, b]));
+  const bb = new Map(readBonuses(pb.island?.bonuses).map((b) => [b.id, b]));
+  const ids = [...KNOWN_BONUS_IDS.filter((id) => ba.has(id) || bb.has(id)), ...[...new Set([...ba.keys(), ...bb.keys()])].filter((id) => !KNOWN_BONUS_IDS.includes(id))];
+  const percent = new Map(ids.map((id) => [`b${id}`, (ba.get(id) ?? bb.get(id))?.percent !== false]));
+  const bonus = (m: Map<number, { value: number }>, p: PlayerFull, id: number) => (p.island ? (m.get(id)?.value ?? 0) : null);
+  const metrics: MetricDef<PlayerFull>[] = [
+    { key: "prosperity", label: "Prospérité", get: (p) => p.island?.prosperity ?? null },
+    { key: "likes", label: "Likes", get: (p) => p.island?.likes ?? null },
+    ...ids.map((id) => ({
+      key: `b${id}`,
+      label: bonusLabel({ id, name: (ba.get(id) ?? bb.get(id))?.name ?? null }),
+      get: (p: PlayerFull) => bonus(p === pa ? ba : bb, p, id),
+    })),
+  ];
+  const format = (v: number | null, key: string) =>
+    v == null ? "—" : key.startsWith("b") ? formatBonus({ value: v, percent: percent.get(key) ?? true }) : formatCount(v);
+  return { rows: compareMetrics(pa, pb, metrics), format };
+}
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
   const { a = "", b = "" } = await searchParams;
@@ -114,6 +137,18 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                 </table>
               </Card>
             </div>
+
+            {(pa.island || pb.island) && (() => {
+              const isl = islandRows(pa, pb);
+              return (
+                <Card title="Îles">
+                  {!(pa.island && pb.island) && (
+                    <p className="mb-3 text-xs text-dim">Île de {(pa.island ? pb : pa).nickname} pas encore relevée : ouvre l&apos;onglet « Île » de sa fiche.</p>
+                  )}
+                  <CompareTable rows={isl.rows} nameA={pa.nickname} nameB={pb.nickname} format={isl.format} />
+                </Card>
+              );
+            })()}
           </>
         );
       })()}

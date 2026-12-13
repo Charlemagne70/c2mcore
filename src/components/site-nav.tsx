@@ -14,6 +14,7 @@ const ICONS: Record<string, (c?: string) => ReactNode> = {
   "/rankings": Glyph.trend,
   "/kingdoms": Glyph.castle,
   "/transfers": Glyph.arrows,
+  "/islands": Glyph.island,
   "/kvk": Glyph.swords,
   "/atelier": Glyph.shield,
   "/kvk/predict": Glyph.crown,

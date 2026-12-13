@@ -15,13 +15,17 @@ import { formatCount, formatDate, formatDateTime, formatDelta, formatPower } fro
 import { GOV_TONE, TIER_COLORS, decodeCharm, gearRank, govTier, heroGearDisplay, slotLabel, tierLabel } from "@/lib/labels";
 import type { HeroGearPiece } from "@/lib/ingest/schema";
 import { charmIconUrl, exclusiveIconUrl } from "@/lib/sources/mightpulse-map";
-import { getHeroUsage, getPlayerFull } from "@/lib/queries";
+import { getHeroUsage, getIslandRank, getPlayerFull } from "@/lib/queries";
 import { within } from "@/lib/sync/budget";
 import { ensurePlayerHistory } from "@/lib/sync/player-history";
 import { ensureFreshPlayer, type RefreshOutcome } from "@/lib/sync/refresh";
 import { img } from "@/lib/img";
 import { LiveRefresh, RefreshPlayerButton } from "@/components/live-refresh";
 import { canRefreshPlayer, getCurrentUser } from "@/lib/auth/session";
+import { IslandCard } from "@/components/player/island-card";
+import { IslandRefresh } from "@/components/player/island-refresh";
+import { ISLAND_STALE_MS } from "@/lib/sync/jeabslist-island";
+import { nowMs } from "@/lib/time";
 
 const DAY = 24 * 3600 * 1000;
 const HERO_MAX_LEVEL = 80;
@@ -315,6 +319,15 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     </Card>
   );
 
+  const islandRank = p.island ? await getIslandRank(p.kingdomId, p.island.prosperity) : null;
+  const islandStale = !p.islandAt || nowMs() - p.islandAt.getTime() >= ISLAND_STALE_MS;
+  const islandPanel = (
+    <div key="i">
+      <IslandRefresh id={p.id} stale={islandStale} />
+      <IslandCard id={p.id} nickname={p.nickname} island={p.island} kingdomId={p.kingdomId} rank={islandRank} checkedAt={p.islandAt} />
+    </div>
+  );
+
   const history = (
     <div className="grid gap-6 lg:grid-cols-2">
       <Card title="Historique des transferts">
@@ -420,6 +433,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         tabs={[
           { key: "apercu", label: "Aperçu" },
           { key: "heros", label: "Héros & équipement", badge: p.heroes.length || undefined },
+          { key: "ile", label: "Île" },
           { key: "classements", label: "Classements", badge: rankRows.length || undefined },
           { key: "historique", label: "Historique", badge: p.transfers.length + p.nameHistory.length || undefined },
           { key: "carte", label: "📍 Localisation" },
@@ -427,6 +441,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         panels={[
           overview,
           <>{heroCard}{govGear}</>,
+          islandPanel,
           <Card key="r" title={`Classements dans le royaume #${p.kingdomId}`}>
             {rankRows.length === 0 ? <Empty>Aucun classement connu pour ce joueur.</Empty> : <RankBoard rows={rankRows} groups={BOARD_GROUPS} />}
           </Card>,

@@ -133,11 +133,12 @@ export const JOB_LABELS: Record<string, string> = {
   jeabslist: "Royaumes et historiques KvK",
   "jeabslist-leads": "Nouveaux gouverneurs",
   "jeabslist-gear": "Équipement des héros",
+  "jeabslist-island": "Îles des joueurs",
   giftcodes: "Codes cadeaux",
   "on-demand": "Consultation",
 };
 /** Identifiants publics des tâches (API) : jamais le nom d'une source externe. */
-export const JOB_IDS: Record<string, string> = { jeabslist: "kingdoms", "jeabslist-leads": "new-players", "jeabslist-gear": "hero-gear" };
+export const JOB_IDS: Record<string, string> = { jeabslist: "kingdoms", "jeabslist-leads": "new-players", "jeabslist-gear": "hero-gear", "jeabslist-island": "islands" };
 
 const SOURCE_NAME = /jeabslist|mightpulse/i;
 /** Libellé affiché d'une tâche ; une tâche inconnue ne montre jamais le nom d'une source. */

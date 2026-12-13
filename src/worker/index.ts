@@ -18,6 +18,7 @@ import { runDaily } from "@/lib/sync/daily";
 import { runJeabslistDaily } from "@/lib/sync/jeabslist";
 import { runJeabslistLeads } from "@/lib/sync/jeabslist-players";
 import { runJeabslistGear } from "@/lib/sync/jeabslist-gear";
+import { runJeabslistIsland } from "@/lib/sync/jeabslist-island";
 import { runKvk } from "@/lib/sync/kvk";
 import { logged } from "@/lib/sync/run";
 
@@ -65,6 +66,8 @@ async function main() {
       jl ? logged("jeabslist-leads", () => runJeabslistLeads(jl), (r) => ({ requests: r.batches + r.singles, items: r.players })) : null,
     "jeabslist-gear": () =>
       jl ? logged("jeabslist-gear", () => runJeabslistGear(jl), (r) => ({ requests: r.players + r.failed, items: r.withGear })) : null,
+    "jeabslist-island": () =>
+      jl ? logged("jeabslist-island", () => runJeabslistIsland(jl), (r) => ({ requests: r.players + r.failed, items: r.withIsland })) : null,
   };
 
   const once = process.argv.indexOf("--once");
@@ -115,8 +118,19 @@ async function main() {
       return null;
     }
   };
-  // Fiches en attente et équipement se relaient par tranches de 10 min.
-  let gearTurn = false;
+  /** Jour où les îles ont atteint leur plafond (ou fini le tour). */
+  let islandDay = "";
+  const runIsland = async () => {
+    if (await coolingDown("jeabslist-island")) return null;
+    try {
+      return await jobs["jeabslist-island"]();
+    } catch (e) {
+      console.error("[worker] jeabslist-island", e);
+      return null;
+    }
+  };
+  // Fiches en attente, équipement et îles se relaient par tranches de 10 min.
+  let turn = 0;
 
   let busy = false;
   const tick = async () => {
@@ -144,16 +158,22 @@ async function main() {
         // Puis les fiches des joueurs en attente, tant qu'il reste du quota aujourd'hui.
         else {
           const day = new Date().toISOString().slice(0, 10);
-          const leadsOpen = leadsDay !== day;
-          const gearOpen = gearDay !== day;
-          if (gearOpen && (gearTurn || !leadsOpen)) {
-            const r = await runGear();
-            if (r && (r.quotaReached || r.done)) gearDay = day;
-          } else if (leadsOpen) {
+          const open = [
+            leadsDay !== day && "leads",
+            gearDay !== day && "gear",
+            islandDay !== day && "island",
+          ].filter(Boolean) as string[];
+          const pick = open.length ? open[turn++ % open.length] : null;
+          if (pick === "leads") {
             const r = await runLeads();
             if (r && (r.quotaReached || (r.batches === 0 && r.singles === 0))) leadsDay = day;
+          } else if (pick === "gear") {
+            const r = await runGear();
+            if (r && (r.quotaReached || r.done)) gearDay = day;
+          } else if (pick === "island") {
+            const r = await runIsland();
+            if (r && (r.quotaReached || r.done)) islandDay = day;
           }
-          gearTurn = !gearTurn;
         }
       }
     } catch (e) {

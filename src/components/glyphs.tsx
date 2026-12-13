@@ -35,6 +35,9 @@ export const Glyph = {
   home: (c = "h-4 w-4") => (
     <svg {...base} className={c}><path d="m3 11 9-7 9 7" /><path d="M5 10v10h5v-6h4v6h5V10" /></svg>
   ),
+  island: (c = "h-4 w-4") => (
+    <svg {...base} className={c}><path d="M2 20c2.5-1.3 4.5-1.3 7 0s4.5 1.3 7 0 4.5-1.3 6 0" /><path d="M5 17c1-2.5 4-4 7-4s6 1.5 7 4" /><path d="M12 13V6" /><path d="M12 6c-1.5-2-4-2.5-6-1.5M12 6c1.5-2 4-2.5 6-1.5M12 6c-.5-2 .3-3.5 2-4" /></svg>
+  ),
   search: (c = "h-4 w-4") => (
     <svg {...base} className={c}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
   ),

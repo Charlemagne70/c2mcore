@@ -186,6 +186,27 @@ export interface JlWarRecord {
 
 type Priority = "on-demand" | "background";
 
+export interface JlIslandBonus {
+  id: number;
+  name?: string;
+  value: number;
+  percent?: boolean;
+}
+
+export interface JlIsland {
+  player_id: string;
+  captured_at?: string;
+  likes?: number;
+  prosperity?: number;
+  bonuses?: JlIslandBonus[];
+  placed_objects?: number;
+  image_hash?: string;
+  image_url?: string;
+  rendered_at?: string;
+  stale?: boolean;
+  refreshing?: boolean;
+}
+
 export class JeabslistClient {
   private window: number[] = [];
   private rpcId = 0;
@@ -316,6 +337,22 @@ export class JeabslistClient {
   /** Héros équipés, relus dans le jeu (live) ou stockés (cached). */
   heroGear(id: string, priority?: Priority, opts: { cached?: boolean } = {}) {
     return this.call<JlHeroGear>("get_player_hero_gear", { id, cached: opts.cached ?? false }, priority);
+  }
+
+  /** Image d'une île (WebP), servie par la source avec la clé de l'API. */
+  async islandImage(id: string, hash: string): Promise<{ body: ArrayBuffer; type: string } | null> {
+    const origin = new URL(this.cfg.url).origin;
+    const res = await fetch(`${origin}/api/v1/players/${encodeURIComponent(id)}/island/${encodeURIComponent(hash)}.png`, {
+      headers: { authorization: `Bearer ${this.cfg.apiKey}`, "user-agent": "C2MCore (Kingshot community tracker)" },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) return null;
+    return { body: await res.arrayBuffer(), type: res.headers.get("content-type") ?? "image/webp" };
+  }
+
+  /** Île d'un joueur. `cached: true` : 404 si l'île n'a jamais été visitée. */
+  island(id: string, priority?: Priority, opts: { cached?: boolean } = {}) {
+    return this.call<JlIsland>("get_island", { id, cached: opts.cached ?? false }, priority);
   }
 
   playersBatch(ids: string[], priority?: Priority) {

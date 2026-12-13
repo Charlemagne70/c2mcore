@@ -108,23 +108,23 @@ model AllianceSnapshot {
 }
 
 model Player {
-  id          String    @id // Governor ID (fid) du jeu
-  nickname    String
-  avatarUrl   String?
-  kingdomId   Int
-  allianceId  String?
-  castleLevel Int?
+  id                String    @id // Governor ID (fid) du jeu
+  nickname          String
+  avatarUrl         String?
+  kingdomId         Int
+  allianceId        String?
+  castleLevel       Int?
   // Dernières valeurs connues, dénormalisées pour les classements rapides.
-  power       BigInt?
-  kills       BigInt?
-  lastSeenAt  DateTime  @default(now())
+  power             BigInt?
+  kills             BigInt?
+  lastSeenAt        DateTime  @default(now())
   /// Dernier rafraîchissement complet depuis une source externe : pilote la
   /// politique « 24 h, sauf si quelqu'un consulte la fiche ».
-  refreshedAt DateTime?
-  vip          Int?
+  refreshedAt       DateTime?
+  vip               Int?
   /// Rang dans l'alliance (1 à 5 : R1 à R5).
-  allianceRank Int?
-  lastActiveAt DateTime?
+  allianceRank      Int?
+  lastActiveAt      DateTime?
   /// Dernier import de l'historique du joueur (pseudos, royaumes, puissance) depuis Jeabslist.
   historyImportedAt DateTime?
   /// Dernière relecture dédiée des héros et de leur équipement (même vide : équipe masquée).
@@ -132,20 +132,23 @@ model Player {
   /// Équipement du gouverneur masqué par le joueur dans le jeu (null = inconnu), et date du relevé.
   govGearHidden     Boolean?
   govGearAt         DateTime?
+  /// Dernière relecture de l'île (même sans île connue), pour la file du relevé de fond.
+  islandAt          DateTime?
   /// Position de la ville (cases du royaume) et date du relevé.
-  x            Int?
-  y            Int?
-  coordsAt     DateTime?
-  shieldEndsAt DateTime?
-  burnEndsAt   DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  x                 Int?
+  y                 Int?
+  coordsAt          DateTime?
+  shieldEndsAt      DateTime?
+  burnEndsAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   kingdom     Kingdom            @relation(fields: [kingdomId], references: [id])
   alliance    Alliance?          @relation(fields: [allianceId], references: [id], onDelete: SetNull)
   snapshots   PlayerSnapshot[]
   heroes      PlayerHero[]
   gear        PlayerGear[]
+  island      PlayerIsland?
   transfers   Transfer[]
   redemptions GiftRedemption[]
   nameHistory PlayerNameChange[]
@@ -228,11 +231,11 @@ model Hero {
 }
 
 model PlayerHero {
-  playerId  String
-  heroId    String
-  level     Int
-  stars     Int
-  power     BigInt?
+  playerId       String
+  heroId         String
+  level          Int
+  stars          Int
+  power          BigInt?
   /// Place dans l'équipe (1 = premier).
   position       Int?
   /// Niveau de chaque compétence, dans l'ordre du jeu.
@@ -241,7 +244,7 @@ model PlayerHero {
   exclusiveLevel Int?
   /// Équipement du héros : [{ slot, name, level, refine, quality }].
   gear           Json?
-  updatedAt DateTime @updatedAt
+  updatedAt      DateTime @updatedAt
 
   player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
   hero   Hero   @relation(fields: [heroId], references: [id])
@@ -265,6 +268,27 @@ model PlayerGear {
   player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@id([playerId, slot])
+}
+
+/// Île du joueur (likes, prospérité, bonus), telle que relevée dans le jeu.
+model PlayerIsland {
+  playerId      String   @id
+  likes         Int
+  prosperity    Int
+  /// Bonus de l'île : [{ id, name, value, percent }] (value en centièmes de % si percent).
+  bonuses       Json     @default("[]")
+  placedObjects Int?
+  /// Rendu de l'île (empreinte de l'image chez la source) et date du rendu.
+  imageHash     String?
+  renderedAt    DateTime?
+  /// Date du relevé dans le jeu (peut précéder fetchedAt si la source l'avait en cache).
+  capturedAt    DateTime
+  fetchedAt     DateTime @updatedAt
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([prosperity(sort: Desc)])
+  @@index([likes(sort: Desc)])
 }
 
 /// Transfert détecté automatiquement quand deux snapshots successifs d'un
@@ -496,12 +520,12 @@ model KingdomEvent {
 /// Carte d'un royaume (Jeabslist get_kingdom_map + avant-postes MightPulse),
 /// gardée en cache pour ne pas refaire ~20 appels à chaque visite.
 model KingdomMap {
-  kingdomId  Int      @id
+  kingdomId  Int       @id
   /// Données compactes prêtes pour le client (voir src/lib/map/kingdom-map.ts).
   data       Json
   /// Date du relevé côté Jeabslist.
   observedAt DateTime?
-  fetchedAt  DateTime @default(now())
+  fetchedAt  DateTime  @default(now())
 }
 
 /// Groupe de transfert d'un événement : royaumes concernés et plafonds de

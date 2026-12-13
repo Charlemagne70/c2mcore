@@ -29,6 +29,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/rankings", label: "Joueurs et alliances", short: "Joueurs", desc: "Les meilleurs gouverneurs et alliances" },
       { href: "/kingdoms", label: "Royaumes", desc: "Puissance, progression et Elo KvK" },
       { href: "/transfers", label: "Transferts", desc: "Qui arrive, qui part" },
+      { href: "/islands", label: "Îles", desc: "Prospérité, likes et bonus des îles", badge: "nouveau" },
     ],
   },
   {

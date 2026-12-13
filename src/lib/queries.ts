@@ -146,6 +146,7 @@ export async function getPlayerFull(id: string) {
       alliance: true,
       heroes: { include: { hero: true }, orderBy: { power: { sort: "desc", nulls: "last" } } },
       gear: true,
+      island: true,
       ranks: true,
       transfers: { orderBy: { detectedAt: "desc" } },
       nameHistory: { orderBy: { detectedAt: "desc" } },
@@ -391,5 +392,34 @@ export function getHomeHighlights() {
       hero: h ? { ...h, share: Number(h.total) > 0 ? Number(h.owners) / Number(h.total) : null } : null,
       added,
     };
+  });
+}
+
+/** Place d'une île parmi les îles relevées de son royaume (par prospérité). */
+export async function getIslandRank(kingdomId: number, prosperity: number) {
+  const [above, total] = await Promise.all([
+    prisma.playerIsland.count({ where: { prosperity: { gt: prosperity }, player: { kingdomId } } }),
+    prisma.playerIsland.count({ where: { player: { kingdomId } } }),
+  ]);
+  return { rank: above + 1, total };
+}
+
+export type IslandSort = "prosperity" | "likes";
+
+/** Classement des îles relevées, monde entier ou un royaume. */
+export function getIslandBoard(opts: { by: IslandSort; kingdomId?: number | null; take?: number }) {
+  const order = opts.by === "likes" ? [{ likes: "desc" as const }, { prosperity: "desc" as const }] : [{ prosperity: "desc" as const }, { likes: "desc" as const }];
+  const where = opts.kingdomId ? { player: { kingdomId: opts.kingdomId } } : {};
+  return memo(`islands:${opts.by}:${opts.kingdomId ?? "all"}:${opts.take ?? 100}`, 5 * 60_000, async () => {
+    const [rows, total] = await Promise.all([
+      prisma.playerIsland.findMany({
+        where,
+        orderBy: order,
+        take: opts.take ?? 100,
+        include: { player: { select: { id: true, nickname: true, avatarUrl: true, kingdomId: true, power: true, alliance: { select: { id: true, tag: true } } } } },
+      }),
+      prisma.playerIsland.count({ where }),
+    ]);
+    return { rows, total };
   });
 }

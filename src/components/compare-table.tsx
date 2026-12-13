@@ -2,7 +2,14 @@ import { ShareBar } from "@/components/charts";
 import { formatPower } from "@/lib/format";
 import type { MetricRow } from "@/lib/compare";
 
-export function CompareTable({ rows, nameA, nameB }: { rows: MetricRow[]; nameA: string; nameB: string }) {
+export function CompareTable({ rows, nameA, nameB, format }: {
+  rows: MetricRow[];
+  nameA: string;
+  nameB: string;
+  /** Mise en forme d'une valeur (par défaut : puissance abrégée). */
+  format?: (v: number | null, key: string) => string;
+}) {
+  const fmt = (v: number | null, key: string) => (format ? format(v, key) : formatPower(v));
   return (
     <div>
       <div className="mb-3 flex justify-between text-sm font-semibold">
@@ -13,14 +20,14 @@ export function CompareTable({ rows, nameA, nameB }: { rows: MetricRow[]; nameA:
         {rows.map((r) => (
           <div key={r.key} className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 py-2.5 text-sm">
             <span className={`num text-right ${r.leader === "a" ? "font-semibold text-ink" : "text-dim"}`}>
-              {r.leader === "a" && <span className="mr-1 text-gold">▲</span>}{formatPower(r.a)}
+              {r.leader === "a" && <span className="mr-1 text-gold">▲</span>}{fmt(r.a, r.key)}
             </span>
             <div className="w-40 text-center sm:w-56">
               <div className="mb-1 text-xs uppercase tracking-wider text-dim">{r.label}</div>
-              <ShareBar shareA={r.shareA} title={`${r.label} : ${nameA} ${formatPower(r.a)} / ${nameB} ${formatPower(r.b)}`} />
+              <ShareBar shareA={r.shareA} title={`${r.label} : ${nameA} ${fmt(r.a, r.key)} / ${nameB} ${fmt(r.b, r.key)}`} />
             </div>
             <span className={`num ${r.leader === "b" ? "font-semibold text-ink" : "text-dim"}`}>
-              {formatPower(r.b)}{r.leader === "b" && <span className="ml-1 text-gold">▲</span>}
+              {fmt(r.b, r.key)}{r.leader === "b" && <span className="ml-1 text-gold">▲</span>}
             </span>
           </div>
         ))}
