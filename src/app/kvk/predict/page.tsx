@@ -6,8 +6,13 @@ import { Card, Empty, PageTitle, td, trow } from "@/components/ui";
 import { formatPercent, formatPower } from "@/lib/format";
 import { POWER_EXPONENT, predictKvk } from "@/lib/kvk/predict";
 import { getEloTable, getKingdomStrength } from "@/lib/queries";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 
-export const metadata = { title: "Simulateur KvK" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Simulateur KvK") };
+}
 
 const BASIS = { top100: "puissance du top 100", active: "puissance des joueurs actifs", total: "puissance totale" };
 
@@ -17,7 +22,7 @@ export default async function PredictPage({ searchParams }: { searchParams: Prom
     return (
       <div className="space-y-6">
         <PageTitle kicker="Simulateur" title="Qui gagnerait le KvK ?" />
-        <PremiumGate user={user} feature="Le simulateur KvK détaillé" next="/kvk/predict" />
+        <PremiumGate user={user} feature={msg("Le simulateur KvK détaillé")} next="/kvk/predict" />
       </div>
     );
   }

@@ -1,19 +1,21 @@
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
+
 type Ev = { id: string; name: string; category: string; beginAt: Date; endAt: Date };
 
 const DAY = 86_400_000;
 
 /** Familles d'événements : couleur fixe (jamais recyclée), le reste en neutre. */
 const FAMILIES: { key: string; label: string; color: string }[] = [
-  { key: "Events", label: "Événements", color: "var(--series-a)" },
+  { key: "Events", label: msg("Événements"), color: "var(--series-a)" },
   { key: "Flamedragon Tyrant", label: "Flamedragon Tyrant", color: "var(--series-b)" },
   { key: "Swordland Summit League", label: "Swordland Summit", color: "var(--series-c)" },
   { key: "Buccaneer Bounty", label: "Buccaneer Bounty", color: "var(--series-d)" },
   { key: "Adventure Stall", label: "Adventure Stall", color: "var(--series-e)" },
 ];
-const OTHER = { key: "*", label: "Autres", color: "#7c879f" };
+const OTHER = { key: "*", label: msg("Autres"), color: "#7c879f" };
 
-const fmtDay = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", timeZone: "UTC" });
-const fmtFull = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+
 
 /** Répartit les événements d'une famille sur le moins de lignes possible (sans chevauchement). */
 function lanes(evs: Ev[]): Ev[][] {
@@ -30,7 +32,10 @@ function lanes(evs: Ev[]): Ev[][] {
  * Frise des événements d'un royaume sur deux semaines : une bande par famille,
  * un trait doré pour « maintenant ». Défile horizontalement sur mobile.
  */
-export function EventTimeline({ events, now, days = 14 }: { events: Ev[]; now: Date; days?: number }) {
+export async function EventTimeline({ events, now, days = 14 }: { events: Ev[]; now: Date; days?: number }) {
+  const { t: tr, tag } = await getT();
+  const fmtDay = new Intl.DateTimeFormat(tag, { weekday: "short", day: "numeric", timeZone: "UTC" });
+  const fmtFull = new Intl.DateTimeFormat(tag, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   const start = Math.floor(now.getTime() / DAY) * DAY - DAY; // depuis hier, minuit UTC
   const end = start + days * DAY;
   const pct = (t: number) => ((Math.min(Math.max(t, start), end) - start) / (end - start)) * 100;
@@ -74,7 +79,7 @@ export function EventTimeline({ events, now, days = 14 }: { events: Ev[]; now: D
             <div key={g.key} className="grid grid-cols-[9.5rem_1fr] border-b border-line-soft/70 py-2">
               <span className="flex items-start gap-2 pr-3 pt-1 text-xs font-semibold text-ink/90">
                 <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: g.color }} aria-hidden />
-                {g.label}
+                {tr(g.label)}
               </span>
               <div className="relative space-y-1.5" style={{ backgroundImage: `repeating-linear-gradient(90deg, transparent 0 calc(100% / ${days} - 1px), #1a244055 calc(100% / ${days} - 1px) calc(100% / ${days}))` }}>
                 {g.rows.map((row, i) => (
@@ -110,7 +115,7 @@ export function EventTimeline({ events, now, days = 14 }: { events: Ev[]; now: D
             </div>
           ))}
         </div>
-        <p className="mt-2 text-[11px] text-dim">Heures en UTC · trait doré = maintenant · survole une barre pour ses dates exactes.</p>
+        <p className="mt-2 text-[11px] text-dim">{tr("Heures en UTC · trait doré = maintenant · survole une barre pour ses dates exactes.")}</p>
       </div>
     </div>
   );

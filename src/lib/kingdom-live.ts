@@ -1,3 +1,4 @@
+import { msg } from "@/i18n/translate";
 /**
  * Données « en direct » d'un royaume relues à la source : événements
  * spéciaux en cours, course de préparation KvK et Flamedragon Tyrant.
@@ -207,12 +208,12 @@ function readDivision(v: unknown): TyrantDivision | null {
 }
 
 export const TYRANT_PHASES: Record<string, string> = {
-  preview: "Annonce",
-  signup: "Inscriptions",
-  battle: "Combat",
-  war: "Combat",
-  ended: "Terminé",
-  rest: "Pause",
+  preview: msg("Annonce"),
+  signup: msg("Inscriptions"),
+  battle: msg("Combat"),
+  war: msg("Combat"),
+  ended: msg("Terminé"),
+  rest: msg("Pause"),
 };
 
 export interface TyrantOverview {

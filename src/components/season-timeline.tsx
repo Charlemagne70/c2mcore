@@ -1,13 +1,14 @@
 import { Countdown } from "@/components/countdown";
 import { Glyph } from "@/components/glyphs";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { getT } from "@/i18n/server";
 
 type Season = { number: number; drawAt: Date | null; battleAt: Date | null; startsAt: Date };
 type Transfer = { number: number; date: Date; active: boolean; windowTo: Date | null; announced: boolean; totalGroups: number | null };
 
 type State = "done" | "now" | "next";
 
-const shortDate = (d: Date | null) => (d ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" }).format(d) : "—");
+const shortDate = (d: Date | null, tag: string) => (d ? new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" }).format(d) : "—");
 
 function Node({ state, icon, title, when, at, sub }: { state: State; icon: React.ReactNode; title: string; when: string; at?: Date; sub?: string }) {
   return (
@@ -29,7 +30,8 @@ function Node({ state, icon, title, when, at, sub }: { state: State; icon: React
 }
 
 /** Déroulé d'une saison KvK : tirage → préparation → bataille, avec la position actuelle. */
-export function SeasonTimeline({ season, now }: { season: Season; now: Date }) {
+export async function SeasonTimeline({ season, now }: { season: Season; now: Date }) {
+  const { t: tr, tag } = await getT();
   const draw = season.drawAt ?? season.startsAt;
   const battle = season.battleAt;
   const t = now.getTime();
@@ -41,10 +43,10 @@ export function SeasonTimeline({ season, now }: { season: Season; now: Date }) {
     <div>
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-[family-name:var(--font-display)] text-lg font-bold tracking-wide">
-          Saison <span className="gold-text">{season.number}</span>
+          {tr("Saison")} <span className="gold-text">{season.number}</span>
         </h3>
         <span className="text-xs text-dim">
-          {phase === 1 ? "en attente du tirage des affiches" : phase === 2 ? "préparation en cours" : "bataille passée"}
+          {phase === 1 ? tr("en attente du tirage des affiches") : phase === 2 ? tr("préparation en cours") : tr("bataille passée")}
         </span>
       </div>
       <div className="relative">
@@ -52,9 +54,9 @@ export function SeasonTimeline({ season, now }: { season: Season; now: Date }) {
           <div className="h-1 rounded-full bg-gradient-to-r from-gold-deep to-gold" style={{ width: `${phase === 1 ? 0 : 50 + progress / 2}%` }} />
         </div>
         <ol className="relative grid grid-cols-3">
-          <Node state={st(1)} icon={Glyph.crown("h-5 w-5")} title="Tirage des affiches" when={formatDateTime(draw)} at={draw} sub={season.drawAt ? "estimation" : undefined} />
-          <Node state={st(2)} icon={Glyph.hourglass("h-5 w-5")} title="Préparation" when={battle ? `${formatDate(draw)} → ${formatDate(battle)}` : "—"} sub="points de préparation par jour" />
-          <Node state={st(3)} icon={Glyph.swords("h-5 w-5")} title="Bataille" when={battle ? formatDateTime(battle) : "date inconnue"} at={battle ?? undefined} />
+          <Node state={st(1)} icon={Glyph.crown("h-5 w-5")} title={tr("Tirage des affiches")} when={formatDateTime(draw, tag)} at={draw} sub={season.drawAt ? tr("estimation") : undefined} />
+          <Node state={st(2)} icon={Glyph.hourglass("h-5 w-5")} title={tr("Préparation")} when={battle ? `${formatDate(draw, tag)} → ${formatDate(battle, tag)}` : "—"} sub={tr("points de préparation par jour")} />
+          <Node state={st(3)} icon={Glyph.swords("h-5 w-5")} title={tr("Bataille")} when={battle ? formatDateTime(battle, tag) : tr("date inconnue")} at={battle ?? undefined} />
         </ol>
       </div>
     </div>
@@ -62,8 +64,9 @@ export function SeasonTimeline({ season, now }: { season: Season; now: Date }) {
 }
 
 /** Rail des événements de transfert : terminés, fenêtre ouverte, à venir. */
-export function TransferRail({ events, now }: { events: Transfer[]; now: Date }) {
+export async function TransferRail({ events, now }: { events: Transfer[]; now: Date }) {
   // Les plus récents : derniers terminés, fenêtre ouverte, à venir.
+  const { t, tag } = await getT();
   const sorted = [...events].sort((a, b) => a.number - b.number).slice(-5);
   return (
     <div className="-mx-1 overflow-x-auto px-1 pb-2">
@@ -84,10 +87,10 @@ export function TransferRail({ events, now }: { events: Transfer[]; now: Date })
                   {open && <span className="absolute inset-0 animate-ping rounded-full border-2 border-good/60" aria-hidden />}
                   {e.number}
                 </span>
-                <span className={`mt-2 text-xs font-semibold ${upcoming || open ? "text-ink" : "text-dim"}`}>{shortDate(e.date)}</span>
-                <span className="text-[11px] text-dim">{e.totalGroups != null ? `${e.totalGroups} groupes` : "—"}</span>
+                <span className={`mt-2 text-xs font-semibold ${upcoming || open ? "text-ink" : "text-dim"}`}>{shortDate(e.date, tag)}</span>
+                <span className="text-[11px] text-dim">{e.totalGroups != null ? t("{n} groupes", { n: e.totalGroups }) : "—"}</span>
                 <span className={`mt-1 text-[10px] font-semibold uppercase tracking-wider ${open ? "text-good" : upcoming ? "text-gold" : "text-dim/70"}`}>
-                  {open ? `ouverte → ${shortDate(e.windowTo)}` : upcoming ? (e.announced ? "annoncé" : "estimé") : "terminé"}
+                  {open ? t("ouverte → {date}", { date: shortDate(e.windowTo, tag) }) : upcoming ? (e.announced ? t("annoncé") : t("estimé")) : t("terminé")}
                 </span>
               </div>
             </li>

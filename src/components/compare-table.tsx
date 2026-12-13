@@ -1,6 +1,7 @@
 import { ShareBar } from "@/components/charts";
 import { formatPower } from "@/lib/format";
 import type { MetricRow } from "@/lib/compare";
+import { getT } from "@/i18n/server";
 
 export function CompareTable({ rows, nameA, nameB, format }: {
   rows: MetricRow[];
@@ -36,14 +37,15 @@ export function CompareTable({ rows, nameA, nameB, format }: {
   );
 }
 
-export function PairForm({ action, a, b, placeholder }: { action: string; a?: string; b?: string; placeholder: string }) {
+export async function PairForm({ action, a, b, placeholder }: { action: string; a?: string; b?: string; placeholder: string }) {
+  const { t } = await getT();
   const input = "h-10 w-full rounded-xl border border-line bg-bg/70 px-3 placeholder:text-dim focus:border-gold focus:outline-none";
   return (
     <form action={action} className="grid gap-2 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-center">
       <input name="a" defaultValue={a} placeholder={`${placeholder} A`} aria-label={`${placeholder} A`} className={`${input} border-l-4 border-l-series-a`} />
       <span className="text-center text-dim">vs</span>
       <input name="b" defaultValue={b} placeholder={`${placeholder} B`} aria-label={`${placeholder} B`} className={`${input} border-l-4 border-l-series-b`} />
-      <button className="h-10 rounded-xl bg-gold px-5 font-semibold text-bg">Comparer</button>
+      <button className="h-10 rounded-xl bg-gold px-5 font-semibold text-bg">{t("Comparer")}</button>
     </form>
   );
 }

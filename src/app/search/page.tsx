@@ -5,8 +5,12 @@ import { redirect } from "next/navigation";
 import { searchPlayers } from "@/lib/queries";
 import { within } from "@/lib/sync/budget";
 import { ensureFreshPlayer } from "@/lib/sync/refresh";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "Recherche" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Recherche") };
+}
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q = "" } = await searchParams;
@@ -21,16 +25,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     }
   }
   const results = await searchPlayers(q);
+  const { t } = await getT();
   return (
     <div>
-      <PageTitle kicker="Recherche" title={q ? `Résultats pour « ${q} »` : "Rechercher un gouverneur"} />
+      <PageTitle kicker={t("Recherche")} title={q ? t("Résultats pour « {q} »", { q }) : t("Rechercher un gouverneur")} />
       <div className="mb-6 max-w-2xl"><SearchBox defaultValue={q} /></div>
       <Card>
         {results.length === 0 ? (
-          <Empty>{q ? "Aucun joueur trouvé." : "Tape un pseudo, un Governor ID ou un numéro de royaume."}</Empty>
+          <Empty>{q ? t("Aucun joueur trouvé.") : t("Tape un pseudo, un Governor ID ou un numéro de royaume.")}</Empty>
         ) : (
           <table className="w-full text-sm">
-            <thead><tr><th className={th}>Joueur</th><th className={th}>ID</th><th className={th}>Royaume</th><th className={`${th} text-right`}>Puissance</th></tr></thead>
+            <thead><tr><th className={th}>{t("Joueur")}</th><th className={th}>ID</th><th className={th}>{t("Royaume")}</th><th className={`${th} text-right`}>{t("Puissance")}</th></tr></thead>
             <tbody>
               {results.map((p) => (
                 <tr key={p.id} className={trow}>

@@ -7,24 +7,30 @@ import { Card, Empty, PageTitle } from "@/components/ui";
 import { compareMetrics, type MetricDef } from "@/lib/compare";
 import { predictKvk, type KingdomStrength } from "@/lib/kvk/predict";
 import { getEloTable, getKingdomStrength } from "@/lib/queries";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 
-export const metadata = { title: "Comparer deux royaumes" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Comparer deux royaumes") };
+}
 
 const METRICS: MetricDef<KingdomStrength>[] = [
-  { key: "total", label: "Puissance totale", get: (k) => k.totalPower },
-  { key: "top100", label: "Top 100", get: (k) => k.top100Power },
-  { key: "active", label: "Puissance active", get: (k) => k.activePower },
-  { key: "growth", label: "Croissance 7 j (‰)", get: (k) => (k.growth7d == null ? null : Math.round(k.growth7d * 1000)) },
-  { key: "elo", label: "Elo KvK", get: (k) => (k.elo ? Math.round(k.elo.rating) : null) },
+  { key: "total", label: msg("Puissance totale"), get: (k) => k.totalPower },
+  { key: "top100", label: msg("Top 100"), get: (k) => k.top100Power },
+  { key: "active", label: msg("Puissance active"), get: (k) => k.activePower },
+  { key: "growth", label: msg("Croissance 7 j (‰)"), get: (k) => (k.growth7d == null ? null : Math.round(k.growth7d * 1000)) },
+  { key: "elo", label: msg("Elo KvK"), get: (k) => (k.elo ? Math.round(k.elo.rating) : null) },
 ];
 
 export default async function CompareKingdomsPage({ searchParams }: { searchParams: Promise<{ a?: string; b?: string }> }) {
   const user = await getCurrentUser();
+  const { t } = await getT();
   if (!hasKvkTools(user)) {
     return (
       <div className="space-y-6">
-        <PageTitle kicker="Face à face" title="Comparer deux royaumes" />
-        <PremiumGate user={user} feature="La comparaison de royaumes" next="/compare/kingdoms" />
+        <PageTitle kicker={t("Face à face")} title={t("Comparer deux royaumes")} />
+        <PremiumGate user={user} feature={msg("La comparaison de royaumes")} next="/compare/kingdoms" />
       </div>
     );
   }
@@ -36,17 +42,17 @@ export default async function CompareKingdomsPage({ searchParams }: { searchPara
   ]);
   return (
     <div className="space-y-6">
-      <PageTitle kicker="Face à face" title="Comparer deux royaumes" />
-      <PairForm action="/compare/kingdoms" a={a} b={b} placeholder="N° de royaume" />
-      {(a && !ka) || (b && !kb) ? <Empty>Royaume sans données : {[a && !ka && a, b && !kb && b].filter(Boolean).join(", ")}</Empty> : null}
+      <PageTitle kicker={t("Face à face")} title={t("Comparer deux royaumes")} />
+      <PairForm action="/compare/kingdoms" a={a} b={b} placeholder={t("N° de royaume")} />
+      {(a && !ka) || (b && !kb) ? <Empty>{t("Royaume sans données :")} {[a && !ka && a, b && !kb && b].filter(Boolean).join(", ")}</Empty> : null}
       {ka && kb && (
         <>
-          <Card title="Pronostic KvK si ces royaumes s'affrontaient">
+          <Card title={t("Pronostic KvK si ces royaumes s'affrontaient")}>
             <WinGauge probA={predictKvk(ka, kb).probA} labelA={`#${ka.kingdomId}`} labelB={`#${kb.kingdomId}`} />
-            <Link href={`/kvk/predict?a=${ka.kingdomId}&b=${kb.kingdomId}`} className="mt-3 inline-block text-sm text-gold hover:underline">Détail du modèle →</Link>
+            <Link href={`/kvk/predict?a=${ka.kingdomId}&b=${kb.kingdomId}`} className="mt-3 inline-block text-sm text-gold hover:underline">{t("Détail du modèle →")}</Link>
           </Card>
-          <Card title="Statistiques">
-            <CompareTable rows={compareMetrics(ka, kb, METRICS)} nameA={`Royaume #${ka.kingdomId}`} nameB={`Royaume #${kb.kingdomId}`} />
+          <Card title={t("Statistiques")}>
+            <CompareTable rows={compareMetrics(ka, kb, METRICS.map((m) => ({ ...m, label: t(m.label) })))} nameA={t("Royaume #{id}", { id: ka.kingdomId })} nameB={t("Royaume #{id}", { id: kb.kingdomId })} />
           </Card>
         </>
       )}

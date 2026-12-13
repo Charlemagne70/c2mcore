@@ -6,6 +6,7 @@ import { Avatar } from "@/components/icons";
 import { Card, Empty, td, th, trow } from "@/components/ui";
 import { formatCount, formatPower } from "@/lib/format";
 import type { BoardEntry, KingdomEvents, TyrantDivision, WarPrep } from "@/lib/kingdom-live";
+import { useLocale, useT } from "@/i18n/client";
 
 interface Live {
   events: KingdomEvents | null;
@@ -13,16 +14,17 @@ interface Live {
   tyrant: (TyrantDivision & { kid: number; crowns: number }) | null;
 }
 
-const day = (t: number | null) =>
-  t ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(t)) : "—";
-const dayTime = (t: number | null) =>
-  t ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(t)) + " UTC" : "—";
+const day = (tag: string, t: number | null) =>
+  t ? new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(t)) : "—";
+const dayTime = (tag: string, t: number | null) =>
+  t ? new Intl.DateTimeFormat(tag, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }).format(new Date(t)) + " UTC" : "—";
 
 /**
  * Sections « en direct » d'une page royaume (relues à la source à l'affichage) :
  * événements spéciaux, course de préparation KvK et division Flamedragon Tyrant.
  */
 export function KingdomLive({ kid }: { kid: number }) {
+  const t = useT();
   const [data, setData] = useState<Live | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -46,7 +48,7 @@ export function KingdomLive({ kid }: { kid: number }) {
     return (
       <p role="status" className="flex items-center gap-2 text-sm text-dim">
         <span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
-        Chargement des événements, de la préparation KvK et du Tyrant…
+        {t("Chargement des événements, de la préparation KvK et du Tyrant…")}
       </p>
     );
   }
@@ -55,20 +57,22 @@ export function KingdomLive({ kid }: { kid: number }) {
       {data.prep && <PrepRace prep={data.prep} />}
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">{data.events && <SpecialEvents events={data.events} kid={kid} />}</div>
-        <div className="lg:col-span-2">{data.tyrant && <TyrantDivisionCard t={data.tyrant} />}</div>
+        <div className="lg:col-span-2">{data.tyrant && <TyrantDivisionCard d={data.tyrant} />}</div>
       </div>
     </div>
   );
 }
 
-function Board({ entries, kid, scoreLabel = "Score" }: { entries: BoardEntry[]; kid?: number; scoreLabel?: string }) {
+function Board({ entries, kid, scoreLabel }: { entries: BoardEntry[]; kid?: number; scoreLabel?: string }) {
+  const t = useT();
+  const { tag } = useLocale();
   return (
     <table className="w-full text-sm">
       <thead>
         <tr>
           <th className={th}>#</th>
-          <th className={th}>Joueur</th>
-          <th className={`${th} text-right`}>{scoreLabel}</th>
+          <th className={th}>{t("Joueur")}</th>
+          <th className={`${th} text-right`}>{scoreLabel ?? t("Score")}</th>
         </tr>
       </thead>
       <tbody>
@@ -82,7 +86,7 @@ function Board({ entries, kid, scoreLabel = "Score" }: { entries: BoardEntry[]; 
                 {e.kingdomId != null && e.kingdomId !== kid && <span className="ml-1.5 text-xs text-dim">#{e.kingdomId}</span>}
               </span>
             </td>
-            <td className={`${td} num text-right`}>{formatCount(e.score)}</td>
+            <td className={`${td} num text-right`}>{formatCount(e.score, tag)}</td>
           </tr>
         ))}
       </tbody>
@@ -92,13 +96,15 @@ function Board({ entries, kid, scoreLabel = "Score" }: { entries: BoardEntry[]; 
 
 /** Événements spéciaux en cours ou récents, avec leur dernier classement. */
 function SpecialEvents({ events, kid }: { events: KingdomEvents; kid: number }) {
+  const t = useT();
+  const { tag } = useLocale();
   const [open, setOpen] = useState(0);
   const list = events.events;
   const ev = list[open];
   return (
-    <Card title="Événements spéciaux">
+    <Card title={t("Événements spéciaux")}>
       {list.length === 0 ? (
-        <Empty>Aucun événement spécial relevé ces 7 derniers jours.</Empty>
+        <Empty>{t("Aucun événement spécial relevé ces 7 derniers jours.")}</Empty>
       ) : (
         <>
           <div className="mb-4 flex flex-wrap gap-2" role="tablist">
@@ -111,25 +117,25 @@ function SpecialEvents({ events, kid }: { events: KingdomEvents; kid: number }) 
                 className={`rounded-full border px-3 py-1 text-xs ${i === open ? "border-gold bg-gold/10 text-gold" : "border-line text-dim hover:border-gold/60 hover:text-ink"}`}
               >
                 {e.running && <span aria-hidden className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-good align-middle" />}
-                {e.name} · {day(e.startAt)}
+                {e.name} · {day(tag, e.startAt)}
               </button>
             ))}
           </div>
           {ev && (
             <>
               <p className="mb-3 text-xs text-dim">
-                {ev.running ? "En cours" : "Terminé"} · du {day(ev.startAt)} au {day(ev.endAt)}
-                {ev.capturedAt && <> · classement {ev.final ? "final" : "provisoire"} relevé le {dayTime(ev.capturedAt)}</>}
-                {ev.cutoff && <> · {ev.cutoff.rank}e place : {formatCount(ev.cutoff.score)} pts</>}
+                {ev.running ? t("En cours") : t("Terminé")} · {t("du {from} au {to}", { from: day(tag, ev.startAt), to: day(tag, ev.endAt) })}
+                {ev.capturedAt && <> · {ev.final ? t("classement final relevé le {date}", { date: dayTime(tag, ev.capturedAt) }) : t("classement provisoire relevé le {date}", { date: dayTime(tag, ev.capturedAt) })}</>}
+                {ev.cutoff && <> · {t("place {rank} : {score} pts", { rank: ev.cutoff.rank, score: formatCount(ev.cutoff.score, tag) })}</>}
               </p>
-              {ev.entries.length === 0 ? <Empty>Classement pas encore relevé.</Empty> : <Board entries={ev.entries} kid={kid} />}
+              {ev.entries.length === 0 ? <Empty>{t("Classement pas encore relevé.")}</Empty> : <Board entries={ev.entries} kid={kid} />}
             </>
           )}
         </>
       )}
       {events.upcoming.length > 0 && (
         <p className="mt-4 text-xs text-dim">
-          À venir : {events.upcoming.map((u) => `${u.name} (${day(u.startAt)})`).join(" · ")}
+          {t("À venir :")} {events.upcoming.map((u) => `${u.name} (${day(tag, u.startAt)})`).join(" · ")}
         </p>
       )}
     </Card>
@@ -141,37 +147,39 @@ function PrepRace({ prep }: { prep: WarPrep }) {
   const a = prep.totals.kid ?? 0;
   const b = prep.totals.opponent ?? 0;
   const share = a + b > 0 ? (a / (a + b)) * 100 : 50;
-  const status = prep.active ? `Jour ${prep.day ?? "?"} sur ${prep.daysTotal ?? 5}` : prep.phase === "done" ? "Préparation terminée" : "Hors préparation";
+  const t = useT();
+  const { tag } = useLocale();
+  const status = prep.active ? t("Jour {day} sur {total}", { day: prep.day ?? "?", total: prep.daysTotal ?? 5 }) : prep.phase === "done" ? t("Préparation terminée") : t("Hors préparation");
   return (
-    <Card title={`Préparation KvK${prep.season ? ` · saison ${prep.season}` : ""}`} action={<span className="text-xs text-dim">{status}</span>}>
+    <Card title={`${t("Préparation KvK")}${prep.season ? ` · ${t("saison {n}", { n: prep.season })}` : ""}`} action={<span className="text-xs text-dim">{status}</span>}>
       {prep.opponent == null ? (
-        <Empty>Pas d&apos;adversaire connu pour cette saison.</Empty>
+        <Empty>{t("Pas d'adversaire connu pour cette saison.")}</Empty>
       ) : (
         <div className="space-y-5">
           <div>
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span className="font-semibold text-ink">
                 #{prep.kid} <span className="num ml-1 text-gold">{formatPower(a)}</span>
-                {prep.winner === prep.kid && <span className="ml-2 text-xs text-good">🏆 gagne la préparation</span>}
+                {prep.winner === prep.kid && <span className="ml-2 text-xs text-good">🏆 {t("gagne la préparation")}</span>}
               </span>
               <span className="text-right font-semibold text-ink">
-                {prep.winner === prep.opponent && <span className="mr-2 text-xs text-good">🏆 gagne la préparation</span>}
+                {prep.winner === prep.opponent && <span className="mr-2 text-xs text-good">🏆 {t("gagne la préparation")}</span>}
                 <span className="num mr-1 text-series-b">{formatPower(b)}</span>
                 <Link href={`/kingdoms/${prep.opponent}`} className="hover:text-gold">#{prep.opponent}</Link>
               </span>
             </div>
-            <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-line/60" role="img" aria-label={`#${prep.kid} ${Math.round(share)} % des points`}>
+            <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-line/60" role="img" aria-label={`#${prep.kid} ${t("{pct} % des points", { pct: Math.round(share) })}`}>
               <span className="h-full bg-gold" style={{ width: `${share}%` }} />
               <span className="ml-0.5 h-full flex-1 bg-series-b" />
             </div>
-            {prep.battleAt && <p className="mt-2 text-xs text-dim">Bataille le {dayTime(prep.battleAt)}</p>}
+            {prep.battleAt && <p className="mt-2 text-xs text-dim">{t("Bataille le {date}", { date: dayTime(tag, prep.battleAt) })}</p>}
           </div>
 
           {prep.days.length > 0 && (
             <div className="grid grid-cols-5 gap-2">
               {prep.days.map((d) => (
                 <div key={d.stage} className={`rounded-lg border px-2 py-2 text-center ${d.state === "done" ? "border-line" : "border-dashed border-line/70"}`}>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">Jour {d.stage}</div>
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-dim">{t("Jour {n}", { n: d.stage })}</div>
                   <div className={`num text-sm font-semibold ${d.leader === prep.kid ? "text-gold" : "text-ink"}`}>{formatPower(d.kid)}</div>
                   <div className={`num text-xs ${d.leader === prep.opponent ? "text-series-b" : "text-dim"}`}>{formatPower(d.opponent)}</div>
                 </div>
@@ -183,27 +191,27 @@ function PrepRace({ prep }: { prep: WarPrep }) {
             {prep.board && (
               <div>
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-dim">
-                  Meilleurs contributeurs (deux royaumes){prep.board.final ? "" : " · provisoire"}
+                  {t("Meilleurs contributeurs (deux royaumes)")}{prep.board.final ? "" : ` · ${t("provisoire")}`}
                 </h3>
-                <Board entries={prep.board.entries.slice(0, 15)} kid={prep.kid} scoreLabel="Points" />
+                <Board entries={prep.board.entries.slice(0, 15)} kid={prep.kid} scoreLabel={t("Points")} />
               </div>
             )}
             {prep.history.length > 0 && (
               <div>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-dim">Préparations précédentes</h3>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-dim">{t("Préparations précédentes")}</h3>
                 <table className="w-full text-sm">
                   <tbody>
                     {prep.history.map((h) => (
                       <tr key={h.season} className={trow}>
                         <td className={`${td} num font-semibold`}>S{h.season}</td>
                         <td className={td}>
-                          contre {h.opponent != null ? <Link href={`/kingdoms/${h.opponent}`} className="text-gold hover:underline">#{h.opponent}</Link> : "?"}
+                          {t("contre")} {h.opponent != null ? <Link href={`/kingdoms/${h.opponent}`} className="text-gold hover:underline">#{h.opponent}</Link> : "?"}
                         </td>
                         <td className={`${td} num text-right`}>
                           {formatPower(h.points)} – {formatPower(h.opponentPoints)}
                         </td>
                         <td className={`${td} text-right text-xs`}>
-                          {h.winner == null ? <span className="text-dim">—</span> : h.winner === prep.kid ? <span className="text-good">gagnée</span> : <span className="text-critical">perdue</span>}
+                          {h.winner == null ? <span className="text-dim">—</span> : h.winner === prep.kid ? <span className="text-good">{t("gagnée")}</span> : <span className="text-critical">{t("perdue")}</span>}
                         </td>
                       </tr>
                     ))}
@@ -219,30 +227,32 @@ function PrepRace({ prep }: { prep: WarPrep }) {
 }
 
 /** Division Flamedragon Tyrant du royaume et son Tyran régnant. */
-function TyrantDivisionCard({ t }: { t: TyrantDivision & { kid: number; crowns: number } }) {
+function TyrantDivisionCard({ d }: { d: TyrantDivision & { kid: number; crowns: number } }) {
+  const t = useT();
+  const { tag } = useLocale();
   return (
-    <Card title="Flamedragon Tyrant" action={<Link href={`/tyrant?g=${t.groupId}`} className="text-xs text-gold">Division {t.groupId} →</Link>}>
+    <Card title="Flamedragon Tyrant" action={<Link href={`/tyrant?g=${d.groupId}`} className="text-xs text-gold">{t("Division {n}", { n: d.groupId })} →</Link>}>
       <p className="mb-3 text-xs text-dim">
-        Division {t.groupId} · royaumes #{t.kidMin} à #{t.kidMax}
-        {t.crowns > 0 && <> · <span className="text-gold">{t.crowns} couronne{t.crowns > 1 ? "s" : ""} pour ce royaume</span></>}
+        {t("Division {n}", { n: d.groupId })} · {t("royaumes #{min} à #{max}", { min: d.kidMin ?? "?", max: d.kidMax ?? "?" })}
+        {d.crowns > 0 && <> · <span className="text-gold">{d.crowns > 1 ? t("{n} couronnes pour ce royaume", { n: d.crowns }) : t("{n} couronne pour ce royaume", { n: d.crowns })}</span></>}
       </p>
-      {t.tyrant ? (
+      {d.tyrant ? (
         <div className="flex items-center gap-3 rounded-xl border border-gold/40 bg-gold/5 px-4 py-3">
-          <Avatar src={t.tyrant.avatar} name={t.tyrant.name} size="md" ring />
+          <Avatar src={d.tyrant.avatar} name={d.tyrant.name} size="md" ring />
           <div className="min-w-0">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">👑 Tyran régnant</div>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">👑 {t("Tyran régnant")}</div>
             <div className="truncate font-semibold text-ink">
-              {t.tyrant.alliance && <span className="text-ink/70">[{t.tyrant.alliance}] </span>}
-              {t.tyrant.playerId ? <Link href={`/players/${t.tyrant.playerId}`} className="hover:text-gold">{t.tyrant.name}</Link> : t.tyrant.name}
+              {d.tyrant.alliance && <span className="text-ink/70">[{d.tyrant.alliance}] </span>}
+              {d.tyrant.playerId ? <Link href={`/players/${d.tyrant.playerId}`} className="hover:text-gold">{d.tyrant.name}</Link> : d.tyrant.name}
             </div>
             <div className="text-xs text-dim">
-              {t.tyrant.kingdomId != null && <Link href={`/kingdoms/${t.tyrant.kingdomId}`} className="hover:text-gold">#{t.tyrant.kingdomId}</Link>}
-              {t.tyrant.crownedAt && <> · couronné le {day(t.tyrant.crownedAt)}</>}
+              {d.tyrant.kingdomId != null && <Link href={`/kingdoms/${d.tyrant.kingdomId}`} className="hover:text-gold">#{d.tyrant.kingdomId}</Link>}
+              {d.tyrant.crownedAt && <> · {t("couronné le {date}", { date: day(tag, d.tyrant.crownedAt) })}</>}
             </div>
           </div>
         </div>
       ) : (
-        <Empty>Pas de Tyran couronné dans cette division.</Empty>
+        <Empty>{t("Pas de Tyran couronné dans cette division.")}</Empty>
       )}
     </Card>
   );

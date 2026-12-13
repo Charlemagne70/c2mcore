@@ -15,8 +15,12 @@ import { records, seasonHighlights, seasonSummaries } from "@/lib/kvk/history";
 import { brierScore, predictKvk } from "@/lib/kvk/predict";
 import { nowMs } from "@/lib/time";
 import { getEloTable, getKingdomBoard, getKingdomStrengths, getLatestSeason, getPastMatches } from "@/lib/queries";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "KvK & prédictions" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("KvK & prédictions") };
+}
 
 export default async function KvkPage({ searchParams }: { searchParams: Promise<{ k?: string }> }) {
   await connection();

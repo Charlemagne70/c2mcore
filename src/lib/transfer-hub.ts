@@ -1,20 +1,22 @@
 import { memo } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { netTransfers } from "@/lib/transfers";
+import { makeT, msg, type T } from "@/i18n/translate";
 
 /** Palier de contenu d'un groupe (libellé Jeabslist) en français lisible. */
-export function tierLabel(tier: string | null | undefined): string | null {
+const KNOWN_TIERS: Record<string, string> = {
+  AdvTGResearch: msg("Recherche or vrai avancée"),
+  GovCharmRaise: msg("Talismans du gouverneur"),
+  WarAcademy: msg("Académie de guerre"),
+};
+
+export function tierLabel(tier: string | null | undefined, t: T = makeT({})): string | null {
   if (!tier) return null;
   const gen = tier.match(/^Gen(\d+)$/);
-  if (gen) return `Héros génération ${gen[1]}`;
+  if (gen) return t("Héros génération {n}", { n: gen[1] });
   const tg = tier.match(/^TG(\d+)$/);
-  if (tg) return `Or vrai ${tg[1]}`;
-  const known: Record<string, string> = {
-    AdvTGResearch: "Recherche or vrai avancée",
-    GovCharmRaise: "Talismans du gouverneur",
-    WarAcademy: "Académie de guerre",
-  };
-  return known[tier] ?? tier;
+  if (tg) return t("Or vrai {n}", { n: tg[1] });
+  return KNOWN_TIERS[tier] ? t(KNOWN_TIERS[tier]) : tier;
 }
 
 export interface GroupRow {

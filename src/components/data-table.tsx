@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AllianceFlag, Avatar } from "@/components/icons";
 import { formatDate, formatPercent, formatPower } from "@/lib/format";
+import { useLocale, useT } from "@/i18n/client";
 
 /** Valeurs de cellule sérialisables (passées depuis un composant serveur). */
 export type PlayerRef = { id: string; nickname: string; avatarUrl?: string | null; allianceId?: string | null; allianceTag?: string | null };
@@ -46,17 +47,17 @@ function searchText(row: Row, columns: Column[]): string {
     .toLowerCase();
 }
 
-function renderCell(v: Cell, kind: Column["kind"]) {
+function renderCell(v: Cell, kind: Column["kind"], tag: string) {
   if (v == null || v === "") return <span className="text-dim">—</span>;
   switch (kind) {
     case "power":
       return formatPower(v as number);
     case "int":
-      return (v as number).toLocaleString("fr-FR");
+      return (v as number).toLocaleString(tag);
     case "percent":
-      return formatPercent(v as number);
+      return formatPercent(v as number, 0, tag);
     case "date":
-      return <span className="text-dim">{formatDate(new Date(v as string))}</span>;
+      return <span className="text-dim">{formatDate(new Date(v as string), tag)}</span>;
     case "kingdom":
       return (
         <Link href={`/kingdoms/${v}`} className="num inline-flex rounded-md border border-gold/35 bg-gradient-to-b from-gold/20 to-gold/5 px-1.5 py-0.5 text-xs font-bold text-gold-hi shadow-[0_0_12px_-4px_var(--gold)] transition hover:border-gold">
@@ -100,8 +101,8 @@ export function DataTable({
   initialSort,
   pageSize = 50,
   facet,
-  placeholder = "Filtrer…",
-  empty = "Aucune ligne.",
+  placeholder,
+  empty,
   rank = true,
 }: {
   columns: Column[];
@@ -114,6 +115,10 @@ export function DataTable({
   empty?: string;
   rank?: boolean;
 }) {
+  const t = useT();
+  const { tag } = useLocale();
+  placeholder ??= t("Filtrer…");
+  empty ??= t("Aucune ligne.");
   const [query, setQuery] = useState("");
   const [facetValue, setFacetValue] = useState("");
   const [sort, setSort] = useState(initialSort ?? { key: columns[0].key, desc: true });
@@ -196,13 +201,13 @@ export function DataTable({
             aria-label={facet.label}
             className="h-9 max-w-56 rounded-lg border border-line bg-bg/70 px-2 text-sm"
           >
-            <option value="">{facet.label} : toutes</option>
+            <option value="">{t("{label} : toutes", { label: facet.label })}</option>
             {facetOptions.map(([v, label]) => (
               <option key={v} value={v}>{label}</option>
             ))}
           </select>
         )}
-        <span className="ml-auto text-xs text-dim">{filtered.length.toLocaleString("fr-FR")} ligne{filtered.length > 1 ? "s" : ""}</span>
+        <span className="ml-auto text-xs text-dim">{filtered.length > 1 ? t("{n} lignes", { n: filtered.length.toLocaleString(tag) }) : t("{n} ligne", { n: filtered.length.toLocaleString(tag) })}</span>
       </div>
 
       {filtered.length === 0 ? (
@@ -233,7 +238,7 @@ export function DataTable({
                   {rank && <td className={`${td} num w-10 text-dim`}>{current * pageSize + i + 1}</td>}
                   {columns.map((c) => (
                     <td key={c.key} className={`${td} ${NUMERIC.has(c.kind) && c.kind !== "kingdom" ? "num text-right" : ""} ${c.wide ? "hidden md:table-cell" : ""}`}>
-                      {renderCell(r[c.key], c.kind)}
+                      {renderCell(r[c.key], c.kind, tag)}
                     </td>
                   ))}
                 </tr>

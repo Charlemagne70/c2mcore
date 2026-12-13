@@ -17,8 +17,13 @@ import { predictKvk } from "@/lib/kvk/predict";
 import { DAY_INFO, ITEMS, MILESTONES, prepDays } from "@/lib/kvk/prep";
 import { getEloTable, getKingdomBoard, getKingdomStrengths } from "@/lib/queries";
 import { nowMs } from "@/lib/time";
+import { getT } from "@/i18n/server";
+import { msg } from "@/i18n/translate";
 
-export const metadata = { title: "Atelier KvK : prévision, planning et simulateur" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Atelier KvK : prévision, planning et simulateur") };
+}
 
 const dayFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const tone = (p: number) => (p >= 0.55 ? "text-good" : p <= 0.45 ? "text-critical" : "text-gold");
@@ -92,7 +97,7 @@ Atelier KvK
       </section>
 
       {!open ? (
-        <PremiumGate user={user} feature="L'atelier KvK" next="/atelier" />
+        <PremiumGate user={user} feature={msg("L'atelier KvK")} next="/atelier" />
       ) : (
         <AtelierTabs
           tabs={[

@@ -1,14 +1,19 @@
 import { BattleSimulator } from "@/components/sim/battle-sim";
 import { PageTitle } from "@/components/ui";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: "Simulateur de combat" };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("Simulateur de combat") };
+}
 
-export default function SimulatorPage() {
+export default async function SimulatorPage() {
+  const { t } = await getT();
   return (
     <div className="space-y-6">
-      <PageTitle kicker="Outil" title={<>Simulateur de <span className="text-gold">combat</span></>}>
+      <PageTitle kicker={t("Outil")} title={t("Simulateur de combat")}>
         <span className="text-sm text-dim">
-          Compose deux armées (troupes, héros, bonus) et vois qui gagne, avec les pertes de chaque camp, sur 100 combats simulés.
+          {t("Compose deux armées (troupes, héros, bonus) et vois qui gagne, avec les pertes de chaque camp, sur 100 combats simulés.")}
         </span>
       </PageTitle>
       <BattleSimulator />

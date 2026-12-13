@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useLocale, useT } from "@/i18n/client";
 
 interface Group { group: number; minKingdom: number; maxKingdom: number; capOrdinary: number | null; capLeading: number | null }
 
-const fmt = (v: number) => (v >= 1e9 ? `${(v / 1e9).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} G` : `${Math.round(v / 1e6).toLocaleString("fr-FR")} M`);
+const fmtWith = (tag: string) => (v: number) => (v >= 1e9 ? `${(v / 1e9).toLocaleString(tag, { maximumFractionDigits: 2 })} G` : `${Math.round(v / 1e6).toLocaleString(tag)} M`);
 
 /** « 620 », « 620M », « 1,2G » ou « 1.2B » → puissance ; un nombre seul est lu en millions. */
 export function parsePower(raw: string): number | null {
@@ -28,6 +29,8 @@ function Line({ ok, children }: { ok: boolean | null; children: React.ReactNode 
 
 /** Vérifie un transfert : même groupe, puissance sous le plafond (royaume ordinaire ou « leading »). */
 export function TransferCheck({ groups, defaultFrom }: { groups: Group[]; defaultFrom: number | null }) {
+  const tr = useT();
+  const fmt = fmtWith(useLocale().tag);
   const [power, setPower] = useState("");
   const [from, setFrom] = useState(defaultFrom ? String(defaultFrom) : "");
   const [to, setTo] = useState("");
@@ -44,41 +47,41 @@ export function TransferCheck({ groups, defaultFrom }: { groups: Group[]; defaul
   return (
     <div className="grid gap-5 md:grid-cols-[1fr_1.1fr]">
       <div className="grid gap-3 sm:grid-cols-3 md:grid-cols-1">
-        <label className="text-xs text-dim">Ta puissance
-          <input value={power} onChange={(e) => setPower(e.target.value)} placeholder="ex. 620M ou 1,2G" className={`${input} mt-1`} inputMode="decimal" />
+        <label className="text-xs text-dim">{tr("Ta puissance")}
+          <input value={power} onChange={(e) => setPower(e.target.value)} placeholder={tr("ex. 620M ou 1,2G")} className={`${input} mt-1`} inputMode="decimal" />
         </label>
-        <label className="text-xs text-dim">Royaume de départ
-          <input value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ""))} placeholder="ex. 265" className={`${input} mt-1`} inputMode="numeric" />
+        <label className="text-xs text-dim">{tr("Royaume de départ")}
+          <input value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ""))} placeholder={tr("ex. 265")} className={`${input} mt-1`} inputMode="numeric" />
         </label>
-        <label className="text-xs text-dim">Royaume visé
-          <input value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ""))} placeholder="ex. 240" className={`${input} mt-1`} inputMode="numeric" />
+        <label className="text-xs text-dim">{tr("Royaume visé")}
+          <input value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ""))} placeholder={tr("ex. 240")} className={`${input} mt-1`} inputMode="numeric" />
         </label>
       </div>
 
       <div className="rounded-2xl border border-line-soft bg-bg/30 p-4 text-sm">
         {!ready ? (
           <p className="text-dim">
-            Indique ta puissance et les deux royaumes.
-            {gf && <> Depuis #{f}, tu peux viser les royaumes <span className="num text-ink">#{gf.minKingdom} à #{gf.maxKingdom}</span> (groupe {gf.group}).</>}
-            {f && !gf && <> Le royaume #{f} n&apos;est dans aucun groupe de l&apos;événement en cours.</>}
+            {tr("Indique ta puissance et les deux royaumes.")}
+            {gf && <> {tr("Depuis #{from}, tu peux viser les royaumes #{min} à #{max} (groupe {group}).", { from: f!, min: gf.minKingdom, max: gf.maxKingdom, group: gf.group })}</>}
+            {f && !gf && <> {tr("Le royaume #{id} n'est dans aucun groupe de l'événement en cours.", { id: f })}</>}
           </p>
         ) : (
           <>
             <p className={`text-lg font-bold ${same && gt!.capOrdinary != null && p! <= gt!.capOrdinary ? "text-good" : "text-critical"}`}>
-              {same && gt!.capOrdinary != null && p! <= gt!.capOrdinary ? "Transfert possible" : "Transfert impossible"}
+              {same && gt!.capOrdinary != null && p! <= gt!.capOrdinary ? tr("Transfert possible") : tr("Transfert impossible")}
             </p>
             <ul className="mt-3 space-y-2">
               <Line ok={same}>
-                {same ? <>Même groupe de transfert (groupe {gf!.group}).</> : <>Groupes différents : #{f} est dans le groupe {gf!.group}, #{t} dans le groupe {gt!.group}.</>}
+                {same ? tr("Même groupe de transfert (groupe {group}).", { group: gf!.group }) : tr("Groupes différents : #{from} est dans le groupe {g1}, #{to} dans le groupe {g2}.", { from: f!, g1: gf!.group, to: t!, g2: gt!.group })}
               </Line>
               <Line ok={gt!.capOrdinary == null ? null : p! <= gt!.capOrdinary}>
-                Vers un royaume ordinaire : plafond <span className="num text-ink">{gt!.capOrdinary ? fmt(gt!.capOrdinary) : "inconnu"}</span>, toi <span className="num text-ink">{fmt(p!)}</span>.
+                {tr("Vers un royaume ordinaire : plafond")} <span className="num text-ink">{gt!.capOrdinary ? fmt(gt!.capOrdinary) : tr("inconnu")}</span>, {tr("toi")} <span className="num text-ink">{fmt(p!)}</span>.
               </Line>
               <Line ok={gt!.capLeading == null ? null : p! <= gt!.capLeading}>
-                Si #{t} est un royaume « leading » : plafond <span className="num text-ink">{gt!.capLeading ? fmt(gt!.capLeading) : "inconnu"}</span>.
+                {tr("Si #{id} est un royaume « leading » : plafond", { id: t! })} <span className="num text-ink">{gt!.capLeading ? fmt(gt!.capLeading) : tr("inconnu")}</span>.
               </Line>
             </ul>
-            <p className="mt-3 text-xs text-dim">Il faut aussi des places libres et l&apos;objet de transfert en jeu ; le statut « leading » est attribué par le jeu au début de l&apos;événement.</p>
+            <p className="mt-3 text-xs text-dim">{tr("Il faut aussi des places libres et l'objet de transfert en jeu ; le statut « leading » est attribué par le jeu au début de l'événement.")}</p>
           </>
         )}
       </div>

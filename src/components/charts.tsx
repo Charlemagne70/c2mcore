@@ -1,10 +1,11 @@
 import { formatDate, formatPower } from "@/lib/format";
+import { getT } from "@/i18n/server";
 
 /**
  * Courbe d'évolution (une série) en SVG pur, rendue côté serveur.
  * Survol : chaque point porte une zone de survol plus large avec <title>.
  */
-export function PowerChart({
+export async function PowerChart({
   points,
   label,
   height = 240,
@@ -13,8 +14,9 @@ export function PowerChart({
   label: string;
   height?: number;
 }) {
+  const { t } = await getT();
   if (points.length < 2) {
-    return <p className="text-sm text-dim">Pas encore assez d&apos;historique pour tracer une courbe.</p>;
+    return <p className="text-sm text-dim">{t("Pas encore assez d'historique pour tracer une courbe.")}</p>;
   }
   const W = 1000;
   const H = height;

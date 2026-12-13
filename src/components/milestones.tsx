@@ -16,7 +16,7 @@ const ICON: Record<string, (c?: string) => React.ReactNode> = {
 export async function Milestones({ items, scroll = false }: { items: Milestone[]; scroll?: boolean }) {
   const { t, tag } = await getT();
   if (items.length === 0) {
-    return <p className="text-sm text-dim">Les prochaines échéances apparaissent après la synchro quotidienne.</p>;
+    return <p className="text-sm text-dim">{t("Les prochaines échéances apparaissent après la synchro quotidienne.")}</p>;
   }
   return (
     // scroll : sur téléphone, une rangée qui défile au doigt plutôt qu'une pile.

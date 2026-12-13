@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useT } from "@/i18n/client";
 
 /** « Mon royaume », mémorisé dans ce navigateur (rien n'est envoyé au serveur). */
 const KEY = "c2m:my-kingdom";
@@ -45,6 +46,7 @@ export function setMyKingdom(kid: number | null) {
 export function KingdomPicker({ current }: { current: number | null }) {
   const router = useRouter();
   const path = usePathname();
+  const t = useT();
   const mine = useMyKingdom();
   const [value, setValue] = useState(current ? String(current) : "");
 
@@ -68,18 +70,18 @@ export function KingdomPicker({ current }: { current: number | null }) {
           value={value}
           onChange={(e) => setValue(e.target.value)}
           inputMode="numeric"
-          placeholder="N° de royaume"
-          aria-label="N° de royaume"
+          placeholder={t("N° de royaume")}
+          aria-label={t("N° de royaume")}
           className="num h-10 w-40 rounded-lg border border-line bg-bg/70 pl-7 pr-3 text-sm placeholder:text-dim focus:border-gold focus:outline-none"
         />
       </label>
-      <button className="btn-gold h-10 rounded-lg px-4 text-sm">Afficher</button>
+      <button className="btn-gold h-10 rounded-lg px-4 text-sm">{t("Afficher")}</button>
       {mine && mine !== current && (
         <button type="button" onClick={() => router.push(`${path}?kid=${mine}`, { scroll: false })} className="h-10 rounded-lg border border-line px-3 text-sm text-dim hover:border-gold hover:text-gold">
-          ★ Mon royaume #{mine}
+          ★ {t("Mon royaume #{id}", { id: mine })}
         </button>
       )}
-      {current && mine === current && <span className="text-xs text-gold">★ mémorisé comme ton royaume</span>}
+      {current && mine === current && <span className="text-xs text-gold">★ {t("mémorisé comme ton royaume")}</span>}
     </form>
   );
 }

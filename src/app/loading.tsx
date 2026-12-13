@@ -1,7 +1,10 @@
 /** Squelette affiché pendant le chargement d'une page. */
-export default function Loading() {
+import { getT } from "@/i18n/server";
+
+export default async function Loading() {
+  const { t } = await getT();
   return (
-    <div className="animate-pulse space-y-6" aria-busy="true" aria-label="Chargement">
+    <div className="animate-pulse space-y-6" aria-busy="true" aria-label={t("Chargement")}>
       <div className="space-y-3">
         <div className="h-3 w-24 rounded bg-elev-2" />
         <div className="h-8 w-72 rounded bg-elev-2" />
