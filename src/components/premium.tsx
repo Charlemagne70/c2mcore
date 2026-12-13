@@ -25,6 +25,7 @@ export async function FeatureTable() {
     },
   ];
   return (
+    <div className="-mx-1 overflow-x-auto px-1">
     <table className="w-full text-sm">
       <thead><tr><th className={th}>{t("Fonction")}</th><th className={`${th} text-center`}>{t("Gratuit")}</th><th className={`${th} text-center text-gold`}>Premium</th></tr></thead>
       <tbody>
@@ -37,6 +38,7 @@ export async function FeatureTable() {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
