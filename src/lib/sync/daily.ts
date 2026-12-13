@@ -246,3 +246,35 @@ function parseEnvelope(env: MpPlayerEnvelope, log: (m: string) => void) {
     return { success: false as const };
   }
 }
+
+/**
+ * Fiches en attente (PlayerLead) avec le quota MightPulse restant au-dessus de
+ * la réserve : rattrapage ponctuel, en plus de Jeabslist (pistes les plus
+ * anciennes d'abord, Jeabslist part des petits numéros de royaume).
+ */
+export async function runMightPulseLeads(client: MightPulseClient, log: (m: string) => void = console.log) {
+  const usage = await client.usage();
+  const startRemaining = usage.data.daily.remaining;
+  const remaining = () => client.lastRate?.remainingDay ?? startRemaining;
+  const canSpend = (n = 1) => remaining() - n >= SYNC.onDemandReserve;
+  const r = { batches: 0, players: 0, requests: 0 };
+  log(`[mp-leads] budget ${Math.max(0, startRemaining - SYNC.onDemandReserve)} requêtes (réserve ${SYNC.onDemandReserve})`);
+  while (canSpend(50)) {
+    const leads = await prisma.playerLead.findMany({ orderBy: { discoveredAt: "asc" }, select: { id: true }, take: 50 });
+    if (leads.length === 0) break;
+    const ids = leads.map((l) => l.id);
+    const { data } = await client.players(ids, { include: PLAYER_BATCH_INCLUDE });
+    for (const env of listOf<MpPlayerEnvelope>(data as Record<string, unknown>, "players")) {
+      const parsed = parseEnvelope(env, log);
+      if (parsed.success) {
+        await ingestPlayer(parsed.data, "MIGHTPULSE", { markRefreshed: true });
+        r.players++;
+      }
+    }
+    await prisma.playerLead.deleteMany({ where: { id: { in: ids } } });
+    r.batches++;
+    if (r.batches % 40 === 0) log(`[mp-leads] ${r.players} joueurs, reste ${remaining()} requêtes`);
+  }
+  r.requests = startRemaining - remaining();
+  return r;
+}

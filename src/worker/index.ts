@@ -8,13 +8,13 @@
  *     membres, vainqueurs KvK), puis fiches des joueurs connus seulement par
  *     leur ID, par tranches de 10 min (lots Ultra, puis fiches une à une).
  * Chaque source est facultative : le worker utilise celles qui ont une clé.
- * Lancement : npm run worker  |  une seule fois : npm run worker -- --once daily|kvk|kvk-scores|jeabslist
+ * Lancement : npm run worker  |  une seule fois : npm run worker -- --once daily|kvk|kvk-scores|jeabslist|mp-leads
  */
 import { runGiftcodes } from "@/lib/sync/giftcodes";
 import "dotenv/config";
 import { prisma } from "@/lib/db";
 import { getJeabslist, getMightPulse, SYNC } from "@/lib/sync/client";
-import { runDaily } from "@/lib/sync/daily";
+import { runDaily, runMightPulseLeads } from "@/lib/sync/daily";
 import { runJeabslistDaily } from "@/lib/sync/jeabslist";
 import { runJeabslistLeads } from "@/lib/sync/jeabslist-players";
 import { runJeabslistGear } from "@/lib/sync/jeabslist-gear";
@@ -57,6 +57,7 @@ async function main() {
 
   const jobs = {
     daily: () => (mp ? logged("daily", () => runDaily(mp), (r) => ({ requests: r.requests, items: r.players + r.rotated + r.leads })) : null),
+    "mp-leads": () => (mp ? logged("mp-leads", () => runMightPulseLeads(mp), (r) => ({ requests: r.requests, items: r.players })) : null),
     kvk: () => (mp ? logged("kvk", () => runKvk(mp), (r) => ({ items: r.matches })) : null),
     "kvk-scores": () => (mp ? logged("kvk-scores", () => runKvk(mp, { withScores: true }), (r) => ({ requests: r.scored + 1, items: r.scored })) : null),
     giftcodes: () => logged("giftcodes", () => runGiftcodes(), (r) => ({ requests: 1, items: r.listed })),
