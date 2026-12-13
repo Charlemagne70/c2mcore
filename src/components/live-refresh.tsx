@@ -10,8 +10,18 @@ const MAX_TRIES = 3;
 type State =
   | { kind: "idle" }
   | { kind: "loading"; slow: boolean; startedAt: number }
-  | { kind: "done" }
+  | { kind: "done"; gear: Gear | null }
   | { kind: "failed"; message: string };
+
+interface Gear { status: "ok" | "hidden" | "unavailable"; heroes: number; equipped: number; fetched: boolean }
+
+/** Ce que la barre dit de l'équipement des héros, vérifié après la mise à jour. */
+function gearNote(g: Gear | null): string | null {
+  if (!g) return null;
+  if (g.status === "ok") return `équipement à jour (${g.equipped} héros équipé${g.equipped > 1 ? "s" : ""})`;
+  if (g.status === "hidden") return "équipement masqué par le joueur";
+  return "équipement indisponible pour le moment";
+}
 
 const FAILED: Record<string, string> = {
   no_budget: "Quota de mise à jour du jour atteint : données de la dernière synchro.",
@@ -34,7 +44,7 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
     if (state.kind !== "loading") return;
     const timer = setInterval(() => {
       const t = (Date.now() - state.startedAt) / 1000;
-      setPct(Math.min(95, Math.round(95 * (1 - Math.exp(-t / 2.2)))));
+      setPct(Math.min(95, Math.round(95 * (1 - Math.exp(-t / 3)))));
     }, 100);
     return () => clearInterval(timer);
   }, [state]);
@@ -49,21 +59,23 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
       setState({ kind: "loading", slow: n > 1, startedAt: started.current });
       let outcome = "error";
       let updatedAt: string | null = null;
+      let gear: Gear | null = null;
       try {
         const res = await fetch(`/api/ui/players/${encodeURIComponent(id)}/refresh`, { method: "POST" });
-        const body = (await res.json()) as { outcome?: string; refreshedAt?: string | null };
+        const body = (await res.json()) as { outcome?: string; refreshedAt?: string | null; gear?: Gear | null };
         outcome = body.outcome ?? (res.status === 429 ? "rate_limited" : "error");
         updatedAt = body.refreshedAt ?? null;
+        gear = body.gear ?? null;
       } catch {
         /* réseau : traité comme une erreur */
       }
       if (cancelled) return;
       const changed = !!updatedAt && updatedAt !== refreshedAt;
-      if (changed || outcome === "refreshed") {
+      if (changed || outcome === "refreshed" || gear?.fetched) {
         router.refresh();
         setPct(100);
-        setState({ kind: "done" });
-        timer = setTimeout(() => !cancelled && setState({ kind: "idle" }), 4000);
+        setState({ kind: "done", gear });
+        timer = setTimeout(() => !cancelled && setState({ kind: "idle" }), gear && gear.status !== "ok" ? 8000 : 5000);
       } else if (outcome === "pending" && n < MAX_TRIES) {
         timer = setTimeout(() => void attempt(n + 1), RETRY_MS);
       } else if (outcome === "fresh") {
@@ -84,7 +96,9 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
 
   if (state.kind === "idle") return null;
   const tone =
-    state.kind === "done" ? "border-good/40 bg-good/10 text-good" : state.kind === "failed" ? "border-gold/40 bg-gold/10 text-gold" : "border-line bg-elev-2/80 text-ink";
+    state.kind === "done" && state.gear && state.gear.status !== "ok"
+      ? "border-gold/40 bg-gold/10 text-gold"
+      : state.kind === "done" ? "border-good/40 bg-good/10 text-good" : state.kind === "failed" ? "border-gold/40 bg-gold/10 text-gold" : "border-line bg-elev-2/80 text-ink";
   return (
     <div role="status" aria-live="polite" className={`relative overflow-hidden rounded-xl border px-4 py-2 text-sm ${tone}`}>
       <div className="flex items-center gap-2">
@@ -93,7 +107,7 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
         {state.kind === "failed" && <span aria-hidden>!</span>}
         <span>
           {state.kind === "loading" && (state.slow ? "Le jeu prépare les données, encore quelques secondes…" : "Mise à jour du profil en cours…")}
-          {state.kind === "done" && "Profil mis à jour à l'instant."}
+          {state.kind === "done" && (gearNote(state.gear) ? `Profil mis à jour · ${gearNote(state.gear)}.` : "Profil mis à jour à l'instant.")}
           {state.kind === "failed" && state.message}
           {(state.kind === "loading" || state.kind === "done") && <b aria-hidden className="num ml-2">{pct} %</b>}
         </span>

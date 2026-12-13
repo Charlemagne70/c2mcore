@@ -106,3 +106,54 @@ export async function runJeabslistGear(client: JeabslistClient, opts: { maxMs?: 
   if (today.count >= gearBudgetPerDay()) r.quotaReached = true;
   return r;
 }
+
+export type GearStatus = "ok" | "hidden" | "unavailable";
+
+/** Héros relus pour une fiche ouverte : pas plus d'une fois par heure et par joueur. */
+const lastLive = new Map<string, number>();
+const inflightGear = new Map<string, Promise<void>>();
+
+/**
+ * État de l'équipement d'une fiche après sa mise à jour en direct. S'il manque
+ * (aucun héros équipé), relit les héros dans le jeu (1 appel, ~3 s).
+ */
+export async function ensureHeroGear(client: JeabslistClient | null, id: string): Promise<{ status: GearStatus; heroes: number; equipped: number; fetched: boolean }> {
+  const count = async () => {
+    const heroes = await prisma.playerHero.findMany({ where: { playerId: id }, select: { gear: true } });
+    const equipped = heroes.filter((h) => Array.isArray(h.gear) && h.gear.length > 0).length;
+    return { heroes: heroes.length, equipped };
+  };
+  let c = await count();
+  let fetched = false;
+  const recent = Date.now() - (lastLive.get(id) ?? 0) < 3600_000;
+  if (c.equipped === 0 && client && !recent) {
+    let job = inflightGear.get(id);
+    if (!job) {
+      lastLive.set(id, Date.now());
+      job = (async () => {
+        try {
+          const res = await client.heroGear(id, "on-demand");
+          const names = await heroNames();
+          const heroes = (res.heroes ?? [])
+            .filter((h) => Number.isInteger(h?.id) && h.id > 0)
+            .flatMap((h) => {
+              const parsed = heroObservation.safeParse(jlHeroToObservation(h, names));
+              return parsed.success ? [parsed.data] : [];
+            });
+          await saveHeroGear(id, heroes);
+        } catch (e) {
+          if (!(e instanceof JeabslistError)) console.error("[gear] fiche", id, e);
+        }
+      })().finally(() => inflightGear.delete(id));
+      inflightGear.set(id, job);
+    }
+    await job;
+    fetched = true;
+    c = await count();
+  }
+  if (c.equipped > 0) return { status: "ok", ...c, fetched };
+  // Relu sans équipement : le joueur masque son équipe (ou n'a rien équipé).
+  const p = await prisma.player.findUnique({ where: { id }, select: { heroGearAt: true } });
+  const hidden = !!p?.heroGearAt && Date.now() - p.heroGearAt.getTime() < 14 * 86_400_000;
+  return { status: hidden ? "hidden" : "unavailable", ...c, fetched };
+}
