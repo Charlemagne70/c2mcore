@@ -55,10 +55,11 @@ export function PageTitle({ kicker, title, children }: { kicker?: string; title:
   );
 }
 
-export function KingdomBadge({ id }: { id: number }) {
+/** Badge de royaume, lien vers sa fiche (ou `href`). Ne pas le placer dans un autre lien. */
+export function KingdomBadge({ id, href }: { id: number; href?: string }) {
   return (
     <Link
-      href={`/kingdoms/${id}`}
+      href={href ?? `/kingdoms/${id}`}
       className="num inline-flex items-center rounded-md border border-gold/35 bg-gradient-to-b from-gold/20 to-gold/5 px-1.5 py-0.5 text-xs font-bold text-gold-hi shadow-[0_0_12px_-4px_var(--gold)] transition hover:border-gold hover:shadow-[0_0_16px_-2px_var(--gold)]"
     >
       #{id}

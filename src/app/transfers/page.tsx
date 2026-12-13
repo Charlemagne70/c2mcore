@@ -34,7 +34,7 @@ function FlowList({ items, sign }: { items: { kingdomId: number; incoming: numbe
     <ul className="space-y-2 text-sm">
       {items.map((f) => (
         <li key={f.kingdomId} className="grid grid-cols-[4rem_1fr_5.5rem] items-center gap-3">
-          <Link href={`/transfers?kid=${f.kingdomId}`}><KingdomBadge id={f.kingdomId} /></Link>
+          <span><KingdomBadge id={f.kingdomId} href={`/transfers?kid=${f.kingdomId}`} /></span>
           <span className="h-2 overflow-hidden rounded-full bg-elev-2">
             <span className={`block h-full rounded-full ${sign > 0 ? "bg-good" : "bg-critical"}`} style={{ width: `${(Math.abs(f.netPower) / max) * 100}%` }} />
           </span>

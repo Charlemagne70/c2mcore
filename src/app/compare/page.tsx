@@ -81,9 +81,9 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         return (
           <>
             <Card title={<>Statistiques <span className="num ml-2 normal-case tracking-normal text-ink">{score.a} – {score.b}</span></>}>
-              <div className="mb-4 flex justify-between text-sm">
-                <Link href={`/players/${pa.id}`} className="flex items-center gap-3 hover:text-gold"><Avatar src={pa.avatarUrl} name={pa.nickname} size="md" /> {pa.nickname} <KingdomBadge id={pa.kingdomId} /></Link>
-                <Link href={`/players/${pb.id}`} className="flex items-center gap-3 hover:text-gold"><KingdomBadge id={pb.kingdomId} /> {pb.nickname} <Avatar src={pb.avatarUrl} name={pb.nickname} size="md" /></Link>
+              <div className="mb-4 flex flex-wrap justify-between gap-3 text-sm">
+                <span className="flex min-w-0 items-center gap-3"><Link href={`/players/${pa.id}`} className="flex items-center gap-3 hover:text-gold"><Avatar src={pa.avatarUrl} name={pa.nickname} size="md" /> {pa.nickname}</Link> <KingdomBadge id={pa.kingdomId} /></span>
+                <span className="ml-auto flex min-w-0 items-center gap-3"><KingdomBadge id={pb.kingdomId} /> <Link href={`/players/${pb.id}`} className="flex items-center gap-3 hover:text-gold">{pb.nickname} <Avatar src={pb.avatarUrl} name={pb.nickname} size="md" /></Link></span>
               </div>
               <CompareTable rows={rows} nameA={pa.nickname} nameB={pb.nickname} />
             </Card>
