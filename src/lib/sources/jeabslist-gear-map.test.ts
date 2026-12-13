@@ -37,3 +37,18 @@ describe("équipement Jeabslist", () => {
     expect(obs.gear).toHaveLength(4);
   });
 });
+
+describe("équipement du gouverneur Jeabslist", () => {
+  it("donne pièces, palier et talismans au format des fiches complètes", async () => {
+    const { jlLordEquipment } = await import("./jeabslist-map");
+    const g = jlLordEquipment([
+      { decoded: { slot: 1, level: 58, rarity: "red", tier: 6, stars: 3, charms: [{ socket: 2, id: 222 }, { socket: 1, id: 222 }, { socket: 3, id: 0, empty: true }] } },
+      { decoded: { slot: 6, level: 40, rarity: "gold", tier: 2, stars: 1, charms: [] } },
+      { decoded: { slot: 9 } },
+    ]);
+    expect(g).toHaveLength(2);
+    expect(g[0]).toMatchObject({ slot: "Helmet", name: "Imperial Diadem", tier: "red t6", level: 58, stars: 3, charms: [222, 222, 0] });
+    expect(g[0].iconUrl).toMatch(/lordsequipment_icon_1008\.png$/);
+    expect(g[1]).toMatchObject({ slot: "Weapon", tier: "gold t2" });
+  });
+});

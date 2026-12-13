@@ -17,7 +17,7 @@ export const POST = uiRoute(async (_req: Request, ctx: { params: Promise<{ id: s
   const gear =
     outcome === "not_found" || outcome === "disabled"
       ? null
-      : await within(ensureHeroGear(getJeabslist(), id), 10_000, { status: "unavailable" as GearStatus, heroes: 0, equipped: 0, fetched: false });
+      : await within(ensureHeroGear(getJeabslist(), id), 10_000, { status: "unavailable" as GearStatus, heroes: 0, equipped: 0, fetched: false, gov: { status: "unavailable" as GearStatus, pieces: 0, charms: 0 } });
   const p = await prisma.player.findUnique({ where: { id }, select: { refreshedAt: true } });
   return { ok: true, outcome, refreshedAt: p?.refreshedAt ?? null, gear };
 });

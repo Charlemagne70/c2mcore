@@ -6,10 +6,19 @@
  */
 import { prisma } from "@/lib/db";
 import { saveHeroGear } from "@/lib/ingest/ingest";
-import { heroObservation } from "@/lib/ingest/schema";
+import { gearObservation, heroObservation, type GearObservation } from "@/lib/ingest/schema";
 import { JeabslistError, type JeabslistClient } from "@/lib/sources/jeabslist";
-import { jlHeroToObservation } from "@/lib/sources/jeabslist-map";
+import { jlHeroToObservation, jlLordEquipment } from "@/lib/sources/jeabslist-map";
+import type { JlHeroGear } from "@/lib/sources/jeabslist";
 import { heroNames } from "./refresh";
+
+/** Équipement du gouverneur d'une réponse get_player_hero_gear, validé. */
+function govGearOf(res: JlHeroGear): GearObservation[] {
+  return jlLordEquipment(res.extras?.lord_equipment).flatMap((g) => {
+    const parsed = gearObservation.safeParse(g);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
 
 export interface GearReport {
   players: number;
@@ -78,7 +87,7 @@ export async function runJeabslistGear(client: JeabslistClient, opts: { maxMs?: 
             const parsed = heroObservation.safeParse(jlHeroToObservation(h, names));
             return parsed.success ? [parsed.data] : [];
           });
-        await saveHeroGear(id, heroes);
+        await saveHeroGear(id, heroes, new Date(), govGearOf(res));
         r.players++;
         if (heroes.some((h) => h.gear?.length)) r.withGear++;
         else r.hidden++;
@@ -109,6 +118,13 @@ export async function runJeabslistGear(client: JeabslistClient, opts: { maxMs?: 
 
 export type GearStatus = "ok" | "hidden" | "unavailable";
 
+export interface GovGearInfo {
+  status: GearStatus;
+  pieces: number;
+  /** Talismans sertis (emplacements non vides). */
+  charms: number;
+}
+
 /** Héros relus pour une fiche ouverte : pas plus d'une fois par heure et par joueur. */
 const lastLive = new Map<string, number>();
 const inflightGear = new Map<string, Promise<void>>();
@@ -117,16 +133,26 @@ const inflightGear = new Map<string, Promise<void>>();
  * État de l'équipement d'une fiche après sa mise à jour en direct. S'il manque
  * (aucun héros équipé), relit les héros dans le jeu (1 appel, ~3 s).
  */
-export async function ensureHeroGear(client: JeabslistClient | null, id: string): Promise<{ status: GearStatus; heroes: number; equipped: number; fetched: boolean }> {
+export async function ensureHeroGear(
+  client: JeabslistClient | null,
+  id: string,
+): Promise<{ status: GearStatus; heroes: number; equipped: number; fetched: boolean; gov: GovGearInfo }> {
   const count = async () => {
-    const heroes = await prisma.playerHero.findMany({ where: { playerId: id }, select: { gear: true } });
+    const [heroes, gov, p] = await Promise.all([
+      prisma.playerHero.findMany({ where: { playerId: id }, select: { gear: true } }),
+      prisma.playerGear.findMany({ where: { playerId: id }, select: { charms: true } }),
+      prisma.player.findUnique({ where: { id }, select: { govGearHidden: true } }),
+    ]);
     const equipped = heroes.filter((h) => Array.isArray(h.gear) && h.gear.length > 0).length;
-    return { heroes: heroes.length, equipped };
+    const charms = gov.reduce((n, g) => n + g.charms.filter((c) => c > 0).length, 0);
+    return { heroes: heroes.length, equipped, govPieces: gov.length, charms, govHidden: p?.govGearHidden ?? null };
   };
   let c = await count();
   let fetched = false;
   const recent = Date.now() - (lastLive.get(id) ?? 0) < 3600_000;
-  if (c.equipped === 0 && client && !recent) {
+  // Héros sans équipement, ou gouverneur sans équipement connu (et pas masqué) : une relecture couvre les deux.
+  const missing = c.equipped === 0 || (c.govPieces === 0 && c.govHidden !== true);
+  if (missing && client && !recent) {
     let job = inflightGear.get(id);
     if (!job) {
       lastLive.set(id, Date.now());
@@ -140,7 +166,7 @@ export async function ensureHeroGear(client: JeabslistClient | null, id: string)
               const parsed = heroObservation.safeParse(jlHeroToObservation(h, names));
               return parsed.success ? [parsed.data] : [];
             });
-          await saveHeroGear(id, heroes);
+          await saveHeroGear(id, heroes, new Date(), govGearOf(res));
         } catch (e) {
           if (!(e instanceof JeabslistError)) console.error("[gear] fiche", id, e);
         }
@@ -151,9 +177,15 @@ export async function ensureHeroGear(client: JeabslistClient | null, id: string)
     fetched = true;
     c = await count();
   }
-  if (c.equipped > 0) return { status: "ok", ...c, fetched };
+  const gov: GovGearInfo = {
+    status: c.govHidden ? "hidden" : c.govPieces > 0 ? "ok" : "unavailable",
+    pieces: c.govHidden ? 0 : c.govPieces,
+    charms: c.govHidden ? 0 : c.charms,
+  };
+  const base = { heroes: c.heroes, equipped: c.equipped, fetched, gov };
+  if (c.equipped > 0) return { status: "ok", ...base };
   // Relu sans équipement : le joueur masque son équipe (ou n'a rien équipé).
   const p = await prisma.player.findUnique({ where: { id }, select: { heroGearAt: true } });
   const hidden = !!p?.heroGearAt && Date.now() - p.heroGearAt.getTime() < 14 * 86_400_000;
-  return { status: hidden ? "hidden" : "unavailable", ...c, fetched };
+  return { status: hidden ? "hidden" : "unavailable", ...base };
 }

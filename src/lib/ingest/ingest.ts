@@ -2,7 +2,7 @@ import { memo } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import type { DataSource } from "@/generated/prisma/client";
 import type { Prisma } from "@/generated/prisma/client";
-import type { HeroObservation, PlayerObservation, RankObservation } from "./schema";
+import type { GearObservation, HeroObservation, PlayerObservation, RankObservation } from "./schema";
 import { detectTransfer } from "./transfers";
 
 export interface IngestResult {
@@ -176,16 +176,11 @@ export async function ingestPlayer(
 
     if (isLatestDetail && obs.heroes) await upsertHeroes(tx, obs.playerId, obs.heroes);
 
-    if (isLatestDetail && obs.gear) {
-      for (const g of obs.gear) {
-        await tx.playerGear.upsert({
-          where: { playerId_slot: { playerId: obs.playerId, slot: g.slot } },
-          create: { playerId: obs.playerId, ...g, name: g.name ?? null, iconUrl: g.iconUrl ?? null, power: g.power ?? null },
-          update: {
-            name: g.name ?? null, iconUrl: g.iconUrl ?? null, tier: g.tier, level: g.level, stars: g.stars, power: g.power ?? null,
-            ...(g.charms ? { charms: g.charms } : {}),
-          },
-        });
+    if (isLatestDetail && obs.gear) await upsertGovGear(tx, obs.playerId, obs.gear);
+    if (obs.govGearHidden !== undefined || obs.gear?.length) {
+      const known = existing?.govGearAt;
+      if (!known || capturedAt >= known) {
+        await tx.player.update({ where: { id: obs.playerId }, data: { govGearHidden: obs.govGearHidden ?? false, govGearAt: capturedAt } });
       }
     }
 
@@ -243,14 +238,32 @@ async function upsertHeroes(tx: Prisma.TransactionClient, playerId: string, raw:
  * le joueur doit déjà exister. Marque la date de relecture même sans héros
  * (équipe masquée), pour ne pas la retenter à chaque passage.
  */
-export async function saveHeroGear(playerId: string, heroes: HeroObservation[], at = new Date()): Promise<boolean> {
+export async function saveHeroGear(playerId: string, heroes: HeroObservation[], at = new Date(), govGear: GearObservation[] = []): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     const p = await tx.player.findUnique({ where: { id: playerId }, select: { id: true } });
     if (!p) return false;
     if (heroes.length) await upsertHeroes(tx, playerId, heroes);
-    await tx.player.update({ where: { id: playerId }, data: { heroGearAt: at } });
+    if (govGear.length) await upsertGovGear(tx, playerId, govGear);
+    await tx.player.update({
+      where: { id: playerId },
+      data: { heroGearAt: at, ...(govGear.length ? { govGearHidden: false, govGearAt: at } : {}) },
+    });
     return true;
   });
+}
+
+/** Équipement du gouverneur, pièce par pièce (emplacement = clé). */
+async function upsertGovGear(tx: Prisma.TransactionClient, playerId: string, gear: GearObservation[]) {
+  for (const g of gear) {
+    await tx.playerGear.upsert({
+      where: { playerId_slot: { playerId, slot: g.slot } },
+      create: { playerId, ...g, name: g.name ?? null, iconUrl: g.iconUrl ?? null, power: g.power ?? null },
+      update: {
+        name: g.name ?? null, iconUrl: g.iconUrl ?? null, tier: g.tier, level: g.level, stars: g.stars, power: g.power ?? null,
+        ...(g.charms ? { charms: g.charms } : {}),
+      },
+    });
+  }
 }
 
 /** Champs détaillés d'un héros, seulement ceux fournis par la source. */

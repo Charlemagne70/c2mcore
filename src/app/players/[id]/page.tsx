@@ -83,7 +83,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const charmLevels = gear.flatMap((g) => g.charms.map((c) => decodeCharm(c)?.level ?? 0));
   const charmSet = charmLevels.filter((l) => l > 0);
   const charmSummary = charmLevels.length
-    ? `charmes ${charmSet.length}/${charmLevels.length}${charmSet.length ? ` · niv. moyen ${Math.round(charmSet.reduce((a, b) => a + b, 0) / charmSet.length)}` : ""}`
+    ? `talismans ${charmSet.length}/${charmLevels.length}${charmSet.length ? ` · niv. moyen ${Math.round(charmSet.reduce((a, b) => a + b, 0) / charmSet.length)}` : ""}`
     : null;
   const heroesUpdated = p.heroes.reduce((m, h) => (h.updatedAt > m ? h.updatedAt : m), p.heroes[0]?.updatedAt ?? p.lastSeenAt);
 
@@ -167,10 +167,12 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const govGear = (
     <Card
       title="Équipement du gouverneur"
-      action={gear.length > 0 && <span className="text-xs text-dim">{[gearSummary, charmSummary].filter(Boolean).join(" · ")}</span>}
+      action={gear.length > 0 && !p.govGearHidden && <span className="text-xs text-dim">{[gearSummary, charmSummary].filter(Boolean).join(" · ")}</span>}
     >
-      {gear.length === 0 ? (
-        <Empty>Équipement non renseigné (ou masqué par le joueur).</Empty>
+      {p.govGearHidden ? (
+        <Empty>🔒 Ce joueur masque l&apos;équipement de son gouverneur dans le jeu.</Empty>
+      ) : gear.length === 0 ? (
+        <Empty>Pas encore relevé : l&apos;équipement et les talismans apparaissent à la prochaine mise à jour de la fiche.</Empty>
       ) : (
         <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
           {gear.map((g) => {
@@ -195,12 +197,12 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
                       const c = decodeCharm(code);
                       const icon = charmIconUrl(code);
                       return c ? (
-                        <span key={i} title={`Charme${c.troop ? ` ${c.troop.toLowerCase()}` : ""} · niveau ${c.level}`} className="relative inline-flex h-8 w-8 items-center justify-center transition-transform hover:scale-110">
+                        <span key={i} title={`Talisman${c.troop ? ` ${c.troop.toLowerCase()}` : ""} · niveau ${c.level}`} className="relative inline-flex h-8 w-8 items-center justify-center transition-transform hover:scale-110">
                           {icon && <img src={img(icon)!} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-8 w-8 object-contain" />}
                           <span className="num absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded bg-bg/90 px-1 text-[10px] font-bold leading-tight text-gold">{c.level}</span>
                         </span>
                       ) : (
-                        <span key={i} title="Emplacement de charme vide" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-dashed border-line text-[11px] text-dim">—</span>
+                        <span key={i} title="Emplacement de talisman vide" className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-dashed border-line text-[11px] text-dim">—</span>
                       );
                     })}
                   </div>

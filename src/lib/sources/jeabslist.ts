@@ -95,10 +95,23 @@ export interface JlHero {
   equipment?: { eid: number; sid?: number | null; slv?: number | null; rlv?: number | null }[] | null;
 }
 
+/** Pièce d'équipement du gouverneur, décodée par la source (emplacement 1 à 6). */
+export interface JlLordEquipment {
+  decoded?: {
+    slot?: number | null;
+    level?: number | null;
+    rarity?: string | null;
+    tier?: number | null;
+    stars?: number | null;
+    charms?: { socket?: number | null; id?: number | null; empty?: boolean | null }[] | null;
+  } | null;
+}
+
 /** Héros et équipement d'un gouverneur (get_player_hero_gear). */
 export interface JlHeroGear {
   player_id: string;
   heroes?: JlHero[] | null;
+  extras?: { lord_equipment?: JlLordEquipment[] | null } | null;
   fetched_at?: string | null;
 }
 

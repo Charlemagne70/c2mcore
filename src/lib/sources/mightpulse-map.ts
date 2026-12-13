@@ -144,6 +144,7 @@ export function envelopeToObservation(env: MpPlayerEnvelope): PlayerObservationI
     // donc on ne la reporte pas dans heroPower.
     obs.heroes = env.heroes.map(heroToObservation);
   }
+  if (env.gov_gear) obs.govGearHidden = !!env.gov_gear.hidden;
   if (env.gov_gear && !env.gov_gear.hidden && env.gov_gear.items.length) {
     obs.gear = env.gov_gear.items.map((g) => ({
       slot: String(g.slot),

@@ -30,6 +30,7 @@ export const heroObservation = z.object({
     .optional(),
 });
 export type HeroObservation = z.infer<typeof heroObservation>;
+export type GearObservation = z.infer<typeof gearObservation>;
 export type HeroGearPiece = NonNullable<HeroObservation["gear"]>[number];
 
 export const gearObservation = z.object({
@@ -79,6 +80,8 @@ export const playerObservation = z.object({
   petPower: optBig,
   heroes: z.array(heroObservation).optional(),
   gear: z.array(gearObservation).optional(),
+  /** Équipement du gouverneur masqué par le joueur (undefined = la source ne dit rien). */
+  govGearHidden: z.boolean().optional(),
   vip: z.number().int().min(0).optional().nullable(),
   allianceRank: z.number().int().min(1).max(5).optional().nullable(),
   lastActiveAt: z.coerce.date().optional().nullable(),

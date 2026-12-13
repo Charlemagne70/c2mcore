@@ -13,15 +13,26 @@ type State =
   | { kind: "done"; gear: Gear | null }
   | { kind: "failed"; message: string };
 
-interface Gear { status: "ok" | "hidden" | "unavailable"; heroes: number; equipped: number; fetched: boolean }
-
-/** Ce que la barre dit de l'équipement des héros, vérifié après la mise à jour. */
-function gearNote(g: Gear | null): string | null {
-  if (!g) return null;
-  if (g.status === "ok") return `équipement à jour (${g.equipped} héros équipé${g.equipped > 1 ? "s" : ""})`;
-  if (g.status === "hidden") return "équipement masqué par le joueur";
-  return "équipement indisponible pour le moment";
+type Status = "ok" | "hidden" | "unavailable";
+interface Gear {
+  status: Status;
+  heroes: number;
+  equipped: number;
+  fetched: boolean;
+  gov?: { status: Status; pieces: number; charms: number };
 }
+
+const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
+
+/** Ce que la barre dit de l'équipement du chef (gouverneur), vérifié après la mise à jour. */
+function gearNote(g: Gear | null): string | null {
+  const gov = g?.gov;
+  if (!gov) return null;
+  if (gov.status === "ok") return `équipement du chef à jour : ${plural(gov.pieces, "pièce")}, ${plural(gov.charms, "talisman")}`;
+  if (gov.status === "hidden") return "équipement du chef masqué par le joueur";
+  return "équipement du chef indisponible pour le moment";
+}
+const gearOk = (g: Gear | null) => !g?.gov || g.gov.status === "ok";
 
 const FAILED: Record<string, string> = {
   no_budget: "Quota de mise à jour du jour atteint : données de la dernière synchro.",
@@ -75,7 +86,7 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
         router.refresh();
         setPct(100);
         setState({ kind: "done", gear });
-        timer = setTimeout(() => !cancelled && setState({ kind: "idle" }), gear && gear.status !== "ok" ? 8000 : 5000);
+        timer = setTimeout(() => !cancelled && setState({ kind: "idle" }), gearOk(gear) ? 5000 : 8000);
       } else if (outcome === "pending" && n < MAX_TRIES) {
         timer = setTimeout(() => void attempt(n + 1), RETRY_MS);
       } else if (outcome === "fresh") {
@@ -96,7 +107,7 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
 
   if (state.kind === "idle") return null;
   const tone =
-    state.kind === "done" && state.gear && state.gear.status !== "ok"
+    state.kind === "done" && !gearOk(state.gear)
       ? "border-gold/40 bg-gold/10 text-gold"
       : state.kind === "done" ? "border-good/40 bg-good/10 text-good" : state.kind === "failed" ? "border-gold/40 bg-gold/10 text-gold" : "border-line bg-elev-2/80 text-ink";
   return (

@@ -1,6 +1,6 @@
 import type { PlayerObservationInput } from "@/lib/ingest/schema";
-import { EXCLUSIVE_NAMES, HERO_GEAR_NAMES } from "@/lib/game-catalog";
-import type { JlHero, JlKingdom, JlPlayer } from "./jeabslist";
+import { EXCLUSIVE_NAMES, GOV_GEAR, HERO_GEAR_NAMES } from "@/lib/game-catalog";
+import type { JlHero, JlKingdom, JlLordEquipment, JlPlayer } from "./jeabslist";
 
 const big = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v));
 
@@ -112,6 +112,47 @@ export function jlPlayerToObservation(
     ...(heroes.length ? { heroes: heroes.map((h) => jlHeroToObservation(h, opts.heroNames)) } : {}),
     ...(p.vip != null && p.vip > 0 ? { vip: p.vip } : {}),
   };
+}
+
+const GOV_SLOTS: Record<number, string> = { 1: "Helmet", 2: "Charm", 3: "Chest", 4: "Legs", 5: "Accessory", 6: "Weapon" };
+
+/** Nom et icône d'une pièce de gouverneur : palier exact, sinon le plus proche de même couleur. */
+function govGearLook(slot: number, color: string, tier: number): [string, number] | null {
+  const exact = GOV_GEAR[`${slot}:${color}:${tier}`] ?? GOV_GEAR[`${slot}:${color}`];
+  if (exact) return exact;
+  for (let d = 1; d <= 6; d++) {
+    const near = GOV_GEAR[`${slot}:${color}:${tier - d}`] ?? GOV_GEAR[`${slot}:${color}:${tier + d}`];
+    if (near) return near;
+  }
+  return null;
+}
+
+/**
+ * Équipement du gouverneur (extras.lord_equipment) au format des fiches
+ * complètes : « red t6 », niveau d'amélioration, étoiles et talismans
+ * (codes du jeu, 0 = emplacement vide).
+ */
+export function jlLordEquipment(items: JlLordEquipment[] | null | undefined) {
+  return (items ?? []).flatMap((e) => {
+    const d = e?.decoded;
+    if (!d?.slot || !GOV_SLOTS[d.slot]) return [];
+    const color = (d.rarity ?? "").toLowerCase().trim() || "unknown";
+    const tier = d.tier && d.tier > 0 ? d.tier : null;
+    const look = govGearLook(d.slot, color, tier ?? 0);
+    const charms = [...(d.charms ?? [])]
+      .sort((a, b) => (a.socket ?? 0) - (b.socket ?? 0))
+      .map((c) => (c.empty ? 0 : Math.max(0, c.id ?? 0)));
+    return [{
+      slot: GOV_SLOTS[d.slot],
+      name: look?.[0] ?? null,
+      iconUrl: look ? `https://mightpulse.com/assets/icons/lordsequipment_icon_${look[1]}.png` : null,
+      tier: tier ? `${color} t${tier}` : color,
+      level: Math.max(0, d.level ?? 0),
+      stars: Math.max(0, d.stars ?? 0),
+      power: null,
+      ...(charms.length ? { charms } : {}),
+    }];
+  });
 }
 
 /** Total d'une statistique de royaume (ex. "power" = somme du top 100). */
