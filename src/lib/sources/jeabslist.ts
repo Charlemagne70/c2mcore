@@ -37,7 +37,7 @@ export function jeabslistConfigFromEnv(): JeabslistConfig | null {
 export class JeabslistError extends Error {
   constructor(
     public status: number,
-    public code: "not_found" | "quota" | "upstream" | "tool",
+    public code: "not_found" | "quota" | "rate" | "upstream" | "tool",
     message: string,
   ) {
     super(message);
@@ -294,10 +294,14 @@ export class JeabslistClient {
       const text = await res.text();
       if (res.status === 429 || /HTTP 429/.test(text.slice(0, 400))) {
         // Trop rapide (rate_limited) : on patiente et on réessaie ; sinon quota épuisé.
-        if (/rate_limited/.test(text) && attempt < 4) {
-          const wait = Number(res.headers.get("retry-after")) || Number(text.match(/retry after (\d+)/)?.[1]) || 5;
-          await sleep(Math.min(60, wait) * 1000 + 250);
-          continue;
+        if (/rate_limited/.test(text)) {
+          if (attempt < 4) {
+            const wait = Number(res.headers.get("retry-after")) || Number(text.match(/retry after (\d+)/)?.[1]) || 5;
+            await sleep(Math.min(60, wait) * 1000 + 250);
+            continue;
+          }
+          // Toujours trop rapide après 4 essais : passager, ce n'est pas le quota du jour.
+          throw new JeabslistError(429, "rate", "Jeabslist : trop de requêtes à la minute");
         }
         throw new JeabslistError(429, "quota", opts.ultra ? "Quota Ultra Jeabslist du jour atteint" : "Jeabslist : trop de requêtes");
       }

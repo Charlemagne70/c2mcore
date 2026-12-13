@@ -34,7 +34,7 @@ export async function runSimulation(input: SimInput): Promise<SimOutcome> {
     return { ok: true, result: readSimResult(await jl.call<unknown>("battle_sim_simulate", { request: req }, "on-demand")) };
   } catch (e) {
     if (e instanceof JeabslistError) {
-      if (e.code === "quota") return { ok: false, error: "busy" };
+      if (e.code === "quota" || e.code === "rate") return { ok: false, error: "busy" };
       if (/invalid_request|HTTP 400/.test(e.message)) return { ok: false, error: "invalid", message: e.message.replace(/^.*?"message":"([^"]+)".*$/, "$1") };
       console.warn("[sim]", e.code, e.message);
       return { ok: false, error: "unavailable" };

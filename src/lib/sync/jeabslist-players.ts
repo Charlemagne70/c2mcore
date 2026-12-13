@@ -74,9 +74,13 @@ export function leadsBudgetPerDay() {
   return Number(process.env.JEABSLIST_LEADS_PER_DAY) || 60_000;
 }
 
-/** Flux de fiches une à une en parallèle des lots (le client plafonne à ~140 appels / min). */
+/**
+ * Flux de fiches une à une à côté des lots. 0 par défaut : lots et fiches
+ * partagent la cadence minute de Jeabslist, en ajouter provoque des refus
+ * « trop rapide » sans gagner de joueurs (mesuré le 2026-12-13).
+ */
 export function leadsSingleWorkers() {
-  return Math.min(8, Math.max(0, Number(process.env.JEABSLIST_LEADS_SINGLE_WORKERS ?? 3)));
+  return Math.min(8, Math.max(0, Number(process.env.JEABSLIST_LEADS_SINGLE_WORKERS ?? 0)));
 }
 
 /**
@@ -129,6 +133,10 @@ export async function runJeabslistLeads(client: JeabslistClient, opts: { maxMs?:
           if (!r.ultraExhausted) log(`[jeabslist] lots Ultra épuisés pour aujourd'hui (${r.batches} lots cette tranche)`);
           ultraExhaustedDay = today();
           r.ultraExhausted = true;
+        } else if (e instanceof JeabslistError && e.code === "rate") {
+          // Trop rapide malgré les essais : on rend la main, la tranche suivante reprend.
+          log("[jeabslist] trop de requêtes à la minute, fin de tranche");
+          return;
         } else if (e instanceof JeabslistError && e.code === "tool") {
           // Lot refusé (ID invalide…) : ces pistes passeront par les fiches une à une.
           log(`[jeabslist] lot refusé : ${e.message.slice(0, 160)}`);
@@ -149,6 +157,7 @@ export async function runJeabslistLeads(client: JeabslistClient, opts: { maxMs?:
         r.singles++;
       } catch (e) {
         if (isQuota(e)) { singlesQuota = true; return; }
+        if (e instanceof JeabslistError && e.code === "rate") return; // passager : fin de flux pour cette tranche
         if (!(e instanceof JeabslistError && (e.code === "not_found" || e.code === "tool"))) { fatal ??= e; return; }
         r.missing++; // fiche introuvable ou refusée : la piste est abandonnée
       } finally {
