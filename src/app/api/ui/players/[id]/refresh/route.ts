@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { within } from "@/lib/sync/budget";
 import { getJeabslist } from "@/lib/sync/client";
 import { ensureHeroGear, type GearStatus } from "@/lib/sync/jeabslist-gear";
+import { ensureStandings } from "@/lib/sync/standings";
 import { ensureFreshPlayer, LIVE_STALE_MS, type RefreshOutcome } from "@/lib/sync/refresh";
 import { uiRoute } from "@/lib/ui-api";
 
@@ -30,6 +31,9 @@ export const POST = uiRoute(async (req: Request, ctx: { params: Promise<{ id: st
           status: "unavailable" as GearStatus, heroes: 0, equipped: 0, fetched: false,
           gov: { status: "unavailable" as GearStatus, pieces: 0, charms: 0 },
         });
+  // Positions sur tous les classements (rangs mondiaux) : au plus une fois par 24 h.
+  const standings =
+    outcome === "not_found" || outcome === "disabled" ? false : await within(ensureStandings(getJeabslist(), id), 6_000, false);
   const p = await prisma.player.findUnique({ where: { id }, select: { refreshedAt: true } });
-  return { ok: true, outcome, refreshedAt: p?.refreshedAt ?? null, gear };
+  return { ok: true, outcome, refreshedAt: p?.refreshedAt ?? null, gear, standings };
 });

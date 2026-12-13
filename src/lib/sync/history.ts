@@ -74,6 +74,7 @@ export async function saveTransferGroups(t: JlTransferGroups) {
       capOrdinary: cap(g.power_cap?.ordinary),
       capLeading: cap(g.power_cap?.leading),
       tier: g.power_cap?.tier ?? null,
+      rating: cap(g.rating?.standard_points),
     };
     await prisma.transferGroup.upsert({ where: { event_group: { event: t.event!, group: g.group } }, create: { event: t.event!, group: g.group, ...data }, update: data });
     n++;

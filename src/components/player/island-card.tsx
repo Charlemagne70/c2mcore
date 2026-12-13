@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card, Empty } from "@/components/ui";
 import { formatCount, formatDateTime } from "@/lib/format";
+import { IslandImage } from "./island-image";
 import { BONUS_GROUPS, bonusGroup, bonusLabel, formatBonus, readBonuses } from "@/lib/island";
 
 export interface IslandData {
@@ -14,7 +15,9 @@ export interface IslandData {
 }
 
 /** Île d'un joueur : likes, prospérité, place dans le royaume et bonus groupés. */
-export function IslandCard({ id, nickname, island, kingdomId, rank, checkedAt }: {
+export function IslandCard({ id, nickname, island, kingdomId, rank, checkedAt, renderStale = false }: {
+  /** Image absente ou de plus de 24 h : un rendu à jour sera demandé à l'ouverture de l'onglet. */
+  renderStale?: boolean;
   id: string;
   nickname: string;
   island: IslandData | null;
@@ -35,23 +38,13 @@ export function IslandCard({ id, nickname, island, kingdomId, rank, checkedAt }:
       title="Île"
       action={<Link href={`/islands?kid=${kingdomId}`} className="text-xs font-semibold text-gold hover:underline">Classement du royaume →</Link>}
     >
-      {island.imageHash && (
-        <figure className="mb-5 overflow-hidden rounded-xl border border-line bg-bg/40">
-          <a href={`/img/island/${id}/${island.imageHash}.webp`} target="_blank" rel="noopener" title="Voir l'île en grand">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`/img/island/${id}/${island.imageHash}.webp`}
-              alt={`Île de ${nickname}`}
-              width={1920}
-              height={1493}
-              loading="lazy"
-              decoding="async"
-              className="h-auto w-full"
-            />
-          </a>
-          {island.renderedAt && <figcaption className="px-3 py-1.5 text-[11px] text-dim">Rendu du {formatDateTime(island.renderedAt)} · touche l&apos;image pour l&apos;agrandir</figcaption>}
-        </figure>
-      )}
+      <IslandImage
+        id={id}
+        nickname={nickname}
+        hash={island.imageHash}
+        renderedLabel={island.renderedAt ? formatDateTime(island.renderedAt) : null}
+        stale={renderStale}
+      />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Stat label="Prospérité" value={formatCount(island.prosperity)} />

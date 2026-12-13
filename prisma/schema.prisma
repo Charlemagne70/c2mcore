@@ -141,6 +141,8 @@ model Player {
   troops            Json?
   skins             Json?
   looksAt           DateTime?
+  /// Dernière lecture des positions du joueur sur tous les classements (rangs mondiaux).
+  standingsAt       DateTime?
   /// Dernière relecture de l'île (même sans île connue), pour la file du relevé de fond.
   islandAt          DateTime?
   /// Position de la ville (cases du royaume) et date du relevé.
@@ -220,6 +222,9 @@ model PlayerRank {
   scoreLabel String?
   heroName   String?
   capturedAt DateTime
+  /// Rang mondial et nombre de joueurs classés (tous royaumes).
+  globalRank  Int?
+  globalTotal Int?
 
   player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
@@ -549,6 +554,8 @@ model TransferGroup {
   capOrdinary BigInt?
   capLeading  BigInt?
   tier        String?
+  /// Note du groupe (« standard points ») : base du coût en passes de transfert.
+  rating      BigInt?
   updatedAt   DateTime @updatedAt
 
   @@id([event, group])

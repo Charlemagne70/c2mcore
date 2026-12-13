@@ -26,6 +26,8 @@ export interface GroupRow {
   capOrdinary: number | null;
   capLeading: number | null;
   tier: string | null;
+  /** Note du groupe : base du coût en passes de transfert. */
+  rating: number | null;
 }
 
 const num = (v: bigint | null) => (v == null ? null : Number(v));
@@ -50,6 +52,7 @@ export function getTransferContext() {
           capOrdinary: num(g.capOrdinary),
           capLeading: num(g.capLeading),
           tier: g.tier,
+          rating: num(g.rating),
         }))
       : [];
     return {

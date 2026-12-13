@@ -11,7 +11,7 @@ describe("transferts", () => {
     expect(parsePower("abc")).toBeNull();
   });
   it("trouve le groupe d'un royaume", () => {
-    const groups = [{ group: 1, minKingdom: 1, maxKingdom: 417, kingdoms: 417, transfers: null, capOrdinary: 715e6, capLeading: 320e6, tier: "Gen8" }];
+    const groups = [{ group: 1, minKingdom: 1, maxKingdom: 417, kingdoms: 417, transfers: null, capOrdinary: 715e6, capLeading: 320e6, tier: "Gen8", rating: 2978963 }];
     expect(groupOf(groups, 265)?.group).toBe(1);
     expect(groupOf(groups, 500)).toBeNull();
   });

@@ -95,18 +95,20 @@ export function LiveRefresh({ id, refreshedAt }: { id: string; refreshedAt: stri
       let outcome = "error";
       let updatedAt: string | null = null;
       let gear: Gear | null = null;
+      let standings = false;
       try {
         const res = await fetch(`/api/ui/players/${encodeURIComponent(id)}/refresh${force ? "?force=1" : ""}`, { method: "POST" });
-        const body = (await res.json()) as { outcome?: string; error?: string; refreshedAt?: string | null; gear?: Gear | null };
+        const body = (await res.json()) as { outcome?: string; error?: string; refreshedAt?: string | null; gear?: Gear | null; standings?: boolean };
         outcome = body.outcome ?? (res.status === 429 ? "rate_limited" : (body.error ?? "error"));
         updatedAt = body.refreshedAt ?? null;
         gear = body.gear ?? null;
+        standings = !!body.standings;
       } catch {
         /* réseau : traité comme une erreur */
       }
       if (cancelled) return;
       const changed = !!updatedAt && updatedAt !== refreshedAt;
-      if (changed || outcome === "refreshed" || gear?.fetched) {
+      if (changed || outcome === "refreshed" || gear?.fetched || standings) {
         router.refresh();
         setPct(100);
         setState({ kind: "done", gear });

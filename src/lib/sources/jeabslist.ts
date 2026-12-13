@@ -155,6 +155,7 @@ export interface JlTransferGroups {
     kingdoms?: number;
     transfers_in?: number;
     power_cap?: { ordinary?: number | null; leading?: number | null; tier?: string | null } | null;
+    rating?: { status?: string; standard_points?: number | null } | null;
   }[];
   events?: { event_number: number; event_date: string; total_groups?: number; is_announced?: boolean; active?: boolean; upcoming?: boolean }[];
 }
@@ -347,6 +348,31 @@ export class JeabslistClient {
   /** Héros équipés, relus dans le jeu (live) ou stockés (cached). */
   heroGear(id: string, priority?: Priority, opts: { cached?: boolean } = {}) {
     return this.call<JlHeroGear>("get_player_hero_gear", { id, cached: opts.cached ?? false }, priority);
+  }
+
+  /**
+   * Demande un rendu à jour de l'île : 202 tant que le rendu est en file ou en
+   * cours (retry_after_sec), 200 avec image_hash quand l'image est prête.
+   */
+  async islandRender(id: string): Promise<{ ready: boolean; status: string; imageHash: string | null; renderedAt: string | null; retryAfter: number }> {
+    const origin = new URL(this.cfg.url).origin;
+    const res = await fetch(`${origin}/api/v1/players/${encodeURIComponent(id)}/island/render`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${this.cfg.apiKey}`, "content-type": "application/json", "user-agent": "C2MCore (Kingshot community tracker)" },
+      signal: AbortSignal.timeout(20_000),
+    });
+    const body = (await res.json().catch(() => ({}))) as { status?: string; image_hash?: string; rendered_at?: string; retry_after_sec?: number };
+    if (res.status === 404) throw new JeabslistError(404, "not_found", "Île introuvable");
+    if (res.status === 429) throw new JeabslistError(429, "quota", "Rendus d'île : limite atteinte");
+    if (!res.ok && res.status !== 202) throw new JeabslistError(res.status, "upstream", `Rendu d'île : HTTP ${res.status}`);
+    const hash = typeof body.image_hash === "string" && /^[0-9a-f]{64}$/.test(body.image_hash) ? body.image_hash : null;
+    return {
+      ready: res.status === 200 && !!hash,
+      status: body.status ?? (res.status === 200 ? "ready" : "rendering"),
+      imageHash: hash,
+      renderedAt: body.rendered_at ?? null,
+      retryAfter: Math.min(30, Math.max(3, Number(body.retry_after_sec) || 10)),
+    };
   }
 
   /** Image d'une île (WebP), servie par la source avec la clé de l'API. */

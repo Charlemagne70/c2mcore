@@ -24,8 +24,10 @@ import { LiveRefresh, RefreshPlayerButton } from "@/components/live-refresh";
 import { canRefreshPlayer, getCurrentUser } from "@/lib/auth/session";
 import { IslandCard } from "@/components/player/island-card";
 import { SkinsCard, TroopsCard } from "@/components/player/looks-card";
+import { getTransferContext, groupOf } from "@/lib/transfer-hub";
+import { transferPasses } from "@/lib/transfer-pass";
 import { IslandRefresh } from "@/components/player/island-refresh";
-import { ISLAND_STALE_MS } from "@/lib/sync/jeabslist-island";
+import { ISLAND_STALE_MS, RENDER_STALE_MS } from "@/lib/sync/jeabslist-island";
 import { govGearShown } from "@/lib/sync/jeabslist-gear";
 import { nowMs } from "@/lib/time";
 
@@ -100,6 +102,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     value: Number(r.score),
     share,
     rank: r.rank,
+    globalRank: r.globalRank,
+    globalTotal: r.globalTotal,
     sub: meta.key === "hero_total" && rankMap.get("hero_equip")?.score != null
       ? `dont équipement ${formatPower(rankMap.get("hero_equip")!.score)}`
       : undefined,
@@ -115,9 +119,18 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
       rank: r.rank,
       heroName: r.heroName,
       oldDate: old ? formatDate(r.capturedAt) : null,
+      globalRank: r.globalRank,
+      globalTotal: r.globalTotal,
     };
   });
   const bestRanks = [...rankRows].filter((r) => r.rank).sort((a, b) => a.rank! - b.rank!).slice(0, 4);
+  const transferGroup = groupOf((await getTransferContext()).groups, p.kingdomId);
+  const migrant = rankMap.get("migrant_score")?.score ?? null;
+  const passes = transferPasses(migrant, transferGroup?.rating);
+  const passesTitle =
+    passes && transferGroup
+      ? `Estimation : score de transfert ÷ note du groupe K${transferGroup.minKingdom}-K${transferGroup.maxKingdom} (${formatPower(transferGroup.rating)}) = ${Math.round(passes.pct)} %. L'écran de transfert du jeu donne le chiffre exact.`
+      : undefined;
   const headStats = [
     { label: "Puissance", value: formatPower(p.power), board: "personal_power", hint: delta7d != null ? `${formatDelta(delta7d)} sur 7 j` : null },
     { label: "Tués", value: formatPower(p.kills), board: "kills", hint: null },
@@ -162,8 +175,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
           <>
             <PowerBreakdown parts={powerParts} rest={rest} total={p.power != null ? Number(p.power) : null} />
             <p className="mt-4 text-xs text-dim">
-              D&apos;après les classements top 100 du royaume : une part n&apos;apparaît que si le joueur figure dans ce classement.
-              {missingParts.length > 0 && <> Hors top 100 : {missingParts.join(", ").toLowerCase()}.</>}
+              D&apos;après les classements du jeu, relus au plus une fois par jour à l&apos;ouverture de la fiche (rang mondial compris).
+              {missingParts.length > 0 && <> Pas encore relevé : {missingParts.join(", ").toLowerCase()}.</>}
             </p>
           </>
         )}
@@ -337,7 +350,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const islandPanel = (
     <div key="i">
       <IslandRefresh id={p.id} stale={islandStale} />
-      <IslandCard id={p.id} nickname={p.nickname} island={p.island} kingdomId={p.kingdomId} rank={islandRank} checkedAt={p.islandAt} />
+      <IslandCard renderStale={!!p.island && (!p.island.imageHash || !p.island.renderedAt || nowMs() - p.island.renderedAt.getTime() >= RENDER_STALE_MS)} id={p.id} nickname={p.nickname} island={p.island} kingdomId={p.kingdomId} rank={islandRank} checkedAt={p.islandAt} />
     </div>
   );
 
@@ -424,6 +437,11 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
                     {r ? <span className={r.rank && r.rank <= 10 ? "font-bold text-gold" : ""}>{r.rank ? `#${r.rank} du royaume` : "hors top 100"}</span> : (s.hint ?? "\u00a0")}
                     {r && s.hint && s.board === "personal_power" && <> · {s.hint}</>}
                   </dd>
+                  {s.board === "migrant_score" && passes && (
+                    <dd className="mt-1 text-[11px] font-semibold text-gold" title={passesTitle}>
+                      ≈ {passes.passes} passe{passes.passes > 1 ? "s" : ""} de transfert
+                    </dd>
+                  )}
                 </div>
               );
             })}

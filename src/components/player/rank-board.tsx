@@ -11,6 +11,9 @@ export interface RankRow {
   heroName?: string | null;
   /** Date si la position date de plus de 2 jours. */
   oldDate?: string | null;
+  /** Rang mondial, si connu. */
+  globalRank?: number | null;
+  globalTotal?: number | null;
 }
 
 function rankTone(rank: number | null) {
@@ -91,7 +94,13 @@ export function RankBoard({ rows, groups }: { rows: RankRow[]; groups: { group: 
                   />
                 )}
               </div>
-              {r.oldDate && <div className="mt-1 text-[11px] text-dim">relevé le {r.oldDate}</div>}
+              {(r.globalRank || r.oldDate) && (
+                <div className="mt-1 text-[11px] text-dim">
+                  {r.globalRank && <>🌍 {r.globalRank.toLocaleString("fr-FR")}<sup>e</sup> mondial{r.globalTotal ? ` sur ${r.globalTotal.toLocaleString("fr-FR")}` : ""}</>}
+                  {r.globalRank && r.oldDate && " · "}
+                  {r.oldDate && <>relevé le {r.oldDate}</>}
+                </div>
+              )}
             </div>
           </li>
         ))}
