@@ -5,7 +5,7 @@
  * JEABSLIST_GEAR_PER_DAY, dans le quota classique (réserve visiteurs intacte).
  */
 import { prisma } from "@/lib/db";
-import { saveHeroGear } from "@/lib/ingest/ingest";
+import { saveHeroGear, type GovGearMeta } from "@/lib/ingest/ingest";
 import { gearObservation, heroObservation, type GearObservation } from "@/lib/ingest/schema";
 import { JeabslistError, type JeabslistClient } from "@/lib/sources/jeabslist";
 import { jlHeroToObservation, jlLordEquipment } from "@/lib/sources/jeabslist-map";
@@ -18,6 +18,13 @@ function govGearOf(res: JlHeroGear): GearObservation[] {
     const parsed = gearObservation.safeParse(g);
     return parsed.success ? [parsed.data] : [];
   });
+}
+
+/** Origine de cet équipement : profil, ou rapport de combat partagé (avec sa date). */
+export function govGearMetaOf(res: JlHeroGear): GovGearMeta {
+  if (res.extras?.lord_equipment_source !== "battle_report") return { source: "live" };
+  const at = res.extras.lord_equipment_captured_at ? new Date(res.extras.lord_equipment_captured_at) : null;
+  return { source: "battle_report", reportAt: at && !Number.isNaN(at.getTime()) ? at : null };
 }
 
 export interface GearReport {
@@ -87,7 +94,7 @@ export async function runJeabslistGear(client: JeabslistClient, opts: { maxMs?: 
             const parsed = heroObservation.safeParse(jlHeroToObservation(h, names));
             return parsed.success ? [parsed.data] : [];
           });
-        await saveHeroGear(id, heroes, new Date(), govGearOf(res));
+        await saveHeroGear(id, heroes, new Date(), govGearOf(res), govGearMetaOf(res));
         r.players++;
         if (heroes.some((h) => h.gear?.length)) r.withGear++;
         else r.hidden++;
@@ -123,6 +130,13 @@ export interface GovGearInfo {
   pieces: number;
   /** Talismans sertis (emplacements non vides). */
   charms: number;
+  /** Relevé dans un rapport de combat partagé (date ISO), le profil étant masqué. */
+  reportAt?: string | null;
+}
+
+/** L'équipement enregistré est-il affichable ? (profil visible, ou rapport de combat partagé) */
+export function govGearShown(p: { govGearHidden: boolean | null; govGearSource: string | null }, pieces: number) {
+  return pieces > 0 && (p.govGearHidden !== true || p.govGearSource === "battle_report");
 }
 
 /** Héros relus pour une fiche ouverte : pas plus d'une fois par heure et par joueur. */
@@ -142,18 +156,28 @@ export async function ensureHeroGear(
     const [heroes, gov, p] = await Promise.all([
       prisma.playerHero.findMany({ where: { playerId: id }, select: { gear: true } }),
       prisma.playerGear.findMany({ where: { playerId: id }, select: { charms: true } }),
-      prisma.player.findUnique({ where: { id }, select: { govGearHidden: true } }),
+      prisma.player.findUnique({ where: { id }, select: { govGearHidden: true, govGearSource: true, govGearReportAt: true, heroGearAt: true } }),
     ]);
     const equipped = heroes.filter((h) => Array.isArray(h.gear) && h.gear.length > 0).length;
     const charms = gov.reduce((n, g) => n + g.charms.filter((c) => c > 0).length, 0);
-    return { heroes: heroes.length, equipped, govPieces: gov.length, charms, govHidden: p?.govGearHidden ?? null };
+    return {
+      heroes: heroes.length, equipped, govPieces: gov.length, charms,
+      govHidden: p?.govGearHidden ?? null, govSource: p?.govGearSource ?? null, reportAt: p?.govGearReportAt ?? null,
+      heroGearAt: p?.heroGearAt ?? null,
+    };
   };
   let c = await count();
   let fetched = false;
   // Relecture forcée (bouton) : au plus toutes les 2 min ; sinon toutes les heures.
   const recent = Date.now() - (lastLive.get(id) ?? 0) < (opts.force ? 2 * 60_000 : 3600_000);
-  // Héros sans équipement, ou gouverneur sans équipement connu (et pas masqué) : une relecture couvre les deux.
-  const missing = c.equipped === 0 || (c.govPieces === 0 && c.govHidden !== true);
+  // Héros sans équipement, ou gouverneur sans équipement connu : une relecture couvre les deux.
+  // Profil masqué ou équipement tiré d'un rapport de combat : au plus une relecture par jour
+  // (un nouveau rapport partagé peut l'avoir fait apparaître ou changer).
+  const dayOld = !c.heroGearAt || Date.now() - c.heroGearAt.getTime() >= 86_400_000;
+  const missing =
+    c.equipped === 0 ||
+    (c.govPieces === 0 && (c.govHidden !== true || dayOld)) ||
+    (c.govSource === "battle_report" && dayOld);
   if ((missing || opts.force) && client && !recent) {
     let job = inflightGear.get(id);
     if (!job) {
@@ -168,7 +192,7 @@ export async function ensureHeroGear(
               const parsed = heroObservation.safeParse(jlHeroToObservation(h, names));
               return parsed.success ? [parsed.data] : [];
             });
-          await saveHeroGear(id, heroes, new Date(), govGearOf(res));
+          await saveHeroGear(id, heroes, new Date(), govGearOf(res), govGearMetaOf(res));
         } catch (e) {
           if (!(e instanceof JeabslistError)) console.error("[gear] fiche", id, e);
         }
@@ -179,10 +203,12 @@ export async function ensureHeroGear(
     fetched = true;
     c = await count();
   }
+  const shown = govGearShown({ govGearHidden: c.govHidden, govGearSource: c.govSource }, c.govPieces);
   const gov: GovGearInfo = {
-    status: c.govHidden ? "hidden" : c.govPieces > 0 ? "ok" : "unavailable",
-    pieces: c.govHidden ? 0 : c.govPieces,
-    charms: c.govHidden ? 0 : c.charms,
+    status: shown ? "ok" : c.govHidden ? "hidden" : "unavailable",
+    pieces: shown ? c.govPieces : 0,
+    charms: shown ? c.charms : 0,
+    reportAt: shown && c.govSource === "battle_report" ? (c.reportAt?.toISOString() ?? null) : null,
   };
   const base = { heroes: c.heroes, equipped: c.equipped, fetched, gov };
   if (c.equipped > 0) return { status: "ok", ...base };

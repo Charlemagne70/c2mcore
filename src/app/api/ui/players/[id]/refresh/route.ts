@@ -22,7 +22,7 @@ export const POST = uiRoute(async (req: Request, ctx: { params: Promise<{ id: st
   if (force && !canRefreshPlayer(await getCurrentUser())) return { ok: false, error: "premium" };
 
   const staleMs = force ? FORCE_FLOOR_MS : LIVE_STALE_MS;
-  const outcome = await within(ensureFreshPlayer(id, { staleMs, waitSeconds: 15, liveFallback: force }), 20_000, "pending" as RefreshOutcome);
+  const outcome = await within(ensureFreshPlayer(id, { staleMs, waitSeconds: 15, liveFallback: true }), 20_000, "pending" as RefreshOutcome);
   const gear =
     outcome === "not_found" || outcome === "disabled"
       ? null

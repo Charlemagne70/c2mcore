@@ -23,7 +23,7 @@ interface Gear {
   heroes: number;
   equipped: number;
   fetched: boolean;
-  gov?: { status: Status; pieces: number; charms: number };
+  gov?: { status: Status; pieces: number; charms: number; reportAt?: string | null };
 }
 
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
@@ -32,6 +32,10 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 function gearNote(g: Gear | null): string | null {
   const gov = g?.gov;
   if (!gov) return null;
+  if (gov.status === "ok" && gov.reportAt) {
+    const d = new Date(gov.reportAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+    return `équipement du chef d'après un rapport de combat du ${d} : ${plural(gov.pieces, "pièce")}, ${plural(gov.charms, "talisman")}`;
+  }
   if (gov.status === "ok") return `équipement du chef à jour : ${plural(gov.pieces, "pièce")}, ${plural(gov.charms, "talisman")}`;
   if (gov.status === "hidden") return "équipement du chef masqué par le joueur";
   return "équipement du chef indisponible pour le moment";

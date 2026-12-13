@@ -55,8 +55,8 @@ export async function ensureFreshPlayer(
       const mp = await fromMightPulse(id, opts.waitSeconds, Math.min(3600, Math.round(staleMs / 1000)));
       // MightPulse d'abord (héros, équipement) ; Jeabslist si MightPulse n'a
       // rien donné, ou s'il met à jour en arrière-plan une fiche encore inconnue.
-      // Demande explicite (bouton) : si la source principale met à jour plus tard,
-      // on relit tout de suite le profil dans le jeu par la source secondaire.
+      // Fiche ouverte (ou bouton) : si la source principale met à jour plus tard ou ne
+      // renvoie qu'un ancien relevé, on relit tout de suite le profil par la source secondaire.
       if (mp === "pending" && existing && opts.liveFallback) {
         const jl = await fromJeabslist(id);
         if (jl === "refreshed") return jl;

@@ -111,7 +111,12 @@ export interface JlLordEquipment {
 export interface JlHeroGear {
   player_id: string;
   heroes?: JlHero[] | null;
-  extras?: { lord_equipment?: JlLordEquipment[] | null } | null;
+  extras?: {
+    lord_equipment?: JlLordEquipment[] | null;
+    /** "battle_report" : relevé dans un rapport de combat partagé (profil masqué). */
+    lord_equipment_source?: string | null;
+    lord_equipment_captured_at?: string | null;
+  } | null;
   fetched_at?: string | null;
 }
 

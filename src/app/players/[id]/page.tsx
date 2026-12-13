@@ -25,6 +25,7 @@ import { canRefreshPlayer, getCurrentUser } from "@/lib/auth/session";
 import { IslandCard } from "@/components/player/island-card";
 import { IslandRefresh } from "@/components/player/island-refresh";
 import { ISLAND_STALE_MS } from "@/lib/sync/jeabslist-island";
+import { govGearShown } from "@/lib/sync/jeabslist-gear";
 import { nowMs } from "@/lib/time";
 
 const DAY = 24 * 3600 * 1000;
@@ -169,14 +170,25 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     </>
   );
 
+  const govShown = govGearShown(p, gear.length);
+  const fromReport = govShown && p.govGearSource === "battle_report";
   const govGear = (
     <Card
       title="Équipement du gouverneur"
-      action={gear.length > 0 && !p.govGearHidden && <span className="text-xs text-dim">{[gearSummary, charmSummary].filter(Boolean).join(" · ")}</span>}
+      action={govShown && <span className="text-xs text-dim">{[gearSummary, charmSummary].filter(Boolean).join(" · ")}</span>}
     >
-      {p.govGearHidden ? (
-        <Empty>🔒 Ce joueur masque l&apos;équipement de son gouverneur dans le jeu.</Empty>
-      ) : gear.length === 0 ? (
+      {fromReport && (
+        <p className="mb-5 flex items-start gap-2 rounded-xl border border-gold/25 bg-gold/5 px-3 py-2 text-xs text-ink/85">
+          <span aria-hidden>📜</span>
+          <span>
+            D&apos;après un rapport de combat partagé dans le chat mondial{p.govGearReportAt && <> le <b className="font-semibold">{formatDate(p.govGearReportAt)}</b></>}
+            {p.govGearHidden && " : le joueur masque son équipement sur son profil"}.
+          </span>
+        </p>
+      )}
+      {!govShown && p.govGearHidden ? (
+        <Empty>🔒 Ce joueur masque l&apos;équipement de son gouverneur dans le jeu. Il apparaîtra ici s&apos;il partage un rapport de combat dans le chat mondial.</Empty>
+      ) : !govShown ? (
         <Empty>Pas encore relevé : l&apos;équipement et les talismans apparaissent à la prochaine mise à jour de la fiche.</Empty>
       ) : (
         <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">

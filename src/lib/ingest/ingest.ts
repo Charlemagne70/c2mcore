@@ -180,7 +180,14 @@ export async function ingestPlayer(
     if (obs.govGearHidden !== undefined || obs.gear?.length) {
       const known = existing?.govGearAt;
       if (!known || capturedAt >= known) {
-        await tx.player.update({ where: { id: obs.playerId }, data: { govGearHidden: obs.govGearHidden ?? false, govGearAt: capturedAt } });
+        await tx.player.update({
+          where: { id: obs.playerId },
+          data: {
+            govGearHidden: obs.govGearHidden ?? false,
+            govGearAt: capturedAt,
+            ...(obs.gear?.length ? { govGearSource: "live", govGearReportAt: null } : {}),
+          },
+        });
       }
     }
 
@@ -238,16 +245,39 @@ async function upsertHeroes(tx: Prisma.TransactionClient, playerId: string, raw:
  * le joueur doit déjà exister. Marque la date de relecture même sans héros
  * (équipe masquée), pour ne pas la retenter à chaque passage.
  */
-export async function saveHeroGear(playerId: string, heroes: HeroObservation[], at = new Date(), govGear: GearObservation[] = []): Promise<boolean> {
+/** Origine de l'équipement du gouverneur : profil lu en direct ou rapport de combat partagé. */
+export interface GovGearMeta {
+  source: "live" | "battle_report";
+  /** Date du rapport de combat (source battle_report). */
+  reportAt?: Date | null;
+}
+
+export async function saveHeroGear(
+  playerId: string,
+  heroes: HeroObservation[],
+  at = new Date(),
+  govGear: GearObservation[] = [],
+  meta: GovGearMeta = { source: "live" },
+): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
-    const p = await tx.player.findUnique({ where: { id: playerId }, select: { id: true } });
+    const p = await tx.player.findUnique({ where: { id: playerId }, select: { id: true, govGearSource: true, govGearAt: true, govGearReportAt: true } });
     if (!p) return false;
     if (heroes.length) await upsertHeroes(tx, playerId, heroes);
-    if (govGear.length) await upsertGovGear(tx, playerId, govGear);
-    await tx.player.update({
-      where: { id: playerId },
-      data: { heroGearAt: at, ...(govGear.length ? { govGearHidden: false, govGearAt: at } : {}) },
-    });
+    let gov = {};
+    if (govGear.length && meta.source === "live") {
+      await upsertGovGear(tx, playerId, govGear);
+      gov = { govGearHidden: false, govGearAt: at, govGearSource: "live", govGearReportAt: null };
+    } else if (govGear.length) {
+      const reportAt = meta.reportAt ?? at;
+      // Un rapport ne remplace pas un profil lu plus récemment, ni un rapport plus récent.
+      const newerLive = p.govGearSource === "live" && p.govGearAt && p.govGearAt > reportAt;
+      const newerReport = p.govGearSource === "battle_report" && p.govGearReportAt && p.govGearReportAt > reportAt;
+      if (!newerLive && !newerReport) {
+        await upsertGovGear(tx, playerId, govGear);
+        gov = { govGearSource: "battle_report", govGearReportAt: reportAt };
+      }
+    }
+    await tx.player.update({ where: { id: playerId }, data: { heroGearAt: at, ...gov } });
     return true;
   });
 }
