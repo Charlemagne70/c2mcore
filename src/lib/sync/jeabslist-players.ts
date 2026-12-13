@@ -43,9 +43,13 @@ async function ingest(p: JlPlayer): Promise<boolean> {
   return true;
 }
 
-/** Lots Ultra lancés en même temps (chaque lot attend ~5 s la réponse). */
+/**
+ * Lots Ultra lancés en même temps. Jeabslist sert ~11 lots / min quel que soit
+ * le parallélisme (mesuré le 2026-12-13) : 1 par défaut, sans risque de
+ * refus « trop rapide » répétés pris pour un quota épuisé.
+ */
 export function leadsParallel() {
-  return Math.min(8, Math.max(1, Number(process.env.JEABSLIST_LEADS_PARALLEL) || 4));
+  return Math.min(8, Math.max(1, Number(process.env.JEABSLIST_LEADS_PARALLEL) || 1));
 }
 
 export function leadsBudgetPerDay() {

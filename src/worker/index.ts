@@ -131,6 +131,8 @@ async function main() {
   };
   // Fiches en attente, équipement et îles se relaient par tranches de 10 min.
   let turn = 0;
+  /** Jusqu'à cette date (JEABSLIST_LEADS_FIRST_UNTIL, ISO), les fiches passent seules. */
+  const leadsFirstUntil = Date.parse(process.env.JEABSLIST_LEADS_FIRST_UNTIL ?? "") || 0;
 
   let busy = false;
   const tick = async () => {
@@ -163,7 +165,8 @@ async function main() {
             gearDay !== day && "gear",
             islandDay !== day && "island",
           ].filter(Boolean) as string[];
-          const pick = open.length ? open[turn++ % open.length] : null;
+          const leadsFirst = Date.now() < leadsFirstUntil && open.includes("leads");
+          const pick = leadsFirst ? "leads" : open.length ? open[turn++ % open.length] : null;
           if (pick === "leads") {
             const r = await runLeads();
             if (r && (r.quotaReached || (r.batches === 0 && r.singles === 0))) leadsDay = day;
