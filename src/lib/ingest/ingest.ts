@@ -147,27 +147,7 @@ export async function ingestPlayer(
       renamed = { from: existing.nickname, to: obs.nickname };
     }
 
-    if (isLatestDetail && obs.heroes) {
-      // C'est l'équipe actuelle : un héros sorti de l'équipe n'y figure plus.
-      await tx.playerHero.deleteMany({ where: { playerId: obs.playerId, heroId: { notIn: obs.heroes.map((h) => h.heroId) } } });
-      for (const h of obs.heroes) {
-        await tx.hero.upsert({
-          where: { id: h.heroId },
-          create: { id: h.heroId, name: h.name ?? h.heroId, rarity: h.rarity ?? "unknown", iconUrl: h.iconUrl ?? null },
-          update: {
-            ...(h.name ? { name: h.name } : {}),
-            ...(h.rarity ? { rarity: h.rarity } : {}),
-            ...(h.iconUrl ? { iconUrl: h.iconUrl } : {}),
-          },
-        });
-        await tx.playerHero.upsert({
-          where: { playerId_heroId: { playerId: obs.playerId, heroId: h.heroId } },
-          create: { playerId: obs.playerId, heroId: h.heroId, level: h.level, stars: h.stars, power: h.power ?? null, ...heroDetail(h) },
-          // Détails absents (ex. Jeabslist) : on garde ceux déjà connus.
-          update: { level: h.level, stars: h.stars, power: h.power ?? null, ...heroDetail(h) },
-        });
-      }
-    }
+    if (isLatestDetail && obs.heroes) await upsertHeroes(tx, obs.playerId, obs.heroes);
 
     if (isLatestDetail && obs.gear) {
       for (const g of obs.gear) {
@@ -186,13 +166,54 @@ export async function ingestPlayer(
   });
 }
 
+/** Équipe actuelle d'un joueur : un héros sorti de l'équipe n'y figure plus. */
+async function upsertHeroes(tx: Prisma.TransactionClient, playerId: string, heroes: HeroObservation[]) {
+  await tx.playerHero.deleteMany({ where: { playerId, heroId: { notIn: heroes.map((h) => h.heroId) } } });
+  for (const h of heroes) {
+    await tx.hero.upsert({
+      where: { id: h.heroId },
+      create: { id: h.heroId, name: h.name ?? h.heroId, rarity: h.rarity ?? "unknown", iconUrl: h.iconUrl ?? null },
+      update: {
+        ...(h.name ? { name: h.name } : {}),
+        ...(h.rarity ? { rarity: h.rarity } : {}),
+        ...(h.iconUrl ? { iconUrl: h.iconUrl } : {}),
+      },
+    });
+    await tx.playerHero.upsert({
+      where: { playerId_heroId: { playerId, heroId: h.heroId } },
+      create: { playerId, heroId: h.heroId, level: h.level, stars: h.stars, power: h.power ?? null, ...heroDetail(h) },
+      // Détails absents : on garde ceux déjà connus.
+      update: { level: h.level, stars: h.stars, power: h.power ?? null, ...heroDetail(h) },
+    });
+  }
+}
+
+/**
+ * Héros et équipement seuls (relecture dédiée) : pas de relevé de puissance,
+ * le joueur doit déjà exister. Marque la date de relecture même sans héros
+ * (équipe masquée), pour ne pas la retenter à chaque passage.
+ */
+export async function saveHeroGear(playerId: string, heroes: HeroObservation[], at = new Date()): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const p = await tx.player.findUnique({ where: { id: playerId }, select: { id: true } });
+    if (!p) return false;
+    if (heroes.length) await upsertHeroes(tx, playerId, heroes);
+    await tx.player.update({ where: { id: playerId }, data: { heroGearAt: at } });
+    return true;
+  });
+}
+
 /** Champs détaillés d'un héros, seulement ceux fournis par la source. */
 function heroDetail(h: HeroObservation) {
   return {
     ...(h.position !== undefined ? { position: h.position } : {}),
     ...(h.skillLevels ? { skillLevels: h.skillLevels } : {}),
     ...(h.exclusive !== undefined
-      ? { exclusiveName: h.exclusive?.name ?? null, exclusiveLevel: h.exclusive?.level ?? null }
+      ? {
+          // Nom inconnu de la source : on garde celui déjà relevé.
+          ...(h.exclusive?.name || h.exclusive === null ? { exclusiveName: h.exclusive?.name ?? null } : {}),
+          exclusiveLevel: h.exclusive?.level ?? null,
+        }
       : {}),
     ...(h.gear ? { gear: h.gear } : {}),
   };

@@ -125,7 +125,7 @@ async function vipFromJeabslist(id: string): Promise<void> {
 }
 
 /** Héros déjà connus (nom lisible), retrouvés par l'ID du jeu dans leur icône. */
-async function heroNames(): Promise<HeroNames> {
+export async function heroNames(): Promise<HeroNames> {
   const map: HeroNames = new Map();
   for (const h of await prisma.hero.findMany({ select: { id: true, name: true, iconUrl: true } })) {
     const gid = heroGameId(h.iconUrl);

@@ -1,4 +1,5 @@
 import type { PlayerObservationInput } from "@/lib/ingest/schema";
+import { EXCLUSIVE_NAMES, HERO_GEAR_NAMES } from "@/lib/game-catalog";
 import type { JlHero, JlKingdom, JlPlayer } from "./jeabslist";
 
 const big = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v));
@@ -34,7 +35,43 @@ export function jlHeroToObservation(h: JlHero, names?: HeroNames) {
     stars: Math.min(5, Math.max(0, Math.floor((h.star ?? 0) / 6))),
     power: null,
     ...(h.pos != null ? { position: h.pos } : {}),
+    ...(h.skills?.length ? { skillLevels: h.skills.map((s) => Math.max(0, s.level ?? 0)) } : {}),
+    ...(h.exclusive_equip_lv != null && h.exclusive_equip_lv > 0
+      ? { exclusive: { name: EXCLUSIVE_NAMES[h.id] ?? null, level: h.exclusive_equip_lv } }
+      : {}),
+    ...(h.equipment?.length ? { gear: jlHeroGear(h.equipment) } : {}),
   };
+}
+
+const GEAR_SLOTS: Record<number, string> = { 1: "Helmet", 2: "Gloves", 3: "Armor", 4: "Boots" };
+const GEAR_QUALITY: Record<number, string> = { 1: "common", 2: "uncommon", 3: "rare", 4: "epic", 5: "mythic" };
+
+/**
+ * Équipement d'un héros au format des fiches complètes. L'ID de pièce se lit
+ * 10 · emplacement · troupe · qualité · 01 ; une pièce mythique améliorée
+ * au-delà de 100 est « rouge ».
+ */
+export function jlHeroGear(items: NonNullable<JlHero["equipment"]>) {
+  return items
+    .filter((g) => Number.isInteger(g?.eid) && g.eid > 0)
+    .map((g) => {
+      const digits = String(g.eid);
+      const sid = g.sid ?? Number(digits[2]);
+      const q = Number(digits[4]);
+      const level = Math.max(0, g.slv ?? 0);
+      const quality = q === 5 && level > 100 ? "red" : (GEAR_QUALITY[q] ?? null);
+      return {
+        slot: GEAR_SLOTS[sid] ?? String(sid),
+        name: HERO_GEAR_NAMES[g.eid] ?? null,
+        level,
+        refine: Math.max(0, g.rlv ?? 0),
+        quality,
+        iconUrl: `https://mightpulse.com/assets/icons/equipment_icon_${g.eid}.png`,
+        order: sid,
+      };
+    })
+    .sort((a, b) => a.order - b.order)
+    .map((g) => ({ slot: g.slot, name: g.name, level: g.level, refine: g.refine, quality: g.quality, iconUrl: g.iconUrl }));
 }
 
 /**

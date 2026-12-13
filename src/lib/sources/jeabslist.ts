@@ -88,6 +88,18 @@ export interface JlHero {
   /** Progression en sous-paliers : 6 par étoile (30 = 5 étoiles). */
   star?: number | null;
   pos?: number | null;
+  skills?: { id: number; level?: number | null }[] | null;
+  exclusive_equip?: number | null;
+  exclusive_equip_lv?: number | null;
+  /** Équipement : eid = pièce, sid = emplacement (1-4), slv = amélioration, rlv = raffinage. */
+  equipment?: { eid: number; sid?: number | null; slv?: number | null; rlv?: number | null }[] | null;
+}
+
+/** Héros et équipement d'un gouverneur (get_player_hero_gear). */
+export interface JlHeroGear {
+  player_id: string;
+  heroes?: JlHero[] | null;
+  fetched_at?: string | null;
 }
 
 export interface JlKingdomAlliance {
@@ -288,6 +300,11 @@ export class JeabslistClient {
   }
 
   /** [Ultra] Jusqu'à 50 joueurs en un appel (lecture stockée). */
+  /** Héros équipés, relus dans le jeu (live) ou stockés (cached). */
+  heroGear(id: string, priority?: Priority, opts: { cached?: boolean } = {}) {
+    return this.call<JlHeroGear>("get_player_hero_gear", { id, cached: opts.cached ?? false }, priority);
+  }
+
   playersBatch(ids: string[], priority?: Priority) {
     return this.call<{ players?: JlPlayer[]; missing?: string[] }>("players_batch", { ids: ids.slice(0, 50) }, priority, { ultra: true });
   }

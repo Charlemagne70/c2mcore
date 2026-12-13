@@ -17,6 +17,7 @@ import { getJeabslist, getMightPulse, SYNC } from "@/lib/sync/client";
 import { runDaily } from "@/lib/sync/daily";
 import { runJeabslistDaily } from "@/lib/sync/jeabslist";
 import { runJeabslistLeads } from "@/lib/sync/jeabslist-players";
+import { runJeabslistGear } from "@/lib/sync/jeabslist-gear";
 import { runKvk } from "@/lib/sync/kvk";
 import { logged } from "@/lib/sync/run";
 
@@ -62,6 +63,8 @@ async function main() {
       jl ? logged("jeabslist", () => runJeabslistDaily(jl), (r) => ({ requests: r.requests, items: r.kingdoms + r.players })) : null,
     "jeabslist-leads": () =>
       jl ? logged("jeabslist-leads", () => runJeabslistLeads(jl), (r) => ({ requests: r.batches + r.singles, items: r.players })) : null,
+    "jeabslist-gear": () =>
+      jl ? logged("jeabslist-gear", () => runJeabslistGear(jl), (r) => ({ requests: r.players + r.failed, items: r.withGear })) : null,
   };
 
   const once = process.argv.indexOf("--once");
@@ -94,6 +97,20 @@ async function main() {
     }
   };
 
+  /** Jour où l'équipement des héros a atteint son plafond (ou fini le tour). */
+  let gearDay = "";
+  const runGear = async () => {
+    if (await coolingDown("jeabslist-gear")) return null;
+    try {
+      return await jobs["jeabslist-gear"]();
+    } catch (e) {
+      console.error("[worker] jeabslist-gear", e);
+      return null;
+    }
+  };
+  // Fiches en attente et équipement se relaient par tranches de 10 min.
+  let gearTurn = false;
+
   let busy = false;
   const tick = async () => {
     if (busy) return;
@@ -118,9 +135,18 @@ async function main() {
         const last = await lastOk("jeabslist");
         if (!last || last < slot) await run("jeabslist");
         // Puis les fiches des joueurs en attente, tant qu'il reste du quota aujourd'hui.
-        else if (leadsDay !== new Date().toISOString().slice(0, 10)) {
-          const r = await runLeads();
-          if (r && (r.quotaReached || (r.batches === 0 && r.singles === 0))) leadsDay = new Date().toISOString().slice(0, 10);
+        else {
+          const day = new Date().toISOString().slice(0, 10);
+          const leadsOpen = leadsDay !== day;
+          const gearOpen = gearDay !== day;
+          if (gearOpen && (gearTurn || !leadsOpen)) {
+            const r = await runGear();
+            if (r && (r.quotaReached || r.done)) gearDay = day;
+          } else if (leadsOpen) {
+            const r = await runLeads();
+            if (r && (r.quotaReached || (r.batches === 0 && r.singles === 0))) leadsDay = day;
+          }
+          gearTurn = !gearTurn;
         }
       }
     } catch (e) {
