@@ -135,6 +135,33 @@ async function main() {
   /** Jusqu'à cette date (JEABSLIST_LEADS_FIRST_UNTIL, ISO), les fiches passent seules. */
   const leadsFirstUntil = Date.parse(process.env.JEABSLIST_LEADS_FIRST_UNTIL ?? "") || 0;
 
+  /**
+   * Fiches en attente avec le quota MightPulse restant, en tâche de fond (ne
+   * bloque pas Jeabslist) : vérifié toutes les 30 min une fois la synchro du
+   * jour faite. Après MP_LATE_HOUR_UTC, on prend aussi la part de la réserve
+   * visiteurs restée inutilisée (le quota repart à minuit UTC).
+   */
+  const MP_LATE_HOUR = Number(process.env.MP_LATE_HOUR_UTC ?? 22);
+  const MP_LATE_RESERVE = Number(process.env.MP_LATE_RESERVE) || 1500;
+  let mpLeadsRunning = false;
+  let mpLeadsCheckedAt = 0;
+  const maybeMpLeads = async (slot: Date) => {
+    if (!mp || mpLeadsRunning || Date.now() - mpLeadsCheckedAt < 30 * 60_000) return;
+    const daily = await lastOk("daily");
+    if (!daily || daily < slot || (await coolingDown("mp-leads"))) return;
+    mpLeadsCheckedAt = Date.now();
+    const reserve = new Date().getUTCHours() >= MP_LATE_HOUR ? Math.min(MP_LATE_RESERVE, SYNC.onDemandReserve) : SYNC.onDemandReserve;
+    const left = (await mp.usage()).data.daily.remaining - reserve;
+    if (left < 1000) return;
+    mpLeadsRunning = true;
+    logged("mp-leads", () => runMightPulseLeads(mp, { reserve }), (r) => ({ requests: r.requests, items: r.players }))
+      .catch((e) => console.error("[worker] mp-leads", e))
+      .finally(() => {
+        mpLeadsRunning = false;
+        mpLeadsCheckedAt = 0; // revérifie au prochain tour (quota encore libre ?)
+      });
+  };
+
   let busy = false;
   const tick = async () => {
     if (busy) return;
@@ -153,6 +180,7 @@ async function main() {
         else if (!kvk || Date.now() - kvk.getTime() >= KVK_EVERY_MS) await run("kvk");
         const daily = await lastOk("daily");
         if (!daily || daily < slot) await run("daily");
+        await maybeMpLeads(slot);
       }
       // Après MightPulse : les vainqueurs KvK portent sur les affiches à jour.
       if (jl) {

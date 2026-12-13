@@ -191,7 +191,8 @@ export async function runDaily(client: MightPulseClient, log: (m: string) => voi
 
   // 3. Pistes Jeabslist (membres d'alliance encore inconnus), par lots de 50
   while (canSpend(50)) {
-    const leads = await prisma.playerLead.findMany({ orderBy: { discoveredAt: "asc" }, select: { id: true }, take: 50 });
+    // Grands numéros d'abord : Jeabslist part des petits.
+    const leads = await prisma.playerLead.findMany({ orderBy: [{ kingdomId: "desc" }, { id: "desc" }], select: { id: true }, take: 50 });
     if (leads.length === 0) break;
     const ids = leads.map((l) => l.id);
     const { data } = await client.players(ids, { include: PLAYER_BATCH_INCLUDE });
@@ -249,32 +250,60 @@ function parseEnvelope(env: MpPlayerEnvelope, log: (m: string) => void) {
 
 /**
  * Fiches en attente (PlayerLead) avec le quota MightPulse restant au-dessus de
- * la réserve : rattrapage ponctuel, en plus de Jeabslist (pistes les plus
- * anciennes d'abord, Jeabslist part des petits numéros de royaume).
+ * `reserve`, en plus de Jeabslist : on part des grands numéros de royaume
+ * (Jeabslist part des petits). Le client respecte le quota minute partagé
+ * avec le site.
  */
-export async function runMightPulseLeads(client: MightPulseClient, log: (m: string) => void = console.log) {
+export async function runMightPulseLeads(
+  client: MightPulseClient,
+  opts: { reserve?: number; maxMs?: number; log?: (m: string) => void } = {},
+) {
+  const log = opts.log ?? console.log;
+  const reserve = opts.reserve ?? SYNC.onDemandReserve;
+  const deadline = Date.now() + (opts.maxMs ?? 2 * 3600_000);
   const usage = await client.usage();
   const startRemaining = usage.data.daily.remaining;
   const remaining = () => client.lastRate?.remainingDay ?? startRemaining;
-  const canSpend = (n = 1) => remaining() - n >= SYNC.onDemandReserve;
+  const canSpend = () => remaining() - 50 >= reserve;
   const r = { batches: 0, players: 0, requests: 0 };
-  log(`[mp-leads] budget ${Math.max(0, startRemaining - SYNC.onDemandReserve)} requêtes (réserve ${SYNC.onDemandReserve})`);
-  while (canSpend(50)) {
-    const leads = await prisma.playerLead.findMany({ orderBy: { discoveredAt: "asc" }, select: { id: true }, take: 50 });
-    if (leads.length === 0) break;
-    const ids = leads.map((l) => l.id);
-    const { data } = await client.players(ids, { include: PLAYER_BATCH_INCLUDE });
-    for (const env of listOf<MpPlayerEnvelope>(data as Record<string, unknown>, "players")) {
-      const parsed = parseEnvelope(env, log);
-      if (parsed.success) {
-        await ingestPlayer(parsed.data, "MIGHTPULSE", { markRefreshed: true });
-        r.players++;
+  log(`[mp-leads] budget ${Math.max(0, startRemaining - reserve)} requêtes (réserve ${reserve})`);
+  const claimed = new Set<string>();
+  let lock: Promise<unknown> = Promise.resolve();
+  const claim = (): Promise<string[]> => {
+    const job = lock.then(async () => {
+      const rows = await prisma.playerLead.findMany({ orderBy: [{ kingdomId: "desc" }, { id: "desc" }], select: { id: true }, take: 50 + claimed.size });
+      const ids = rows.map((x) => x.id).filter((id) => !claimed.has(id)).slice(0, 50);
+      for (const id of ids) claimed.add(id);
+      return ids;
+    });
+    lock = job.catch(() => undefined);
+    return job;
+  };
+  const stream = async () => {
+    while (canSpend() && Date.now() < deadline) {
+      const ids = await claim();
+      if (!ids.length) return;
+      try {
+        const { data } = await client.players(ids, { include: PLAYER_BATCH_INCLUDE });
+        for (const env of listOf<MpPlayerEnvelope>(data as Record<string, unknown>, "players")) {
+          const parsed = parseEnvelope(env, log);
+          if (parsed.success) {
+            await ingestPlayer(parsed.data, "MIGHTPULSE", { markRefreshed: true });
+            r.players++;
+          }
+        }
+        // Trouvées ou non, les pistes du lot sont consommées.
+        await prisma.playerLead.deleteMany({ where: { id: { in: ids } } });
+        r.batches++;
+        if (r.batches % 40 === 0) log(`[mp-leads] ${r.players} joueurs, reste ${remaining()} requêtes`);
+      } finally {
+        for (const id of ids) claimed.delete(id);
       }
     }
-    await prisma.playerLead.deleteMany({ where: { id: { in: ids } } });
-    r.batches++;
-    if (r.batches % 40 === 0) log(`[mp-leads] ${r.players} joueurs, reste ${remaining()} requêtes`);
-  }
+  };
+  // Un seul flux : le débit est borné par le quota minute (~300 / min laissés
+  // au fond), et deux lots de 50 en vol pourraient mordre sur la marge du site.
+  await stream();
   r.requests = startRemaining - remaining();
   return r;
 }
