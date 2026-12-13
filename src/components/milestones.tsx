@@ -12,12 +12,13 @@ const ICON: Record<string, (c?: string) => React.ReactNode> = {
 };
 
 /** Tuiles de comptes à rebours des prochaines échéances. */
-export function Milestones({ items }: { items: Milestone[] }) {
+export function Milestones({ items, scroll = false }: { items: Milestone[]; scroll?: boolean }) {
   if (items.length === 0) {
     return <p className="text-sm text-dim">Les prochaines échéances apparaissent après la synchro quotidienne.</p>;
   }
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    // scroll : sur téléphone, une rangée qui défile au doigt plutôt qu'une pile.
+    <div className={scroll ? "-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-4"}>
       {items.map((m, i) => {
         const body = (
           <>
@@ -31,7 +32,7 @@ export function Milestones({ items }: { items: Milestone[] }) {
             <div className="mt-3 text-xs text-dim">{formatDateTime(m.at)}{m.hint && ` · ${m.hint}`}</div>
           </>
         );
-        const cls = `tile relative overflow-hidden px-4 py-4 ${i === 0 ? "border-gold/40 shadow-[0_0_30px_-12px_var(--gold)]" : ""}`;
+        const cls = `tile relative overflow-hidden px-4 py-4 ${scroll ? "w-[78%] shrink-0 snap-start sm:w-auto" : ""} ${i === 0 ? "border-gold/40 shadow-[0_0_30px_-12px_var(--gold)]" : ""}`;
         return m.href ? (
           <Link key={m.key} href={m.href} className={cls}>{body}</Link>
         ) : (

@@ -1,3 +1,4 @@
+import { memo } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import type { DataSource } from "@/generated/prisma/client";
 import type { Prisma } from "@/generated/prisma/client";
@@ -41,6 +42,16 @@ export async function ingestPlayer(
       orderBy: { capturedAt: "desc" },
       select: { kingdomId: true, capturedAt: true, source: true, nickname: true, power: true, kills: true, allianceId: true },
     });
+    // Fiche périmée rejouée par la source : même royaume et même puissance qu'un
+    // relevé antérieur au dernier, alors que le joueur est ailleurs depuis. Sans
+    // ce garde-fou, chaque synchro créerait un faux aller-retour de transfert.
+    if (lastSnapshot && obs.power != null && obs.kingdomId !== lastSnapshot.kingdomId) {
+      const replay = await tx.playerSnapshot.findFirst({
+        where: { playerId: obs.playerId, kingdomId: obs.kingdomId, power: obs.power, capturedAt: { lt: lastSnapshot.capturedAt } },
+        select: { id: true },
+      });
+      if (replay) return { playerId: obs.playerId, created: false, transfer: null, renamed: null };
+    }
     const isLatest = !lastSnapshot || capturedAt >= lastSnapshot.capturedAt;
     // Héros et équipement ne viennent que de certaines sources : on les compare
     // aux observations de la même source, sinon une fiche plus récente mais sans
@@ -166,8 +177,31 @@ export async function ingestPlayer(
   });
 }
 
+/**
+ * Héros nommés par icône (gardé 10 min). Une source qui ne connaît pas le nom
+ * crée un héros provisoire « hero-<id du jeu> » : on le rattache au héros nommé
+ * de même icône, sinon le même héros existerait deux fois.
+ */
+const namedByIcon = () =>
+  memo("heroes-by-icon", 10 * 60_000, async () => {
+    const rows = await prisma.hero.findMany({ where: { NOT: { id: { startsWith: "hero-" } }, iconUrl: { not: null } }, select: { id: true, iconUrl: true } });
+    return new Map(rows.map((r) => [r.iconUrl!, r.id]));
+  });
+
+async function resolveHeroIds(heroes: HeroObservation[]): Promise<HeroObservation[]> {
+  if (!heroes.some((h) => h.heroId.startsWith("hero-"))) return heroes;
+  const byIcon = await namedByIcon();
+  const out = heroes.map((h) => {
+    const named = h.heroId.startsWith("hero-") && h.iconUrl ? byIcon.get(h.iconUrl) : undefined;
+    return named ? { ...h, heroId: named, name: undefined } : h;
+  });
+  // Deux entrées pour le même héros après rattachement : on garde la première.
+  return out.filter((h, i) => out.findIndex((x) => x.heroId === h.heroId) === i);
+}
+
 /** Équipe actuelle d'un joueur : un héros sorti de l'équipe n'y figure plus. */
-async function upsertHeroes(tx: Prisma.TransactionClient, playerId: string, heroes: HeroObservation[]) {
+async function upsertHeroes(tx: Prisma.TransactionClient, playerId: string, raw: HeroObservation[]) {
+  const heroes = await resolveHeroIds(raw);
   await tx.playerHero.deleteMany({ where: { playerId, heroId: { notIn: heroes.map((h) => h.heroId) } } });
   for (const h of heroes) {
     await tx.hero.upsert({

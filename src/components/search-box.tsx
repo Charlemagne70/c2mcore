@@ -113,7 +113,7 @@ export function SearchBox({ defaultValue = "", big = false, compact = false }: {
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           autoComplete="off"
-          placeholder={compact ? "Joueur, alliance, royaume…" : "Pseudo, Governor ID, alliance ou n° de royaume…"}
+          placeholder={compact ? "Joueur, alliance, royaume…" : "Pseudo, ID ou royaume…"}
           aria-label="Rechercher"
           role="combobox"
           aria-expanded={showList}

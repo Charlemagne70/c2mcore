@@ -356,3 +356,40 @@ export function getPastMatches(): Promise<PastMatch[]> {
     }));
   });
 }
+
+/**
+ * Faits marquants de l'accueil (gardés 10 min) : plus forte progression d'un
+ * gouverneur sur 7 jours (parmi les 3 000 plus puissants), héros le plus joué
+ * et gouverneurs ajoutés en 24 h.
+ */
+export function getHomeHighlights() {
+  return memo("home-highlights", 10 * 60_000, async () => {
+    const [climbers, heroes, added] = await Promise.all([
+      prisma.$queryRaw<{ id: string; nickname: string; avatarUrl: string | null; kingdomId: number; gain: bigint; before: bigint }[]>`
+        SELECT p.id, p.nickname, p."avatarUrl", p."kingdomId", p.power - s.power AS gain, s.power AS before
+        FROM (SELECT id, nickname, "avatarUrl", "kingdomId", power FROM "Player" WHERE power IS NOT NULL ORDER BY power DESC LIMIT 3000) p
+        -- Point de départ : le plus haut relevé entre 9 et 7 jours avant, pour
+        -- qu'un relevé aberrant isolé (creux) ne fabrique pas une fausse progression.
+        CROSS JOIN LATERAL (
+          SELECT max(power) AS power FROM "PlayerSnapshot"
+          WHERE "playerId" = p.id AND "capturedAt" BETWEEN now() - interval '9 days' AND now() - interval '7 days' AND power IS NOT NULL
+        ) s
+        WHERE s.power IS NOT NULL
+        ORDER BY gain DESC LIMIT 1`,
+      prisma.$queryRaw<{ heroId: string; name: string; iconUrl: string | null; rarity: string; owners: bigint; total: bigint }[]>`
+        SELECT h."heroId", hh.name, hh."iconUrl", hh.rarity, count(*) AS owners,
+               (SELECT count(DISTINCT "playerId") FROM "PlayerHero") AS total
+        FROM "PlayerHero" h JOIN "Hero" hh ON hh.id = h."heroId"
+        GROUP BY h."heroId", hh.name, hh."iconUrl", hh.rarity
+        ORDER BY owners DESC LIMIT 1`,
+      prisma.player.count({ where: { createdAt: { gt: new Date(Date.now() - 24 * 3600_000) } } }),
+    ]);
+    const c = climbers[0];
+    const h = heroes[0];
+    return {
+      climber: c && c.gain > 0n ? { ...c, pct: c.before > 0n ? Number(c.gain) / Number(c.before) : null } : null,
+      hero: h ? { ...h, share: Number(h.total) > 0 ? Number(h.owners) / Number(h.total) : null } : null,
+      added,
+    };
+  });
+}
