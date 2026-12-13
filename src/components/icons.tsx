@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- images distantes (CDN du jeu), tailles fixes */
 
 import { useState } from "react";
+import { img } from "@/lib/img";
 
 // Fonds de secours : tons sourds de l'identité, jamais les couleurs de données.
 const FALLBACK_BG = ["#1f2b4a", "#2a2440", "#1d3340", "#33291d", "#2b1f2f", "#1f3329"];
@@ -25,7 +26,7 @@ export function Avatar({ src, name, size = "sm", ring = false }: { src?: string 
   const [broken, setBroken] = useState(false);
   const base = `${SIZES[size]} shrink-0 rounded-full object-cover ${ring ? "ring-2 ring-gold/70 ring-offset-2 ring-offset-bg" : "ring-1 ring-line"}`;
   if (src && !broken) {
-    return <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={base} />;
+    return <img src={img(src)!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={base} />;
   }
   return (
     <span aria-hidden className={`${base} inline-flex items-center justify-center font-semibold text-ink/80`} style={{ background: FALLBACK_BG[hashIndex(name, FALLBACK_BG.length)] }}>
@@ -39,7 +40,7 @@ export function AllianceFlag({ src, tag, size = "xs" }: { src?: string | null; t
   const [broken, setBroken] = useState(false);
   const box = `${SIZES[size]} shrink-0 rounded-md`;
   if (src && !broken) {
-    return <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={`${box} object-contain`} />;
+    return <img src={img(src)!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={`${box} object-contain`} />;
   }
   return (
     <span aria-hidden className={`${box} inline-flex items-center justify-center border border-gold/40 bg-gold-soft font-bold text-gold`}>
@@ -61,7 +62,7 @@ export function ItemIcon({ src, label, rarity, size = "md" }: { src?: string | n
   const ring = RARITY_RING[(rarity ?? "").toLowerCase()] ?? "ring-line";
   const box = `${SIZES[size]} shrink-0 rounded-lg bg-elev-2 ring-2 ${ring}`;
   if (src && !broken) {
-    return <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={`${box} object-cover`} />;
+    return <img src={img(src)!} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} className={`${box} object-cover`} />;
   }
   return (
     <span aria-hidden className={`${box} inline-flex items-center justify-center font-semibold text-dim`}>

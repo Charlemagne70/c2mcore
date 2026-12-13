@@ -18,6 +18,7 @@ import { getHeroUsage, getPlayerFull } from "@/lib/queries";
 import { within } from "@/lib/sync/budget";
 import { ensurePlayerHistory } from "@/lib/sync/player-history";
 import { ensureFreshPlayer, type RefreshOutcome } from "@/lib/sync/refresh";
+import { img } from "@/lib/img";
 
 const DAY = 24 * 3600 * 1000;
 const HERO_MAX_LEVEL = 80;
@@ -174,7 +175,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
               <li key={g.slot} className="group flex min-w-0 flex-col items-center text-center">
                 <div title={t.label}
                   className={`relative h-24 w-24 rounded-2xl border-2 shadow-lg shadow-black/30 transition-transform duration-200 group-hover:-translate-y-1 group-hover:scale-105 ${GOV_TONE[t.color] ?? "border-line bg-elev-2"}`}>
-                  {g.iconUrl && <img src={g.iconUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain p-2.5" />}
+                  {g.iconUrl && <img src={img(g.iconUrl)!} alt="" loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain p-2.5" />}
                   <div className="absolute left-1.5 top-1 flex flex-col items-start leading-none">
                     {t.t != null && <span className="num text-xs font-black text-ink drop-shadow">T{t.t}</span>}
                     {g.stars > 0 && (
@@ -191,7 +192,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
                       const icon = charmIconUrl(code);
                       return c ? (
                         <span key={i} title={`Charme${c.troop ? ` ${c.troop.toLowerCase()}` : ""} · niveau ${c.level}`} className="relative inline-flex h-8 w-8 items-center justify-center transition-transform hover:scale-110">
-                          {icon && <img src={icon} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-8 w-8 object-contain" />}
+                          {icon && <img src={img(icon)!} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-8 w-8 object-contain" />}
                           <span className="num absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded bg-bg/90 px-1 text-[10px] font-bold leading-tight text-gold">{c.level}</span>
                         </span>
                       ) : (
@@ -232,14 +233,14 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
             return (
               <li key={h.heroId}>
                 <details className="group rounded-2xl border border-line bg-elev-2/50 transition-colors open:border-gold/40 open:bg-elev-2/80 hover:border-gold/30">
-                  <summary className="flex cursor-pointer list-none gap-4 p-3 [&::-webkit-details-marker]:hidden">
-                    <div className="flex w-24 shrink-0 flex-col items-center gap-1.5">
+                  <summary className="grid cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)] gap-3 p-3 sm:flex sm:gap-4 [&::-webkit-details-marker]:hidden">
+                    <div className="flex w-20 shrink-0 flex-col items-center gap-1.5 sm:w-24">
                       <div className="relative">
                         <ItemIcon src={h.hero.iconUrl} label={h.hero.name} rarity={h.hero.rarity} size="lg" />
                         {h.position != null && (
                           <span className="num absolute -right-1.5 -top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-gold text-[11px] font-black text-bg">{h.position}</span>
                         )}
-                        <span className={`num absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-md border border-line bg-bg px-1.5 text-[11px] font-bold ${h.level >= HERO_MAX_LEVEL ? "text-gold" : "text-ink"}`}>
+                        <span className={`num absolute -bottom-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-line bg-bg px-1.5 text-[11px] font-bold ${h.level >= HERO_MAX_LEVEL ? "text-gold" : "text-ink"}`}>
                           Nv {h.level}
                         </span>
                       </div>
@@ -249,8 +250,8 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
                       </div>
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-2">
-                      <div className="flex items-center justify-between gap-3">
+                    <div className="contents sm:block sm:min-w-0 sm:flex-1 sm:space-y-2">
+                      <div className="flex min-w-0 items-start justify-between gap-3 pt-1 sm:items-center sm:pt-0">
                         <span className="truncate font-semibold text-ink">
                           {h.hero.name}
                           {rarity && <span className={`ml-2 text-xs capitalize ${TIER_COLORS[rarity] ?? "text-dim"}`}>{rarity}</span>}
@@ -258,7 +259,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
                         <span className="shrink-0 text-xs text-dim transition-transform group-open:rotate-180" aria-hidden>▾</span>
                       </div>
                       {(h.exclusiveLevel != null || pieces.length > 0) && (
-                        <div className="grid grid-cols-5 gap-1.5">
+                        <div className="col-span-2 grid grid-cols-5 gap-1.5">
                           {h.exclusiveLevel != null && (
                             <GearTile label="Exclusive" title={`${h.exclusiveName ?? "Arme exclusive"} — niveau ${h.exclusiveLevel}`} top="★" lvl={h.exclusiveLevel} tone="mythic" icon={exclusiveIconUrl(h.hero.iconUrl)} />
                           )}
@@ -286,7 +287,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
                           const d = heroGearDisplay(g);
                           return (
                             <li key={g.slot} className="flex items-center gap-3 px-3 py-1.5">
-                              {g.iconUrl && <img src={g.iconUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-7 w-7 object-contain" />}
+                              {g.iconUrl && <img src={img(g.iconUrl)!} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-7 w-7 object-contain" />}
                               <span className="min-w-0 flex-1 truncate">
                                 <span className="text-dim">{slotLabel(g.slot)}</span> · {g.name ?? "—"}
                               </span>
@@ -461,12 +462,12 @@ function GearTile({ label, title, top, lvl, tone, icon }: {
   return (
     <div title={title} className={`relative aspect-square min-w-0 overflow-hidden rounded-lg border ${GEAR_TONE[tone ?? ""] ?? "border-line bg-elev-2/70"}`}>
       {icon ? (
-        <img src={icon} alt={label} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain p-1.5" />
+        <img src={img(icon)!} alt={label} loading="lazy" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-contain p-1.5" />
       ) : (
         <span className="absolute inset-0 flex items-center justify-center text-[10px] uppercase tracking-wide text-dim">{label}</span>
       )}
-      <span className="num absolute right-0.5 top-0.5 rounded bg-bg/80 px-1 text-[10px] font-bold leading-tight text-ink">{top}</span>
-      <span className="num absolute inset-x-0 bottom-0 bg-bg/75 text-center text-[11px] font-bold leading-tight text-ink">Nv {lvl}</span>
+      <span className="num absolute right-0.5 top-0.5 whitespace-nowrap rounded bg-bg/80 px-1 text-[10px] font-bold leading-tight text-ink">{top}</span>
+      <span className="num absolute inset-x-0 bottom-0 whitespace-nowrap bg-bg/75 text-center text-[11px] font-bold leading-tight text-ink">Nv {lvl}</span>
     </div>
   );
 }
