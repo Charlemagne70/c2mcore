@@ -21,23 +21,28 @@ export function formatDelta(value: number | null | undefined): string {
   return `${sign}${formatPower(Math.abs(value))}`;
 }
 
-/** Nombre entier lisible (2 654, 1 847 255). */
-export function formatCount(v: bigint | number | null | undefined): string {
-  return v == null ? "—" : Number(v).toLocaleString("fr-FR");
+/**
+ * `tag` : étiquette Intl de la langue d'affichage (getT().tag côté serveur,
+ * useLocale().tag côté navigateur) ; français par défaut.
+ */
+
+/** Nombre entier lisible (2 654, 1 847 255 ; 1,847,255 en anglais). */
+export function formatCount(v: bigint | number | null | undefined, tag = "fr-FR"): string {
+  return v == null ? "—" : Number(v).toLocaleString(tag);
 }
 
-export function formatPercent(p: number, digits = 0): string {
-  return `${(p * 100).toFixed(digits)} %`;
+export function formatPercent(p: number, digits = 0, tag = "fr-FR"): string {
+  return new Intl.NumberFormat(tag, { style: "percent", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(p);
 }
 
-export function formatDate(d: Date | null | undefined): string {
+export function formatDate(d: Date | null | undefined, tag = "fr-FR"): string {
   if (!d) return "—";
-  return new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" }).format(d);
+  return new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeZone: "UTC" }).format(d);
 }
 
-export function formatDateTime(d: Date | null | undefined): string {
+export function formatDateTime(d: Date | null | undefined, tag = "fr-FR"): string {
   if (!d) return "—";
-  return `${new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(d)} UTC`;
+  return `${new Intl.DateTimeFormat(tag, { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(d)} UTC`;
 }
 
 /** JSON.stringify ne sait pas sérialiser les BigInt : on les passe en string. */

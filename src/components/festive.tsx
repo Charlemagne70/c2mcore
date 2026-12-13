@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n/client";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -36,6 +37,7 @@ function setFestive(on: boolean) {
 /** Interrupteur « Thème de Noël » (menu Outils et menu mobile). */
 export function FestiveToggle({ className = "" }: { className?: string }) {
   const on = useSyncExternalStore(subscribe, read, () => false);
+  const t = useT();
   return (
     <button
       type="button"
@@ -46,8 +48,8 @@ export function FestiveToggle({ className = "" }: { className?: string }) {
     >
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line text-base" aria-hidden>🎄</span>
       <span className="min-w-0 flex-1">
-        <span className="block font-medium text-ink">Thème de Noël</span>
-        <span className="block text-xs text-dim">{on ? "Neige et guirlandes activées" : "Désactivé"}</span>
+        <span className="block font-medium text-ink">{t("Thème de Noël")}</span>
+        <span className="block text-xs text-dim">{on ? t("Neige et guirlandes activées") : t("Désactivé")}</span>
       </span>
       <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${on ? "bg-[#c0392b]" : "bg-line"}`} aria-hidden>
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? "left-[1.125rem]" : "left-0.5"}`} />

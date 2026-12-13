@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/i18n/client";
+
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { Avatar } from "@/components/icons";
@@ -59,11 +61,12 @@ export function TrackVisit({ player }: { player: RecentPlayer }) {
 /** Bande des fiches récemment ouvertes dans ce navigateur ; rien si aucune. */
 export function RecentPlayers() {
   const list = useSyncExternalStore(subscribe, read, () => EMPTY);
+  const t = useT();
   if (list.length === 0) return null;
   return (
     <section aria-labelledby="recent-title" className="animate-rise">
       <div className="mb-2.5 flex items-center justify-between">
-        <h2 id="recent-title" className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold">Récemment consultés</h2>
+        <h2 id="recent-title" className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold">{t("Récemment consultés")}</h2>
         <button
           type="button"
           onClick={() => {
@@ -72,7 +75,7 @@ export function RecentPlayers() {
           }}
           className="text-[11px] text-dim hover:text-ink"
         >
-          Effacer
+          {t("Effacer")}
         </button>
       </div>
       <ul className="-mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-1">

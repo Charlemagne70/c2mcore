@@ -20,40 +20,42 @@ export interface NavGroup {
   pages: NavPage[];
 }
 
+import { msg } from "@/i18n/translate";
+
 export const NAV_GROUPS: NavGroup[] = [
   {
     key: "classements",
-    label: "Classements",
+    label: msg("Classements"),
     href: "/rankings",
     pages: [
-      { href: "/rankings", label: "Joueurs et alliances", short: "Joueurs", desc: "Les meilleurs gouverneurs et alliances" },
-      { href: "/kingdoms", label: "Royaumes", desc: "Puissance, progression et Elo KvK" },
-      { href: "/transfers", label: "Transferts", desc: "Qui arrive, qui part" },
-      { href: "/islands", label: "Îles", desc: "Prospérité, likes et bonus des îles", badge: "nouveau" },
+      { href: "/rankings", label: msg("Joueurs et alliances"), short: msg("Joueurs"), desc: msg("Les meilleurs gouverneurs et alliances") },
+      { href: "/kingdoms", label: msg("Royaumes"), desc: msg("Puissance, progression et Elo KvK") },
+      { href: "/transfers", label: msg("Transferts"), desc: msg("Qui arrive, qui part") },
+      { href: "/islands", label: msg("Îles"), desc: msg("Prospérité, likes et bonus des îles"), badge: msg("nouveau") },
     ],
   },
   {
     key: "kvk",
-    label: "KvK",
+    label: msg("KvK"),
     href: "/kvk",
     pages: [
-      { href: "/kvk", label: "Salle de guerre", desc: "Affiches, pronostics et historique" },
-      { href: "/atelier", label: "Atelier de préparation", short: "Atelier", desc: "Prévision, planning et simulateur de points", badge: "nouveau" },
-      { href: "/kvk/predict", label: "Duel de royaumes", short: "Duel", desc: "Qui gagnerait entre deux royaumes" },
-      { href: "/tyrant", label: "Flamedragon Tyrant", short: "Tyrant", desc: "Divisions, Tyrans régnants et Hall des Tyrans", badge: "nouveau" },
+      { href: "/kvk", label: msg("Salle de guerre"), desc: msg("Affiches, pronostics et historique") },
+      { href: "/atelier", label: msg("Atelier de préparation"), short: msg("Atelier"), desc: msg("Prévision, planning et simulateur de points"), badge: msg("nouveau") },
+      { href: "/kvk/predict", label: msg("Duel de royaumes"), short: msg("Duel"), desc: msg("Qui gagnerait entre deux royaumes") },
+      { href: "/tyrant", label: msg("Flamedragon Tyrant"), short: msg("Tyrant"), desc: msg("Divisions, Tyrans régnants et Hall des Tyrans"), badge: msg("nouveau") },
     ],
   },
-  { key: "calendrier", label: "Calendrier", href: "/calendar", pages: [{ href: "/calendar", label: "Calendrier", desc: "Événements de ton royaume" }] },
-  { key: "codes", label: "Codes cadeaux", href: "/gift-codes", pages: [{ href: "/gift-codes", label: "Codes cadeaux", desc: "Les codes actifs à récupérer" }] },
+  { key: "calendrier", label: msg("Calendrier"), href: "/calendar", pages: [{ href: "/calendar", label: msg("Calendrier"), desc: msg("Événements de ton royaume") }] },
+  { key: "codes", label: msg("Codes cadeaux"), href: "/gift-codes", pages: [{ href: "/gift-codes", label: msg("Codes cadeaux"), desc: msg("Les codes actifs à récupérer") }] },
   {
     key: "outils",
-    label: "Outils",
+    label: msg("Outils"),
     href: "/compare",
     pages: [
-      { href: "/compare", label: "Comparer deux joueurs", short: "Comparer joueurs", desc: "Puissance, héros et progression côte à côte" },
-      { href: "/simulator", label: "Simulateur de combat", short: "Simulateur", desc: "Deux armées, héros et bonus : qui gagne ?", badge: "nouveau" },
-      { href: "/compare/kingdoms", label: "Comparer deux royaumes", short: "Comparer royaumes", desc: "Forces, top 100 et pronostic" },
-      { href: "/status", label: "État des données", desc: "Fraîcheur et couverture des relevés" },
+      { href: "/compare", label: msg("Comparer deux joueurs"), short: msg("Comparer joueurs"), desc: msg("Puissance, héros et progression côte à côte") },
+      { href: "/simulator", label: msg("Simulateur de combat"), short: msg("Simulateur"), desc: msg("Deux armées, héros et bonus : qui gagne ?"), badge: msg("nouveau") },
+      { href: "/compare/kingdoms", label: msg("Comparer deux royaumes"), short: msg("Comparer royaumes"), desc: msg("Forces, top 100 et pronostic") },
+      { href: "/status", label: msg("État des données"), desc: msg("Fraîcheur et couverture des relevés") },
     ],
   },
 ];

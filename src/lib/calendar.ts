@@ -1,8 +1,11 @@
 import { prisma } from "@/lib/db";
+import { msg, type Vars } from "@/i18n/translate";
 
 export interface Milestone {
   key: string;
+  /** Texte français (clé de traduction) et ses variables : afficher avec t(label, vars). */
   label: string;
+  vars?: Vars;
   at: Date;
   hint?: string;
   href?: string;
@@ -17,20 +20,21 @@ export async function getMilestones(now = new Date()): Promise<Milestone[]> {
   ]);
   const out: Milestone[] = [];
   if (season?.drawAt && season.drawAt > now) {
-    out.push({ key: "draw", label: `Tirage KvK · saison ${season.number}`, at: season.drawAt, hint: "annonce des affiches (estimation)", href: "/kvk" });
+    out.push({ key: "draw", label: msg("Tirage KvK · saison {n}"), vars: { n: season.number }, at: season.drawAt, hint: msg("annonce des affiches (estimation)"), href: "/kvk" });
   }
   if (season?.battleAt) {
-    out.push({ key: "battle", label: `Bataille KvK · saison ${season.number}`, at: season.battleAt, href: "/kvk" });
+    out.push({ key: "battle", label: msg("Bataille KvK · saison {n}"), vars: { n: season.number }, at: season.battleAt, href: "/kvk" });
   }
   if (activeTransfer?.windowTo) {
-    out.push({ key: "window", label: `Fin de la fenêtre de transfert ${activeTransfer.number}`, at: activeTransfer.windowTo, href: "/transfers" });
+    out.push({ key: "window", label: msg("Fin de la fenêtre de transfert {n}"), vars: { n: activeTransfer.number }, at: activeTransfer.windowTo, href: "/transfers" });
   }
   if (nextTransfer) {
     out.push({
       key: "transfer",
-      label: `Événement de transfert ${nextTransfer.number}`,
+      label: msg("Événement de transfert {n}"),
+      vars: { n: nextTransfer.number },
       at: nextTransfer.date,
-      hint: nextTransfer.announced ? "date annoncée" : "date estimée",
+      hint: nextTransfer.announced ? msg("date annoncée") : msg("date estimée"),
       href: "/transfers",
     });
   }

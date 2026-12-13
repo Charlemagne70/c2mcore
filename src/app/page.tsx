@@ -16,23 +16,26 @@ import { getHomeHighlights, getKingdomGrowth, getKingdomRanking, getRecentTransf
 import { MyKingdomHome } from "@/components/my-kingdom-home";
 import { SITE } from "@/lib/site";
 import { netTransfers } from "@/lib/transfers";
+import { getT } from "@/i18n/server";
+import { msg, type T } from "@/i18n/translate";
 
 const MEDALS = [
-  { ring: "ring-gold", badge: "bg-gold text-bg", glow: "shadow-[0_0_40px_-10px_var(--gold)]", label: "1er" },
-  { ring: "ring-slate-300/80", badge: "bg-slate-300 text-bg", glow: "shadow-[0_0_30px_-12px_#cbd5e1]", label: "2e" },
-  { ring: "ring-amber-700", badge: "bg-amber-700 text-ink", glow: "shadow-[0_0_30px_-12px_#b45309]", label: "3e" },
+  { ring: "ring-gold", badge: "bg-gold text-bg", glow: "shadow-[0_0_40px_-10px_var(--gold)]", label: msg("1er") },
+  { ring: "ring-slate-300/80", badge: "bg-slate-300 text-bg", glow: "shadow-[0_0_30px_-12px_#cbd5e1]", label: msg("2e") },
+  { ring: "ring-amber-700", badge: "bg-amber-700 text-ink", glow: "shadow-[0_0_30px_-12px_#b45309]", label: msg("3e") },
 ];
 
-function ago(d: Date | null | undefined, now: number) {
+function ago(d: Date | null | undefined, now: number, t: T) {
   if (!d) return null;
   const m = Math.max(0, Math.round((now - d.getTime()) / 60000));
-  if (m < 60) return `il y a ${m} min`;
+  if (m < 60) return t("il y a {n} min", { n: m });
   const h = Math.round(m / 60);
-  return h < 48 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} j`;
+  return h < 48 ? t("il y a {n} h", { n: h }) : t("il y a {n} j", { n: Math.round(h / 24) });
 }
 
 export default async function Home() {
   await connection();
+  const { t, tag } = await getT();
   const [players, kingdoms, rawTransfers, milestones, stats, growth, lastSync, highlights] = await Promise.all([
     getTopPlayers(15),
     getKingdomRanking(),
@@ -44,7 +47,7 @@ export default async function Home() {
     getHomeHighlights(),
   ]);
   const now = new Date().getTime();
-  const synced = ago(lastSync?.finishedAt ?? lastSync?.startedAt, now);
+  const synced = ago(lastSync?.finishedAt ?? lastSync?.startedAt, now, t);
   const transfers = netTransfers(rawTransfers).slice(0, 8);
   const podium = players.slice(0, 3);
   const leader = players[0];
@@ -76,7 +79,7 @@ export default async function Home() {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-gold">
               <span className="flex items-center gap-2">
                 <span className="h-px w-8 bg-gradient-to-r from-transparent to-gold" aria-hidden />
-                Kingshot · stats &amp; renseignement
+                {t("Kingshot · stats & renseignement")}
               </span>
               {synced && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-good/40 bg-good/10 px-2.5 py-0.5 text-[10px] tracking-[0.12em] text-good">
@@ -84,15 +87,15 @@ export default async function Home() {
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-good opacity-70" />
                     <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-good" />
                   </span>
-                  En direct · synchro {synced}
+                  {t("En direct · synchro {ago}", { ago: synced })}
                 </span>
               )}
             </div>
             <h1 className="mt-4 font-[family-name:var(--font-display)] text-[2rem] font-bold leading-[1.1] tracking-wide sm:text-5xl md:text-[3.4rem]">
-              <span className="gold-text animate-sheen">{SITE.tagline}</span>
+              <span className="gold-text animate-sheen">{t(SITE.tagline)}</span>
             </h1>
             <p className="mt-4 max-w-xl text-base text-dim sm:text-lg">
-              Gouverneurs, héros, alliances, transferts, historique KvK et pronostics — tout le renseignement de ton royaume, au même endroit.
+              {t("Gouverneurs, héros, alliances, transferts, historique KvK et pronostics — tout le renseignement de ton royaume, au même endroit.")}
             </p>
             <div className="mt-6 max-w-2xl">
               <SearchBox big />
@@ -101,14 +104,14 @@ export default async function Home() {
               {(
                 [
                   ["/kvk", "KvK", Glyph.swords],
-                  ["/rankings", "Classements", Glyph.trend],
-                  ["/calendar", "Calendrier", Glyph.hourglass],
-                  ["/gift-codes", "Codes cadeaux", Glyph.gift],
+                  ["/rankings", msg("Classements"), Glyph.trend],
+                  ["/calendar", msg("Calendrier"), Glyph.hourglass],
+                  ["/gift-codes", msg("Codes cadeaux"), Glyph.gift],
                 ] as const
               ).map(([href, label, icon]) => (
                 <Link key={href} href={href} className="group inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-bg/40 px-3.5 py-1.5 text-dim transition hover:-translate-y-0.5 hover:border-gold/60 hover:text-gold">
                   <span className="text-dim/80 group-hover:text-gold">{icon("h-3.5 w-3.5")}</span>
-                  {label}
+                  {t(label)}
                 </Link>
               ))}
             </div>
@@ -116,16 +119,16 @@ export default async function Home() {
             <dl className="mt-7 grid max-w-2xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line/60 sm:grid-cols-4">
               {(
                 [
-                  ["Gouverneurs", stats.players, Glyph.users],
-                  ["Alliances", stats.alliances, Glyph.flag],
-                  ["Royaumes", stats.kingdoms, Glyph.castle],
-                  ["KvK archivés", stats.matches, Glyph.swords],
+                  [msg("Gouverneurs"), stats.players, Glyph.users],
+                  [msg("Alliances"), stats.alliances, Glyph.flag],
+                  [msg("Royaumes"), stats.kingdoms, Glyph.castle],
+                  [msg("KvK archivés"), stats.matches, Glyph.swords],
                 ] as const
               ).map(([label, value, icon]) => (
                 <div key={label} className="bg-bg/70 px-4 py-3 backdrop-blur">
                   <dt className="flex items-center gap-1.5 whitespace-nowrap text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">
                     <span className="text-gold">{icon("h-3.5 w-3.5")}</span>
-                    {label}
+                    {t(label)}
                   </dt>
                   <dd className="mt-1 text-xl font-bold text-ink"><CountUp value={value} /></dd>
                 </div>
@@ -140,7 +143,7 @@ export default async function Home() {
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-gold opacity-60" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-gold" />
               </span>
-              En ce moment
+              {t("En ce moment")}
             </h2>
             <ul className="mt-4 space-y-2.5">
               {leader && (
@@ -151,7 +154,7 @@ export default async function Home() {
                       <span className="absolute -right-1.5 -top-2.5 text-gold drop-shadow">{Glyph.crown("h-4 w-4")}</span>
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Gouverneur n°1</span>
+                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">{t("Gouverneur n°1")}</span>
                       <span className="block truncate font-semibold text-ink group-hover:text-gold">{leader.nickname}</span>
                     </span>
                     <span className="text-right">
@@ -169,12 +172,12 @@ export default async function Home() {
                       <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-good text-bg">{Glyph.trend("h-2.5 w-2.5")}</span>
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Plus forte progression · 7 j</span>
+                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">{t("Plus forte progression · 7 j")}</span>
                       <span className="block truncate font-semibold text-ink group-hover:text-gold">{climber.nickname}</span>
                     </span>
                     <span className="shrink-0 text-right">
                       <span className="num block font-bold text-good">+{formatPower(climber.gain)}</span>
-                      <span className="num block text-[11px] text-dim">#{climber.kingdomId}{climber.pct != null && ` · +${formatPercent(climber.pct)}`}</span>
+                      <span className="num block text-[11px] text-dim">#{climber.kingdomId}{climber.pct != null && ` · +${formatPercent(climber.pct, 0, tag)}`}</span>
                     </span>
                   </Link>
                 </li>
@@ -184,13 +187,13 @@ export default async function Home() {
                   <div className="tile flex items-center gap-3 px-3.5 py-3">
                     <ItemIcon src={hero.iconUrl} label={hero.name} rarity={hero.rarity} size="sm" />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Héros le plus joué</span>
+                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">{t("Héros le plus joué")}</span>
                       <span className="block truncate font-semibold text-ink">{hero.name}</span>
                     </span>
                     {hero.share != null && (
                       <span className="shrink-0 text-right">
-                        <span className="num block font-bold text-gold">{formatPercent(hero.share)}</span>
-                        <span className="block text-[11px] text-dim">des équipes</span>
+                        <span className="num block font-bold text-gold">{formatPercent(hero.share, 0, tag)}</span>
+                        <span className="block text-[11px] text-dim">{t("des équipes")}</span>
                       </span>
                     )}
                   </div>
@@ -201,10 +204,10 @@ export default async function Home() {
                   <Link href="/status" className="tile group flex items-center gap-3 px-3.5 py-3">
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-series-a/30 bg-series-a/10 text-series-a">{Glyph.users("h-5 w-5")}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">Gouverneurs ajoutés · 24 h</span>
-                      <span className="block truncate font-semibold text-ink group-hover:text-gold">La base grandit chaque jour</span>
+                      <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-dim">{t("Gouverneurs ajoutés · 24 h")}</span>
+                      <span className="block truncate font-semibold text-ink group-hover:text-gold">{t("La base grandit chaque jour")}</span>
                     </span>
-                    <span className="num shrink-0 font-bold text-gold">+{formatCount(added)}</span>
+                    <span className="num shrink-0 font-bold text-gold">+{formatCount(added, tag)}</span>
                   </Link>
                 </li>
               )}
@@ -218,7 +221,7 @@ export default async function Home() {
       <RecentPlayers />
 
       {milestones.length > 0 && (
-        <Card title="Prochains rendez-vous" action={<Link href="/calendar" className="text-xs text-gold">Calendrier →</Link>}>
+        <Card title={t("Prochains rendez-vous")} action={<Link href="/calendar" className="text-xs text-gold">{t("Calendrier")} →</Link>}>
           <Milestones items={milestones} scroll />
         </Card>
       )}
@@ -228,9 +231,9 @@ export default async function Home() {
           <div className="mb-4 flex items-end justify-between">
             <h2 id="podium-title" className="flex items-center gap-2.5 font-[family-name:var(--font-display)] text-xl font-bold tracking-[0.06em]">
               <span className="text-gold">{Glyph.crown("h-5 w-5")}</span>
-              Les gouverneurs les plus puissants
+              {t("Les gouverneurs les plus puissants")}
             </h2>
-            <Link href="/rankings" className="text-xs text-gold hover:underline">Classements complets →</Link>
+            <Link href="/rankings" className="text-xs text-gold hover:underline">{t("Classements complets")} →</Link>
           </div>
           <ol className="grid grid-cols-3 gap-2 sm:gap-4">
             {podium.map((p, i) => {
@@ -244,7 +247,7 @@ export default async function Home() {
                     {p.avatarUrl && (
                       <div aria-hidden className="pointer-events-none absolute -inset-8 bg-cover bg-center opacity-15 blur-2xl" style={{ backgroundImage: `url("${img(p.avatarUrl)}")` }} />
                     )}
-                    <span className={`num absolute left-2 top-2 rounded-full px-1.5 py-0.5 text-[10px] font-black sm:left-3 sm:top-3 sm:px-2 sm:text-[11px] ${m.badge}`}>{m.label}</span>
+                    <span className={`num absolute left-2 top-2 rounded-full px-1.5 py-0.5 text-[10px] font-black sm:left-3 sm:top-3 sm:px-2 sm:text-[11px] ${m.badge}`}>{t(m.label)}</span>
                     {i === 0 && <span className="relative -mb-1 text-gold drop-shadow-[0_0_12px_var(--gold)] animate-float">{Glyph.crown("h-5 w-5 sm:h-7 sm:w-7")}</span>}
                     <span className={`relative rounded-full ring-2 ring-offset-2 ring-offset-elev sm:ring-4 sm:ring-offset-4 ${m.ring}`}>
                       <span className="sm:hidden"><Avatar src={p.avatarUrl} name={p.nickname} size="md" /></span>
@@ -257,7 +260,7 @@ export default async function Home() {
                       <span className="num rounded-md border border-gold/40 bg-gold/10 px-1.5 py-0.5 font-semibold text-gold">#{p.kingdomId}</span>
                     </span>
                     <span className="relative mt-2 text-base font-black text-gold sm:mt-3 sm:text-2xl">{formatPower(p.power)}</span>
-                    <span className="relative text-[10px] uppercase tracking-[0.18em] text-dim">puissance</span>
+                    <span className="relative text-[10px] uppercase tracking-[0.18em] text-dim">{t("puissance")}</span>
                   </Link>
                 </li>
               );
@@ -267,12 +270,12 @@ export default async function Home() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <Card title="Top gouverneurs" className="lg:col-span-3" action={<Link href="/rankings" className="text-xs text-gold">Classements →</Link>}>
+        <Card title={t("Top gouverneurs")} className="lg:col-span-3" action={<Link href="/rankings" className="text-xs text-gold">{t("Classements")} →</Link>}>
           {players.length === 0 ? (
-            <Empty>Aucun joueur indexé pour l&apos;instant.</Empty>
+            <Empty>{t("Aucun joueur indexé pour l'instant.")}</Empty>
           ) : (
             <table className="w-full text-sm">
-              <thead><tr><th className={th}>#</th><th className={th}>Joueur</th><th className={`${th} hidden sm:table-cell`}>Royaume</th><th className={`${th} text-right`}>Puissance</th></tr></thead>
+              <thead><tr><th className={th}>#</th><th className={th}>{t("Joueur")}</th><th className={`${th} hidden sm:table-cell`}>{t("Royaume")}</th><th className={`${th} text-right`}>{t("Puissance")}</th></tr></thead>
               <tbody>
                 {players.map((p, i) => (
                   <tr key={p.id} className={trow}>
@@ -293,9 +296,9 @@ export default async function Home() {
         </Card>
 
         <div className="space-y-6 lg:col-span-2">
-          <Card title="Royaumes les plus puissants" action={<Link href="/kingdoms" className="text-xs text-gold">Tout voir →</Link>}>
+          <Card title={t("Royaumes les plus puissants")} action={<Link href="/kingdoms" className="text-xs text-gold">{t("Tout voir")} →</Link>}>
             {topKingdoms.length === 0 ? (
-              <Empty>Aucun royaume indexé.</Empty>
+              <Empty>{t("Aucun royaume indexé.")}</Empty>
             ) : (
               <ol className="space-y-2.5 text-sm">
                 {topKingdoms.map((k, i) => (
@@ -312,8 +315,8 @@ export default async function Home() {
             )}
           </Card>
 
-          <Card title="En forte progression · 7 j">
-            {growth.length === 0 ? <Empty>Pas encore assez d&apos;historique.</Empty> : (
+          <Card title={t("En forte progression · 7 j")}>
+            {growth.length === 0 ? <Empty>{t("Pas encore assez d'historique.")}</Empty> : (
               <ol className="space-y-2.5 text-sm">
                 {growth.map((g) => (
                   <li key={g.kingdomId} className="grid grid-cols-[3.75rem_1fr_auto_3rem] items-center gap-3">
@@ -322,7 +325,7 @@ export default async function Home() {
                       <span className="block h-2 rounded-full bg-series-a" style={{ width: `${(Number(g.gain) / maxGain) * 100}%` }} />
                     </span>
                     <span className="num text-ink">+{formatPower(g.gain)}</span>
-                    <span className="num text-right text-xs text-dim">{g.pct != null ? `+${formatPercent(g.pct)}` : ""}</span>
+                    <span className="num text-right text-xs text-dim">{g.pct != null ? `+${formatPercent(g.pct, 0, tag)}` : ""}</span>
                   </li>
                 ))}
               </ol>
@@ -335,29 +338,29 @@ export default async function Home() {
         <div className="mb-4 flex items-end justify-between">
           <h2 id="moves-title" className="flex items-center gap-2.5 font-[family-name:var(--font-display)] text-xl font-bold tracking-[0.06em]">
             <span className="text-gold">{Glyph.arrows("h-5 w-5")}</span>
-            Derniers transferts
+            {t("Derniers transferts")}
           </h2>
-          <Link href="/transfers" className="text-xs text-gold hover:underline">Tout voir →</Link>
+          <Link href="/transfers" className="text-xs text-gold hover:underline">{t("Tout voir")} →</Link>
         </div>
         {transfers.length === 0 ? (
-          <Empty>Aucun transfert détecté.</Empty>
+          <Empty>{t("Aucun transfert détecté.")}</Empty>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {transfers.map((t, i) => (
-              <li key={t.id} className={i >= 4 ? "hidden sm:block" : undefined}>
-                <Link href={`/players/${t.player.id}`} className="tile group flex h-full items-center gap-3 px-4 py-3 sm:flex-col sm:items-stretch sm:py-3.5">
+            {transfers.map((tr, i) => (
+              <li key={tr.id} className={i >= 4 ? "hidden sm:block" : undefined}>
+                <Link href={`/players/${tr.player.id}`} className="tile group flex h-full items-center gap-3 px-4 py-3 sm:flex-col sm:items-stretch sm:py-3.5">
                   <span className="flex min-w-0 flex-1 items-center gap-2.5 sm:flex-none">
-                    <Avatar src={t.player.avatarUrl} name={t.player.nickname} size="sm" />
+                    <Avatar src={tr.player.avatarUrl} name={tr.player.nickname} size="sm" />
                     <span className="min-w-0">
-                      <span className="block truncate font-semibold text-ink group-hover:text-gold">{t.player.nickname}</span>
-                      <span className="block text-xs text-dim">{ago(t.detectedAt, now)}{t.player.power != null && ` · ${formatPower(t.player.power)}`}</span>
+                      <span className="block truncate font-semibold text-ink group-hover:text-gold">{tr.player.nickname}</span>
+                      <span className="block text-xs text-dim">{ago(tr.detectedAt, now, t)}{tr.player.power != null && ` · ${formatPower(tr.player.power)}`}</span>
                     </span>
                   </span>
                   <span className="num flex shrink-0 items-center gap-2 text-sm font-semibold">
-                    <span className="rounded-md border border-line bg-bg/50 px-2 py-0.5 text-dim">#{t.fromKingdomId}</span>
+                    <span className="rounded-md border border-line bg-bg/50 px-2 py-0.5 text-dim">#{tr.fromKingdomId}</span>
                     <span className="hidden h-px flex-1 bg-gradient-to-r from-line via-gold/60 to-gold sm:block" aria-hidden />
                     <span className="text-gold" aria-hidden>→</span>
-                    <span className="rounded-md border border-gold/40 bg-gold/10 px-2 py-0.5 text-gold">#{t.toKingdomId}</span>
+                    <span className="rounded-md border border-gold/40 bg-gold/10 px-2 py-0.5 text-gold">#{tr.toKingdomId}</span>
                   </span>
                 </Link>
               </li>

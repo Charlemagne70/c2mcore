@@ -1,12 +1,14 @@
 "use client";
 
+import { useT } from "@/i18n/client";
+import { msg } from "@/i18n/translate";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/components/icons";
 import { formatPower } from "@/lib/format";
 import type { Suggestion } from "@/app/api/ui/suggest/route";
 
-const TYPE_LABEL = { player: "Joueur", alliance: "Alliance", kingdom: "Royaume" } as const;
+const TYPE_LABEL = { player: msg("Joueur"), alliance: msg("Alliance"), kingdom: msg("Royaume") } as const;
 
 /**
  * Recherche instantanée : suggestions pendant la frappe (joueurs, alliances,
@@ -96,6 +98,7 @@ export function SearchBox({ defaultValue = "", big = false, compact = false }: {
   };
 
   const height = big ? "h-14 text-lg" : compact ? "h-9 text-sm" : "h-10";
+  const t = useT();
   const showList = open && q.trim().length >= 2 && (visible.length > 0 || !loading);
 
   return (
@@ -113,8 +116,8 @@ export function SearchBox({ defaultValue = "", big = false, compact = false }: {
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           autoComplete="off"
-          placeholder={compact ? "Joueur, alliance, royaume…" : "Pseudo, ID ou royaume…"}
-          aria-label="Rechercher"
+          placeholder={compact ? t("Joueur, alliance, royaume…") : t("Pseudo, ID ou royaume…")}
+          aria-label={t("Rechercher")}
           role="combobox"
           aria-expanded={showList}
           aria-controls={listId}
@@ -126,13 +129,13 @@ export function SearchBox({ defaultValue = "", big = false, compact = false }: {
             /
           </kbd>
         )}
-        {!compact && <button className={`btn-gold hidden rounded-xl px-6 sm:block ${height}`}>Chercher</button>}
+        {!compact && <button className={`btn-gold hidden whitespace-nowrap rounded-xl px-6 sm:block ${height}`}>{t("Chercher")}</button>}
       </form>
 
       {showList && (
         <ul id={listId} role="listbox" className="absolute right-0 z-30 mt-2 max-h-[70vh] w-full min-w-80 overflow-y-auto rounded-xl border border-line bg-elev/95 p-1 shadow-2xl shadow-black/50 backdrop-blur-xl">
           {visible.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-dim">Rien de déjà indexé. Entrée pour chercher : un Governor ID est demandé aux sources.</li>
+            <li className="px-3 py-2 text-sm text-dim">{t("Rien de déjà indexé. Entrée pour chercher : un Governor ID est demandé aux sources.")}</li>
           ) : (
             visible.map((it, i) => (
               <li
@@ -156,7 +159,7 @@ export function SearchBox({ defaultValue = "", big = false, compact = false }: {
                 )}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-ink">{it.label}</span>
-                  <span className="block truncate text-xs text-dim">{TYPE_LABEL[it.type]} · {it.sub}</span>
+                  <span className="block truncate text-xs text-dim">{t(TYPE_LABEL[it.type])} · {it.sub}</span>
                 </span>
                 {it.power && <span className="num shrink-0 text-xs text-dim">{formatPower(Number(it.power))}</span>}
               </li>

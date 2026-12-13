@@ -9,29 +9,37 @@ import { HeaderShell, MobileMenu, MobileTabBar, NavLinks, SearchIconLink, Sectio
 import { NAV_GROUPS } from "@/lib/nav";
 import { UserMenu } from "@/components/user-menu";
 import { SITE } from "@/lib/site";
+import { I18nProvider, LanguageSwitcher } from "@/i18n/client";
+import { clientMessages } from "@/i18n/messages";
+import { getT } from "@/i18n/server";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
 const cinzel = Cinzel({ subsets: ["latin"], display: "swap", weight: ["600", "700", "800"], variable: "--font-cinzel" });
 
-export const metadata: Metadata = {
-  title: { default: `${SITE.name} — ${SITE.tagline}`, template: `%s · ${SITE.name}` },
-  description: SITE.description,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return {
+    title: { default: `${SITE.name} — ${t(SITE.tagline)}`, template: `%s · ${SITE.name}` },
+    description: t(SITE.description),
+  };
+}
 
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const { t, locale } = await getT();
   return (
-    <html lang="fr" className={`${inter.variable} ${cinzel.variable}`} suppressHydrationWarning>
+    <html lang={locale} className={`${inter.variable} ${cinzel.variable}`} suppressHydrationWarning>
       <head>
         {/* Thème de Noël posé avant l'affichage (pas de clignotement) */}
         <script dangerouslySetInnerHTML={{ __html: FESTIVE_SCRIPT }} />
       </head>
       <body className="min-h-screen antialiased">
+        <I18nProvider locale={locale} messages={clientMessages(locale)}>
         <Snow />
         <AnnounceBar />
         <HeaderShell>
-            <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label={`${SITE.name} — accueil`}>
+            <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label={`${SITE.name} — ${t("accueil")}`}>
               <span className="relative">
                 <Crest className="h-9 w-9 transition-transform duration-300 group-hover:scale-110" />
                 <SantaHat />
@@ -47,6 +55,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <SearchBox compact />
             </div>
             <SearchIconLink />
+            <div className="hidden sm:block"><LanguageSwitcher /></div>
             <UserMenu />
             <MobileMenu />
         </HeaderShell>
@@ -59,24 +68,26 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 <Crest className="h-8 w-8" />
                 <span className="font-[family-name:var(--font-display)] text-lg font-bold">{SITE.short}<span className="gold-text"> Core</span></span>
               </div>
-              <p className="mt-3 max-w-sm text-dim">{SITE.description}</p>
+              <p className="mt-3 max-w-sm text-dim">{t(SITE.description)}</p>
               <p className="mt-3 text-dim">
-                <Link href="/account" className="text-ink/80 hover:text-gold">Mon compte</Link> · <Link href="/account" className="text-ink/80 hover:text-gold">clés d&apos;API</Link>
+                <Link href="/account" className="text-ink/80 hover:text-gold">{t("Mon compte")}</Link> · <Link href="/account" className="text-ink/80 hover:text-gold">{t("clés d'API")}</Link>
               </p>
             </div>
             {NAV_GROUPS.filter((g) => g.pages.length > 1).map((g) => (
-              <nav key={g.key} aria-label={g.label} className="space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold/80">{g.label}</p>
-                {g.pages.map((p) => <Link key={p.href} href={p.href} className="block text-dim hover:text-gold">{p.label}</Link>)}
-                {g.key === "kvk" && <Link href="/calendar" className="block text-dim hover:text-gold">Calendrier</Link>}
-                {g.key === "outils" && <Link href="/gift-codes" className="block text-dim hover:text-gold">Codes cadeaux</Link>}
+              <nav key={g.key} aria-label={t(g.label)} className="space-y-1.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold/80">{t(g.label)}</p>
+                {g.pages.map((p) => <Link key={p.href} href={p.href} className="block text-dim hover:text-gold">{t(p.label)}</Link>)}
+                {g.key === "kvk" && <Link href="/calendar" className="block text-dim hover:text-gold">{t("Calendrier")}</Link>}
+                {g.key === "outils" && <Link href="/gift-codes" className="block text-dim hover:text-gold">{t("Codes cadeaux")}</Link>}
               </nav>
             ))}
           </div>
+          <div className="mx-auto max-w-6xl px-4 pb-4"><LanguageSwitcher /></div>
           <p className="mx-auto max-w-6xl px-4 pb-8 text-xs text-dim/70">
-            {SITE.name} est un outil communautaire indépendant, non affilié à Kingshot ni à son éditeur. Les noms et marques cités appartiennent à leurs propriétaires.
+            {t("{site} est un outil communautaire indépendant, non affilié à Kingshot ni à son éditeur. Les noms et marques cités appartiennent à leurs propriétaires.", { site: SITE.name })}
           </p>
         </footer>
+        </I18nProvider>
       </body>
     </html>
   );
